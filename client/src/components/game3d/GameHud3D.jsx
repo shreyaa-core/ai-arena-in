@@ -580,6 +580,11 @@ export function GameHud3D({
       {paused && !showInventory && !showInMatchSettings && !showControlsGuide && (
         <div className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-4">
           <div className="tactical-panel w-full max-w-sm space-y-3 p-5 text-center">
+            <img
+              src="/assets/logo.jpg"
+              alt="AI Arena Logo"
+              className="mx-auto h-16 w-16 rounded border border-[#D99B26]/70 bg-[#0D1014] object-cover"
+            />
             <h2 className="font-display text-xl font-bold uppercase text-white">Deployment Paused</h2>
             <p className="font-mono text-xs text-[#8F9AA8]">Click anywhere in the arena to lock mouse aim.</p>
             <Button variant="hero" className="w-full" onClick={onTogglePause}>Resume Match</Button>

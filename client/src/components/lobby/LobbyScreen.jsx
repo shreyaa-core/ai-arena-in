@@ -1,5 +1,5 @@
 import React from "react";
-import { Crosshair, Play, Settings, Shield, Sliders, Trophy, User, Briefcase, Target, Keyboard } from "lucide-react";
+import { Play, Settings, Shield, Sliders, Trophy, User, Briefcase, Target, Keyboard } from "lucide-react";
 import { CHARACTER_ARCHETYPES, GAME_MODES, armorById, outfitById, scopeById, weaponById } from "../../data/armory.js";
 import { useGame } from "../../context/GameContext.jsx";
 import { LobbyScene3D } from "../../game3d/LobbyScene3D.jsx";
@@ -72,12 +72,16 @@ export function LobbyScreen() {
         <header className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 border-b border-[#2A3340] bg-[#0D1014]/88 px-4 py-2 xl:flex-nowrap">
           <div className="flex flex-wrap items-center gap-3 xl:flex-nowrap xl:gap-5">
             <div className="flex shrink-0 items-center gap-2">
-              <div className="flex h-6 w-1.5 flex-col overflow-hidden rounded-xs" aria-hidden="true">
+              <div className="flex h-7 w-1.5 flex-col overflow-hidden rounded-xs" aria-hidden="true">
                 <span className="flex-1 bg-[#FF9933]" />
                 <span className="flex-1 bg-white" />
                 <span className="flex-1 bg-[#138808]" />
               </div>
-              <Crosshair className="h-4 w-4 text-[#FF9933]" />
+              <img
+                src="/assets/logo.jpg"
+                alt="AI Arena Logo"
+                className="h-9 w-9 shrink-0 rounded border border-[#D99B26]/70 bg-[#0D1014] object-cover"
+              />
               <div className="leading-tight">
                 <h1 className="font-display text-xl font-bold uppercase tracking-[0.12em] text-white whitespace-nowrap">
                   AI ARENA
