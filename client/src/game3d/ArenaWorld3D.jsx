@@ -1073,23 +1073,24 @@ function ArenaSimulation({
 
   return (
     <>
-      <color attach="background" args={["#89AEC9"]} />
-      <fog attach="fog" args={["#9DB8CC", 48, 160]} />
-      <Sky sunPosition={[65, 48, 35]} turbidity={5} rayleigh={1.15} />
+      <color attach="background" args={["#6EC3F6"]} />
+      <fog attach="fog" args={["#A8D6F2", 65, 175]} />
+      <Sky sunPosition={[65, 58, 38]} turbidity={2.4} rayleigh={0.75} />
 
-      <ambientLight intensity={0.62} color="#E2E8F0" />
-      <hemisphereLight args={["#BAE6FD", "#414D39", 0.72]} />
+      <ambientLight intensity={0.82} color="#F1F5F9" />
+      <hemisphereLight args={["#E0F2FE", "#6E8E52", 0.95]} />
       <directionalLight
         position={[55, 72, 40]}
-        intensity={2.15}
+        intensity={2.45}
         castShadow={settings.graphicsPreset !== "low"}
         shadow-mapSize={settings.graphicsPreset === "ultra" ? [2048, 2048] : [1024, 1024]}
         shadow-camera-left={-80}
         shadow-camera-right={80}
         shadow-camera-top={80}
         shadow-camera-bottom={-80}
-        color="#FFFDF5"
+        color="#FFF9EB"
       />
+      <directionalLight position={[-45, 38, -50]} intensity={0.85} color="#BAE6FD" />
 
       <WeatherParticles enabled={settings.graphicsPreset === "high" || settings.graphicsPreset === "ultra"} />
 
@@ -1217,7 +1218,15 @@ export function ArenaWorld3D(props) {
 
   return (
     <div className="relative h-full w-full">
-      <Canvas shadows={props.settings.graphicsPreset !== "low"} dpr={dpr} gl={{ antialias: props.settings.graphicsPreset !== "low" }}>
+      <Canvas
+        shadows={props.settings.graphicsPreset !== "low"}
+        dpr={dpr}
+        gl={{
+          antialias: props.settings.graphicsPreset !== "low",
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.16,
+        }}
+      >
         <Suspense fallback={null}>
           <Physics gravity={[0, -22, 0]}>
             <ArenaSimulation {...props} />

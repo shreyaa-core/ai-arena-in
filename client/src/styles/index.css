@@ -38,23 +38,23 @@
  * Dark Charcoal #0D1014 | Tactical Slate #171D25 | Military Olive #4A5842 | Muted Steel #27303B | Restrained Amber #D99B26
  */
 :root {
-  --background: #0d1014;
-  --foreground: #e6ebf2;
-  --card: #151b22;
-  --card-foreground: #e6ebf2;
-  --primary: #d99b26;
+  --background: #0d121a;
+  --foreground: #f1f5f9;
+  --card: #151e2b;
+  --card-foreground: #f1f5f9;
+  --primary: #f59e0b;
   --primary-foreground: #0d1014;
-  --secondary: #1e252e;
-  --secondary-foreground: #d8dee9;
-  --muted: #1b222a;
-  --muted-foreground: #8f9aa8;
-  --accent: #3f4a3c;
-  --accent-foreground: #f2f5f8;
-  --destructive: #c43c3c;
+  --secondary: #1e293b;
+  --secondary-foreground: #e2e8f0;
+  --muted: #1b2432;
+  --muted-foreground: #94a3b8;
+  --accent: #2f5238;
+  --accent-foreground: #f8fafc;
+  --destructive: #ef4444;
   --destructive-foreground: #ffffff;
-  --border: #2c3542;
-  --input: #2c3542;
-  --ring: #d99b26;
+  --border: #334155;
+  --input: #334155;
+  --ring: #f59e0b;
 }
 
 @layer base {

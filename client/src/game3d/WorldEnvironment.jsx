@@ -104,7 +104,7 @@ export function WorldEnvironment({ unlockedTaskIds = [], graphicsPreset = "high"
   const brickSmallTex = useMemo(() => getBrickTexture(2, 1.5), []);
   const asphaltTex = useMemo(() => getAsphaltTexture(2, 18), []);
   const meadowTex = useMemo(() => getGrassMeadowTexture(28, 28), []);
-  const blueGarageTex = useMemo(() => getCorrugatedDoorTexture("#2B6A8E"), []);
+  const blueGarageTex = useMemo(() => getCorrugatedDoorTexture("#3685BD"), []);
 
   const trees = useMemo(
     () => [
@@ -147,32 +147,32 @@ export function WorldEnvironment({ unlockedTaskIds = [], graphicsPreset = "high"
       {/* Creek Ravine + Walkable Concrete Bridge with Smooth Entry/Exit Ramps */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 34]} receiveShadow>
         <planeGeometry args={[160, 7]} />
-        <meshStandardMaterial color="#1E3A4C" roughness={0.2} metalness={0.35} />
+        <meshStandardMaterial color="#2579B0" roughness={0.18} metalness={0.35} />
       </mesh>
-      <StaticBox pos={[0, 0.25, 34]} size={[11, 0.5, 9]} color="#535B66" />
+      <StaticBox pos={[0, 0.25, 34]} size={[11, 0.5, 9]} color="#768394" />
       <RigidBody type="fixed" position={[0, 0.24, 27.7]} rotation={[-0.14, 0, 0]} colliders="cuboid">
         <mesh castShadow receiveShadow>
           <boxGeometry args={[11, 0.22, 3.8]} />
-          <meshStandardMaterial color="#535B66" roughness={0.85} />
+          <meshStandardMaterial color="#768394" roughness={0.82} />
         </mesh>
       </RigidBody>
       <RigidBody type="fixed" position={[0, 0.24, 40.3]} rotation={[0.14, 0, 0]} colliders="cuboid">
         <mesh castShadow receiveShadow>
           <boxGeometry args={[11, 0.22, 3.8]} />
-          <meshStandardMaterial color="#535B66" roughness={0.85} />
+          <meshStandardMaterial color="#768394" roughness={0.82} />
         </mesh>
       </RigidBody>
-      <StaticBox pos={[-5.2, 0.85, 34]} size={[0.5, 0.8, 9]} color="#68727F" />
-      <StaticBox pos={[5.2, 0.85, 34]} size={[0.5, 0.8, 9]} color="#68727F" />
+      <StaticBox pos={[-5.2, 0.85, 34]} size={[0.5, 0.8, 9]} color="#8E9BAB" />
+      <StaticBox pos={[5.2, 0.85, 34]} size={[0.5, 0.8, 9]} color="#8E9BAB" />
 
-      {/* Extraction Helipad (South Courtyard) */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 48]} receiveShadow>
-        <cylinderGeometry args={[8.5, 8.5, 0.05, 32]} />
-        <meshStandardMaterial color="#363D47" roughness={0.8} />
+      {/* Extraction Helipad (South Courtyard — flat cylinder lying flush on ground) */}
+      <mesh position={[0, 0.03, 48]} receiveShadow>
+        <cylinderGeometry args={[8.5, 8.5, 0.06, 32]} />
+        <meshStandardMaterial color="#515D6E" roughness={0.75} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 48]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.07, 48]}>
         <ringGeometry args={[6.4, 7.0, 32]} />
-        <meshStandardMaterial color="#D99B26" roughness={0.5} />
+        <meshStandardMaterial color="#F59E0B" emissive="#D97706" emissiveIntensity={0.25} roughness={0.4} />
       </mesh>
 
       {/* Brick Garage Alleyway (West Sector — Reference Panel 3 Visual Style!) */}
@@ -222,16 +222,22 @@ export function WorldEnvironment({ unlockedTaskIds = [], graphicsPreset = "high"
         <group>
           <mesh position={[0, 0.72, 0]} castShadow receiveShadow>
             <boxGeometry args={[2.2, 0.85, 4.3]} />
-            <meshStandardMaterial color="#445243" roughness={0.65} metalness={0.35} />
+            <meshStandardMaterial color="#5B754E" roughness={0.55} metalness={0.35} />
           </mesh>
           <mesh position={[0, 1.38, -0.3]} castShadow receiveShadow>
             <boxGeometry args={[2.0, 0.75, 2.2]} />
-            <meshStandardMaterial color="#343D48" roughness={0.5} metalness={0.45} />
+            <meshStandardMaterial color="#465D75" roughness={0.35} metalness={0.5} />
           </mesh>
+          {[-0.7, 0.7].map((hx, idx) => (
+            <mesh key={idx} position={[hx, 0.8, 2.16]}>
+              <boxGeometry args={[0.35, 0.18, 0.05]} />
+              <meshBasicMaterial color="#FEF08A" />
+            </mesh>
+          ))}
           {[[-1.05, 1.35], [1.05, 1.35], [-1.05, -1.35], [1.05, -1.35]].map(([wx, wz], idx) => (
             <mesh key={idx} position={[wx, 0.38, wz]} rotation={[0, 0, Math.PI / 2]} castShadow>
               <cylinderGeometry args={[0.38, 0.38, 0.3, 14]} />
-              <meshStandardMaterial color="#14171C" roughness={0.9} />
+              <meshStandardMaterial color="#1E242C" roughness={0.85} />
             </mesh>
           ))}
         </group>
@@ -239,30 +245,30 @@ export function WorldEnvironment({ unlockedTaskIds = [], graphicsPreset = "high"
 
       {/* Military Training Ground Compound (North-West Sector) */}
       <group position={[-26, 0, -28]}>
-        <StaticBox pos={[-10, 1.4, 0]} size={[0.6, 2.8, 16]} color="#434E3F" />
-        <StaticBox pos={[10, 1.4, 0]} size={[0.6, 2.8, 16]} color="#434E3F" />
-        <StaticBox pos={[0, 0.65, -4]} size={[4, 1.3, 0.8]} color="#7D6B52" />
-        <StaticBox pos={[-5, 0.65, -1]} size={[3.2, 1.3, 0.8]} color="#7D6B52" />
+        <StaticBox pos={[-10, 1.4, 0]} size={[0.6, 2.8, 16]} color="#5C6C54" />
+        <StaticBox pos={[10, 1.4, 0]} size={[0.6, 2.8, 16]} color="#5C6C54" />
+        <StaticBox pos={[0, 0.65, -4]} size={[4, 1.3, 0.8]} color="#B0956E" />
+        <StaticBox pos={[-5, 0.65, -1]} size={[3.2, 1.3, 0.8]} color="#B0956E" />
         {[-6, 0, 6].map((tx, i) => (
-          <StaticBox key={i} pos={[tx, 1.1, -9]} size={[0.9, 1.8, 0.25]} color="#C87E2A" metalness={0.6} />
+          <StaticBox key={i} pos={[tx, 1.1, -9]} size={[0.9, 1.8, 0.25]} color="#F59E0B" metalness={0.5} />
         ))}
       </group>
 
       {/* Industrial Fuel Tanks & Shipping Containers (South-East Sector) */}
       <StaticBox pos={[24, 1.4, 12]} size={[6.2, 2.8, 2.6]} map={blueGarageTex} />
-      <StaticBox pos={[31, 1.4, 21]} size={[2.6, 2.8, 6.2]} color="#7D522D" />
+      <StaticBox pos={[31, 1.4, 21]} size={[2.6, 2.8, 6.2]} color="#B86228" />
       <RigidBody type="fixed" position={[16, 2.4, 14]} colliders="hull">
         <mesh castShadow receiveShadow>
           <cylinderGeometry args={[2.2, 2.2, 4.8, 16]} />
-          <meshStandardMaterial color="#58616E" metalness={0.45} roughness={0.65} />
+          <meshStandardMaterial color="#7C8A9C" metalness={0.5} roughness={0.5} />
         </mesh>
       </RigidBody>
 
       {/* Tactical Cover Sandbags & Crates */}
-      <StaticBox pos={[-6, 0.65, -8]} size={[3.6, 1.3, 0.9]} color="#7B6C54" />
-      <StaticBox pos={[7, 0.65, -6]} size={[0.9, 1.3, 3.8]} color="#7B6C54" />
-      <StaticBox pos={[-8, 0.65, 12]} size={[3.8, 1.3, 0.9]} color="#7B6C54" />
-      <StaticBox pos={[9, 0.8, 12]} size={[2.2, 1.6, 2.2]} color="#4A525D" />
+      <StaticBox pos={[-6, 0.65, -8]} size={[3.6, 1.3, 0.9]} color="#B29872" />
+      <StaticBox pos={[7, 0.65, -6]} size={[0.9, 1.3, 3.8]} color="#B29872" />
+      <StaticBox pos={[-8, 0.65, 12]} size={[3.8, 1.3, 0.9]} color="#B29872" />
+      <StaticBox pos={[9, 0.8, 12]} size={[2.2, 1.6, 2.2]} color="#687587" />
 
       {/* Tall Meadow Grass & Shrub Clusters */}
       {graphicsPreset !== "low" &&
@@ -270,16 +276,16 @@ export function WorldEnvironment({ unlockedTaskIds = [], graphicsPreset = "high"
           <group key={idx} position={[fx, 0.35, fz]}>
             <mesh rotation={[0, idx * 0.8, 0]}>
               <coneGeometry args={[1.15, 0.85, 6]} />
-              <meshStandardMaterial color="#3F5733" roughness={0.95} />
+              <meshStandardMaterial color="#4D7E42" roughness={0.88} />
             </mesh>
           </group>
         ))}
 
       {/* Outer Perimeter Retaining Walls */}
-      <StaticBox pos={[0, 3, -84]} size={[170, 6, 2]} color="#353B45" />
-      <StaticBox pos={[0, 3, 84]} size={[170, 6, 2]} color="#353B45" />
-      <StaticBox pos={[-84, 3, 0]} size={[2, 6, 170]} color="#353B45" />
-      <StaticBox pos={[84, 3, 0]} size={[2, 6, 170]} color="#353B45" />
+      <StaticBox pos={[0, 3, -84]} size={[170, 6, 2]} color="#596678" />
+      <StaticBox pos={[0, 3, 84]} size={[170, 6, 2]} color="#596678" />
+      <StaticBox pos={[-84, 3, 0]} size={[2, 6, 170]} color="#596678" />
+      <StaticBox pos={[84, 3, 0]} size={[2, 6, 170]} color="#596678" />
 
       {/* Pine Forest Cover */}
       {trees.map(([tx, tz], idx) => (
@@ -287,16 +293,16 @@ export function WorldEnvironment({ unlockedTaskIds = [], graphicsPreset = "high"
           <CuboidCollider args={[0.45, 2.4, 0.45]} position={[0, 2.4, 0]} />
           <mesh position={[0, 2.2, 0]} castShadow>
             <cylinderGeometry args={[0.3, 0.44, 4.4, 8]} />
-            <meshStandardMaterial color="#4A3525" roughness={0.9} />
+            <meshStandardMaterial color="#6D4B32" roughness={0.88} />
           </mesh>
           <mesh position={[0, 5.4, 0]} castShadow>
             <coneGeometry args={[2.1, 4.6, 8]} />
-            <meshStandardMaterial color="#2C422B" roughness={0.9} />
+            <meshStandardMaterial color="#2F6E3D" roughness={0.85} />
           </mesh>
           {graphicsPreset !== "low" && (
             <mesh position={[0, 7.5, 0]} castShadow>
               <coneGeometry args={[1.4, 3.4, 8]} />
-              <meshStandardMaterial color="#355233" roughness={0.9} />
+              <meshStandardMaterial color="#3E8A4D" roughness={0.85} />
             </mesh>
           )}
         </RigidBody>

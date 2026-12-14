@@ -21,7 +21,7 @@ export function getBrickTexture(repeatX = 4, repeatY = 2) {
   const key = `brick:${repeatX}:${repeatY}`;
   if (textureCache.has(key)) return textureCache.get(key);
   const tex = makeCanvas(512, (c, s) => {
-    c.fillStyle = "#523B32";
+    c.fillStyle = "#705346";
     c.fillRect(0, 0, s, s);
     const rows = 16;
     const cols = 8;
@@ -30,13 +30,13 @@ export function getBrickTexture(repeatX = 4, repeatY = 2) {
     for (let r = 0; r < rows; r++) {
       const offset = (r % 2) * (bw * 0.5);
       for (let col = -1; col <= cols; col++) {
-        const shade = 112 + Math.floor(Math.random() * 38);
-        c.fillStyle = `rgb(${shade}, ${Math.floor(shade * 0.54)}, ${Math.floor(shade * 0.42)})`;
+        const shade = 158 + Math.floor(Math.random() * 48);
+        c.fillStyle = `rgb(${shade}, ${Math.floor(shade * 0.54)}, ${Math.floor(shade * 0.4)})`;
         c.fillRect(col * bw + offset + 2, r * bh + 2, bw - 4, bh - 4);
       }
     }
-    for (let i = 0; i < 110; i++) {
-      c.fillStyle = `rgba(22,18,16,${(Math.random() * 0.14).toFixed(2)})`;
+    for (let i = 0; i < 90; i++) {
+      c.fillStyle = `rgba(38,24,18,${(Math.random() * 0.1).toFixed(2)})`;
       c.fillRect(Math.random() * s, Math.random() * s, 18, 28);
     }
   });
@@ -51,15 +51,15 @@ export function getAsphaltTexture(repeatX = 2, repeatY = 18) {
   const key = `asphalt:${repeatX}:${repeatY}`;
   if (textureCache.has(key)) return textureCache.get(key);
   const tex = makeCanvas(256, (c, s) => {
-    c.fillStyle = "#2E333B";
+    c.fillStyle = "#3B434E";
     c.fillRect(0, 0, s, s);
     for (let i = 0; i < 1400; i++) {
-      const v = 35 + Math.floor(Math.random() * 38);
-      c.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+      const v = 48 + Math.floor(Math.random() * 40);
+      c.fillStyle = `rgb(${v},${v + 3},${v + 7})`;
       c.fillRect(Math.random() * s, Math.random() * s, 2, 2);
     }
     // Subtle cracks
-    c.strokeStyle = "rgba(18,20,24,0.65)";
+    c.strokeStyle = "rgba(24,28,34,0.5)";
     c.lineWidth = 2;
     c.beginPath();
     c.moveTo(20, 40);
@@ -78,15 +78,15 @@ export function getGrassMeadowTexture(repeatX = 24, repeatY = 24) {
   const key = `meadow:${repeatX}:${repeatY}`;
   if (textureCache.has(key)) return textureCache.get(key);
   const tex = makeCanvas(256, (c, s) => {
-    c.fillStyle = "#3E4E34";
+    c.fillStyle = "#568240";
     c.fillRect(0, 0, s, s);
     for (let i = 0; i < 900; i++) {
-      const g = 65 + Math.floor(Math.random() * 44);
-      c.fillStyle = `rgb(${Math.floor(g * 0.78)},${g},${Math.floor(g * 0.56)})`;
+      const g = 92 + Math.floor(Math.random() * 52);
+      c.fillStyle = `rgb(${Math.floor(g * 0.72)},${g},${Math.floor(g * 0.5)})`;
       c.fillRect(Math.random() * s, Math.random() * s, 4, 4);
     }
-    for (let i = 0; i < 80; i++) {
-      c.fillStyle = "rgba(88, 72, 48, 0.25)";
+    for (let i = 0; i < 70; i++) {
+      c.fillStyle = "rgba(138, 120, 74, 0.24)";
       c.fillRect(Math.random() * s, Math.random() * s, 18, 12);
     }
   });
