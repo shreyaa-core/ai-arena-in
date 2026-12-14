@@ -61,6 +61,7 @@ function LobbyPatrolOperator({
     manualUntil: 0,
     manualAction: "idle",
     manualActionUntil: 0,
+    jumpUntil: 0,
   });
   const [animState, setAnimState] = useState(route[0].action);
   const lastAnimRef = useRef(route[0].action);
@@ -90,9 +91,28 @@ function LobbyPatrolOperator({
       } else if (triggerRef?.current === "reload" || keys.KeyR) {
         if (triggerRef) triggerRef.current = null;
         s.manualAction = "reload";
-        s.manualActionUntil = now + 1.8;
+        s.manualActionUntil = now + 1.25;
+        s.manualUntil = now + 5.5;
+      } else if (triggerRef?.current === "punch" || keys.KeyP) {
+        if (triggerRef) triggerRef.current = null;
+        s.manualAction = "punch";
+        s.manualActionUntil = now + 0.55;
+        s.manualUntil = now + 5.5;
+      } else if (triggerRef?.current === "kick" || keys.KeyK) {
+        if (triggerRef) triggerRef.current = null;
+        s.manualAction = "kick";
+        s.manualActionUntil = now + 0.65;
         s.manualUntil = now + 5.5;
       }
+      if (triggerRef?.current === "jump" && now >= s.jumpUntil) {
+        triggerRef.current = null;
+        s.jumpUntil = now + 0.58;
+        s.manualUntil = now + 5.5;
+      }
+
+      const isJumping = now < s.jumpUntil;
+      const jumpArcY = isJumping ? Math.sin(((0.58 - (s.jumpUntil - now)) / 0.58) * Math.PI) * 0.62 : 0;
+      const isCrouching = Boolean(keys.KeyC) && !isJumping;
 
       if (forwardIn !== 0 || strafeIn !== 0) {
         camera.getWorldDirection(_camFwd);
@@ -107,8 +127,8 @@ function LobbyPatrolOperator({
         const nx = moveX / mag;
         const nz = moveZ / mag;
 
-        const isSprinting = Boolean(keys.ShiftLeft || keys.ShiftRight || sprintToggleRef?.current);
-        const speed = isSprinting ? 2.65 : 1.45;
+        const isSprinting = !isCrouching && Boolean(keys.ShiftLeft || keys.ShiftRight || sprintToggleRef?.current);
+        const speed = isCrouching ? 0.95 : isSprinting ? 2.65 : 1.45;
         let nextX = THREE.MathUtils.clamp(s.x + nx * speed * dt, -3.9, 3.9);
         let nextZ = THREE.MathUtils.clamp(s.z + nz * speed * dt, -10.0, 2.0);
 
@@ -126,10 +146,10 @@ function LobbyPatrolOperator({
         s.rotY = lerpAngle(s.rotY, Math.atan2(nx, nz), dt * 9.5);
         s.manualUntil = now + 5.0;
         s.manualActionUntil = 0;
-        syncAnim(isSprinting ? "run" : "walk");
+        syncAnim(isJumping ? "jump" : isCrouching ? "crouch_walk" : isSprinting ? "sprint" : "walk");
 
         if (opRef.current) {
-          opRef.current.position.set(s.x, 0, s.z);
+          opRef.current.position.set(s.x, jumpArcY, s.z);
           opRef.current.rotation.y = s.rotY;
         }
         if (orbitRef?.current) {
@@ -142,14 +162,20 @@ function LobbyPatrolOperator({
         return;
       }
 
-      if (now < s.manualUntil) {
-        if (now < s.manualActionUntil) {
+      if (now < s.manualUntil || isCrouching || isJumping) {
+        if (isJumping) {
+          syncAnim("jump");
+          s.manualUntil = Math.max(s.manualUntil, now + 4.5);
+        } else if (isCrouching) {
+          syncAnim("crouch");
+          s.manualUntil = Math.max(s.manualUntil, now + 4.5);
+        } else if (now < s.manualActionUntil) {
           syncAnim(s.manualAction);
         } else {
           syncAnim("idle");
         }
         if (opRef.current) {
-          opRef.current.position.set(s.x, 0, s.z);
+          opRef.current.position.set(s.x, jumpArcY, s.z);
           opRef.current.rotation.y = s.rotY;
         }
         return;
@@ -370,6 +396,12 @@ export function LobbyScene3D({ loadout, graphicsPreset = "high", controlsEnabled
       if (e.code.startsWith("Arrow")) e.preventDefault();
       if (e.code === "KeyG" || e.code === "KeyE") triggerRef.current = "inspect";
       if (e.code === "KeyR") triggerRef.current = "reload";
+      if (e.code === "KeyP" && !e.repeat) triggerRef.current = "punch";
+      if (e.code === "KeyK" && !e.repeat) triggerRef.current = "kick";
+      if (e.code === "Space" && tag !== "BUTTON" && !e.repeat) {
+        e.preventDefault();
+        triggerRef.current = "jump";
+      }
       if (e.code === "KeyZ" && !e.repeat) sprintToggleRef.current = !sprintToggleRef.current;
       keysRef.current[e.code] = true;
     };

@@ -190,6 +190,7 @@ function ArenaSimulation({
     reloadingUntil: 0,
     lastShotAt: 0,
     muzzleFlashUntil: 0,
+    interactUntil: 0,
     meleeUntil: 0,
     meleeType: null,
     lastMeleeAt: 0,
@@ -630,6 +631,7 @@ function ArenaSimulation({
 
     const nearLoot = findNearestWeaponLoot(p);
     if (nearLoot) {
+      gs.interactUntil = performance.now() + 550;
       nearLoot.active = false;
       setLootRenderList([...lootRef.current]);
       replaceActiveWeapon(nearLoot.weaponId);
@@ -638,6 +640,7 @@ function ArenaSimulation({
 
     const nearest = findNearestTask(p);
     if (nearest) {
+      gs.interactUntil = performance.now() + 550;
       if (document.pointerLockElement) document.exitPointerLock?.();
       onRequestTaskChallenge(nearest);
     }
@@ -863,9 +866,10 @@ function ArenaSimulation({
     let nextAnim = "idle";
     if (now < gs.meleeUntil && gs.meleeType) nextAnim = gs.meleeType;
     else if (now < gs.reloadingUntil) nextAnim = "reload";
+    else if (now < gs.interactUntil) nextAnim = "interact";
     else if (!grounded) nextAnim = "jump";
-    else if (isCrouch) nextAnim = "crouch";
-    else if (moveDir.lengthSq() > 0.01) nextAnim = isSprint ? "sprint" : "run";
+    else if (isCrouch) nextAnim = moveDir.lengthSq() > 0.01 ? "crouch_walk" : "crouch";
+    else if (moveDir.lengthSq() > 0.01) nextAnim = isSprint ? "sprint" : isScopedNow ? "walk" : "run";
     else if (isFiringNow) nextAnim = "shoot";
     else if (isScopedNow) nextAnim = "aim";
 

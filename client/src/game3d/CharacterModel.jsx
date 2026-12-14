@@ -100,8 +100,23 @@ export function CharacterModel({
   const actionsRef = useRef({});
   const currentClipRef = useRef("");
   const meleeClockRef = useRef(0);
+  const stateClockRef = useRef(0);
+  const rootVisualRef = useRef(null);
   const weaponMeshRef = useRef(null);
   const packMeshRef = useRef(null);
+  const poseWeightsRef = useRef({
+    crouch: 0,
+    jump: 0,
+    sprint: 0,
+    run: 0,
+    aim: 0,
+    inspect: 0,
+    reload: 0,
+    interact: 0,
+    hit: 0,
+    victory: 0,
+    hipDrop: 0,
+  });
 
   const isFemale = !isHostile && archetype === "female-sentinel";
   const modelUrl = isHostile
@@ -120,12 +135,17 @@ export function CharacterModel({
     skinnedMesh,
     rightHandBone,
     spineBone,
+    chestBone,
     rightArmBone,
     rightForeArmBone,
     leftArmBone,
     leftForeArmBone,
     rightUpLegBone,
     rightLegBone,
+    rightFootBone,
+    leftUpLegBone,
+    leftLegBone,
+    leftFootBone,
     headBone,
   } = useMemo(() => {
     const clone = SkeletonUtils.clone(gltf.scene);
@@ -134,24 +154,34 @@ export function CharacterModel({
     let bodySkinned = null;
     let rHand = null;
     let spine = null;
+    let chest = null;
     let rArm = null;
     let rForeArm = null;
     let lArm = null;
     let lForeArm = null;
     let rUpLeg = null;
     let rLeg = null;
+    let rFoot = null;
+    let lUpLeg = null;
+    let lLeg = null;
+    let lFoot = null;
     let head = null;
 
     clone.traverse((child) => {
       if (child.isBone) {
         if (/^RightHand$/i.test(child.name)) rHand = child;
         if (/^Spine1$/i.test(child.name)) spine = child;
+        if (/^Spine2$/i.test(child.name)) chest = child;
         if (/^RightArm$/i.test(child.name)) rArm = child;
         if (/^RightForeArm$/i.test(child.name)) rForeArm = child;
         if (/^LeftArm$/i.test(child.name)) lArm = child;
         if (/^LeftForeArm$/i.test(child.name)) lForeArm = child;
         if (/^RightUpLeg$/i.test(child.name)) rUpLeg = child;
         if (/^RightLeg$/i.test(child.name)) rLeg = child;
+        if (/^RightFoot$/i.test(child.name)) rFoot = child;
+        if (/^LeftUpLeg$/i.test(child.name)) lUpLeg = child;
+        if (/^LeftLeg$/i.test(child.name)) lLeg = child;
+        if (/^LeftFoot$/i.test(child.name)) lFoot = child;
         if (/^Head$/i.test(child.name)) head = child;
       }
       if (child.isMesh) {
@@ -169,12 +199,17 @@ export function CharacterModel({
       skinnedMesh: bodySkinned,
       rightHandBone: rHand,
       spineBone: spine,
+      chestBone: chest,
       rightArmBone: rArm,
       rightForeArmBone: rForeArm,
       leftArmBone: lArm,
       leftForeArmBone: lForeArm,
       rightUpLegBone: rUpLeg,
       rightLegBone: rLeg,
+      rightFootBone: rFoot,
+      leftUpLegBone: lUpLeg,
+      leftLegBone: lLeg,
+      leftFootBone: lFoot,
       headBone: head,
     };
   }, [gltf.scene]);
@@ -232,8 +267,9 @@ export function CharacterModel({
       walk: ["walk", "idle"],
       run: ["walk", "idle"],
       sprint: ["walk", "idle"],
-      jump: ["walk", "idle"],
+      jump: ["idle"],
       crouch: ["idle"],
+      crouch_walk: ["walk", "idle"],
       aim: ["idle"],
       shoot: ["idle"],
       punch: ["idle"],
@@ -260,7 +296,18 @@ export function CharacterModel({
     }
 
     nextAction.timeScale =
-      animState === "sprint" ? 1.85 : animState === "run" ? 1.45 : animState === "crouch" ? 0.75 : 1.0;
+      animState === "sprint"
+        ? 2.05
+        : animState === "run"
+          ? 1.55
+          : animState === "walk"
+            ? 1.05
+            : animState === "crouch_walk"
+              ? 0.95
+              : animState === "crouch"
+                ? 0.75
+                : 1.0;
+    stateClockRef.current = 0;
     if (animState === "punch" || animState === "kick") {
       meleeClockRef.current = 0;
     }
@@ -275,7 +322,34 @@ export function CharacterModel({
     }
 
     const t = state.clock.elapsedTime;
-    if (animState === "punch" || animState === "kick") {
+    stateClockRef.current += stepDt;
+    const pw = poseWeightsRef.current;
+    const blendAlpha = Math.min(1, stepDt * 12);
+    const lerpW = (key, active) => {
+      pw[key] += ((active ? 1 : 0) - pw[key]) * blendAlpha;
+    };
+
+    const isCrouching = animState === "crouch" || animState === "crouch_walk";
+    const isMelee = animState === "punch" || animState === "kick";
+    const isDead = animState === "defeat";
+    lerpW("crouch", isCrouching);
+    lerpW("jump", animState === "jump");
+    lerpW("sprint", animState === "sprint");
+    lerpW("run", animState === "run");
+    lerpW("inspect", animState === "inspect");
+    lerpW("reload", animState === "reload");
+    lerpW("interact", animState === "interact");
+    lerpW("hit", animState === "hit");
+    lerpW("victory", animState === "victory");
+    lerpW("aim", !isDead && !isMelee && animState !== "reload" && animState !== "inspect" && (isAiming || isShooting || animState === "aim" || animState === "shoot"));
+
+    const hipTarget = animState === "jump" ? 0.14 : isCrouching ? -0.34 : animState === "interact" ? -0.18 : 0;
+    pw.hipDrop += (hipTarget - pw.hipDrop) * Math.min(1, stepDt * 14);
+    if (rootVisualRef.current) {
+      rootVisualRef.current.position.y = pw.hipDrop;
+    }
+
+    if (isMelee) {
       meleeClockRef.current += stepDt;
       const dur = animState === "kick" ? 0.6 : 0.5;
       const tNorm = Math.min(1, meleeClockRef.current / dur);
@@ -291,6 +365,7 @@ export function CharacterModel({
           applyCharSpaceBoneRotation(leftArmBone, groupRef.current, _axisY, 0.45 * phase);
           applyCharSpaceBoneRotation(leftForeArmBone, groupRef.current, _axisX, -0.22 * phase);
           applyCharSpaceBoneRotation(rightArmBone, groupRef.current, _axisX, -0.62 * phase);
+          applyCharSpaceBoneRotation(rightForeArmBone, groupRef.current, _axisX, -0.55 * phase);
         } else {
           applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisX, -0.34 * phase);
           applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisZ, 0.28 * phase);
@@ -302,59 +377,166 @@ export function CharacterModel({
           applyCharSpaceBoneRotation(rightArmBone, groupRef.current, _axisX, -0.65 * phase);
         }
       }
-    } else if (groupRef.current) {
+    } else if (groupRef.current && !isDead) {
       groupRef.current.updateWorldMatrix(true, true);
-      if (animState === "crouch") {
-        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisX, 0.28);
-      } else if (animState === "reload") {
-        applyCharSpaceBoneRotation(rightArmBone, groupRef.current, _axisX, -0.85 + Math.sin(t * 10) * 0.22);
-      } else if (animState === "inspect") {
-        // Lobby tactical gun-check & perimeter scan cycle: raise firearm across chest, inspect receiver/scope, look around
+
+      // 1. Tactical Low-Ready / Weapon Carry Base Stance (so guns don't dangle at ankle level when walking/idle)
+      const isLongGun = weapon.kind !== "pistol";
+      const movingLocomotion = animState === "walk" || animState === "run" || animState === "sprint" || animState === "crouch_walk";
+      const sway = movingLocomotion ? Math.sin(t * (animState === "sprint" ? 13 : 9)) : Math.sin(t * 1.4) * 0.35;
+      const carrySuppressed = Math.max(pw.aim, pw.inspect, pw.reload, pw.sprint, pw.jump, pw.interact);
+      const carryWeight = Math.max(0, 1 - carrySuppressed) * (isLongGun ? 1.0 : 0.45);
+      if (carryWeight > 0.02) {
+        applyCharSpaceBoneRotation(rightArmBone, groupRef.current, _axisX, (-0.42 + sway * 0.06) * carryWeight);
+        applyCharSpaceBoneRotation(rightArmBone, groupRef.current, _axisY, 0.18 * carryWeight);
+        applyCharSpaceBoneRotation(rightForeArmBone, groupRef.current, _axisX, -0.55 * carryWeight);
+        if (isLongGun) {
+          applyCharSpaceBoneRotation(leftArmBone, groupRef.current, _axisX, (-0.48 - sway * 0.05) * carryWeight);
+          applyCharSpaceBoneRotation(leftArmBone, groupRef.current, _axisY, -0.34 * carryWeight);
+          applyCharSpaceBoneRotation(leftForeArmBone, groupRef.current, _axisX, -0.52 * carryWeight);
+        }
+      }
+
+      // 2. Alert Tactical Breathing Scan on stationary Idle
+      if (animState === "idle") {
+        applyCharSpaceBoneRotation(headBone, groupRef.current, _axisY, Math.sin(t * 0.8) * 0.16);
+        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisY, Math.sin(t * 0.45) * 0.04);
+      }
+
+      // 3. Athletic Combat Run & High-Ready Sprint (forward lean + across-chest rifle pump)
+      if (pw.run > 0.02) {
+        const pump = Math.sin(t * 10.5);
+        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisX, 0.12 * pw.run);
+        applyCharSpaceBoneRotation(rightArmBone, groupRef.current, _axisX, (-0.52 + pump * 0.12) * pw.run);
+        applyCharSpaceBoneRotation(rightForeArmBone, groupRef.current, _axisX, -0.68 * pw.run);
+        applyCharSpaceBoneRotation(leftArmBone, groupRef.current, _axisX, (-0.56 - pump * 0.12) * pw.run);
+        applyCharSpaceBoneRotation(leftForeArmBone, groupRef.current, _axisX, -0.62 * pw.run);
+      }
+      if (pw.sprint > 0.02) {
+        const pump = Math.sin(t * 14.5);
+        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisX, 0.25 * pw.sprint);
+        applyCharSpaceBoneRotation(chestBone, groupRef.current, _axisY, -0.14 * pw.sprint);
+        applyCharSpaceBoneRotation(rightArmBone, groupRef.current, _axisX, (-0.72 + pump * 0.16) * pw.sprint);
+        applyCharSpaceBoneRotation(rightArmBone, groupRef.current, _axisY, 0.42 * pw.sprint);
+        applyCharSpaceBoneRotation(rightForeArmBone, groupRef.current, _axisX, -0.82 * pw.sprint);
+        applyCharSpaceBoneRotation(leftArmBone, groupRef.current, _axisX, (-0.78 - pump * 0.16) * pw.sprint);
+        applyCharSpaceBoneRotation(leftArmBone, groupRef.current, _axisY, -0.46 * pw.sprint);
+        applyCharSpaceBoneRotation(leftForeArmBone, groupRef.current, _axisX, -0.78 * pw.sprint);
+      }
+
+      // 4. Full-Body Crouch & Crouch-Walk (bent thighs, bent knees, flat boots, hunched torso)
+      if (pw.crouch > 0.02) {
+        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisX, 0.26 * pw.crouch);
+        applyCharSpaceBoneRotation(rightUpLegBone, groupRef.current, _axisX, -0.78 * pw.crouch);
+        applyCharSpaceBoneRotation(leftUpLegBone, groupRef.current, _axisX, -0.68 * pw.crouch);
+        applyCharSpaceBoneRotation(rightLegBone, groupRef.current, _axisX, 1.32 * pw.crouch);
+        applyCharSpaceBoneRotation(leftLegBone, groupRef.current, _axisX, 1.24 * pw.crouch);
+        applyCharSpaceBoneRotation(rightFootBone, groupRef.current, _axisX, -0.45 * pw.crouch);
+        applyCharSpaceBoneRotation(leftFootBone, groupRef.current, _axisX, -0.45 * pw.crouch);
+      }
+
+      // 5. Airborne Athletic Jump Pose (lead knee tucked, trail leg trailed, balanced arms)
+      if (pw.jump > 0.02) {
+        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisX, 0.18 * pw.jump);
+        applyCharSpaceBoneRotation(rightUpLegBone, groupRef.current, _axisX, -0.88 * pw.jump);
+        applyCharSpaceBoneRotation(rightLegBone, groupRef.current, _axisX, 1.05 * pw.jump);
+        applyCharSpaceBoneRotation(leftUpLegBone, groupRef.current, _axisX, 0.22 * pw.jump);
+        applyCharSpaceBoneRotation(leftLegBone, groupRef.current, _axisX, 0.62 * pw.jump);
+        applyCharSpaceBoneRotation(leftArmBone, groupRef.current, _axisX, -0.68 * pw.jump);
+        applyCharSpaceBoneRotation(leftArmBone, groupRef.current, _axisZ, -0.35 * pw.jump);
+        applyCharSpaceBoneRotation(rightArmBone, groupRef.current, _axisX, -0.52 * pw.jump);
+        applyCharSpaceBoneRotation(rightForeArmBone, groupRef.current, _axisX, -0.55 * pw.jump);
+      }
+
+      // 6. Multi-Stage Reload (lift rifle, drop left hand to belt mag pouch, insert mag & rack)
+      if (pw.reload > 0.02) {
+        const rPhase = Math.min(1, stateClockRef.current / 1.1);
+        const magDip = rPhase < 0.4 ? rPhase / 0.4 : rPhase < 0.8 ? 1 - (rPhase - 0.4) / 0.4 : 0;
+        const rackPull = rPhase > 0.8 ? Math.sin(((rPhase - 0.8) / 0.2) * Math.PI) : 0;
+        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisY, -0.18 * pw.reload);
+        applyCharSpaceBoneRotation(rightArmBone, groupRef.current, _axisX, -0.78 * pw.reload);
+        applyCharSpaceBoneRotation(rightArmBone, groupRef.current, _axisY, 0.34 * pw.reload);
+        applyCharSpaceBoneRotation(rightForeArmBone, groupRef.current, _axisX, (-0.72 + rackPull * 0.22) * pw.reload);
+        applyCharSpaceBoneRotation(leftArmBone, groupRef.current, _axisX, (-0.82 + magDip * 0.55) * pw.reload);
+        applyCharSpaceBoneRotation(leftArmBone, groupRef.current, _axisY, (-0.42 + magDip * 0.25) * pw.reload);
+        applyCharSpaceBoneRotation(leftForeArmBone, groupRef.current, _axisX, (-0.75 + magDip * 0.45) * pw.reload);
+        applyCharSpaceBoneRotation(headBone, groupRef.current, _axisX, 0.24 * pw.reload);
+      }
+
+      // 7. Tactical Weapon Inspect & Perimeter Scan (Lobby + manual [G])
+      if (pw.inspect > 0.02) {
         const inspectWave = 0.5 - 0.5 * Math.cos(t * 1.45);
         const tiltWave = Math.sin(t * 2.1);
         const scanHead = Math.sin(t * 0.95);
-        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisY, scanHead * 0.14);
-        applyCharSpaceBoneRotation(rightArmBone, groupRef.current, _axisX, -0.58 - 0.52 * inspectWave);
-        applyCharSpaceBoneRotation(rightArmBone, groupRef.current, _axisY, 0.28 + 0.22 * tiltWave);
-        applyCharSpaceBoneRotation(rightForeArmBone, groupRef.current, _axisX, -0.45 - 0.35 * inspectWave);
-        applyCharSpaceBoneRotation(leftArmBone, groupRef.current, _axisX, -0.62 - 0.42 * inspectWave);
-        applyCharSpaceBoneRotation(leftArmBone, groupRef.current, _axisY, -0.36);
-        applyCharSpaceBoneRotation(leftForeArmBone, groupRef.current, _axisX, -0.38 - 0.28 * inspectWave);
-        applyCharSpaceBoneRotation(headBone, groupRef.current, _axisX, 0.22 * inspectWave);
-        applyCharSpaceBoneRotation(headBone, groupRef.current, _axisY, scanHead * 0.26);
+        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisY, scanHead * 0.14 * pw.inspect);
+        applyCharSpaceBoneRotation(rightArmBone, groupRef.current, _axisX, (-0.62 - 0.46 * inspectWave) * pw.inspect);
+        applyCharSpaceBoneRotation(rightArmBone, groupRef.current, _axisY, (0.3 + 0.22 * tiltWave) * pw.inspect);
+        applyCharSpaceBoneRotation(rightForeArmBone, groupRef.current, _axisX, (-0.52 - 0.34 * inspectWave) * pw.inspect);
+        applyCharSpaceBoneRotation(leftArmBone, groupRef.current, _axisX, (-0.66 - 0.38 * inspectWave) * pw.inspect);
+        applyCharSpaceBoneRotation(leftArmBone, groupRef.current, _axisY, -0.38 * pw.inspect);
+        applyCharSpaceBoneRotation(leftForeArmBone, groupRef.current, _axisX, (-0.45 - 0.26 * inspectWave) * pw.inspect);
+        applyCharSpaceBoneRotation(headBone, groupRef.current, _axisX, 0.22 * inspectWave * pw.inspect);
+        applyCharSpaceBoneRotation(headBone, groupRef.current, _axisY, scanHead * 0.26 * pw.inspect);
       }
-      if (animState !== "reload" && (isAiming || isShooting)) {
-        const recoil = isShooting ? Math.sin(t * 46) * 0.14 : 0;
-        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisX, aimPitch * 0.35);
-        applyCharSpaceBoneRotation(rightArmBone, groupRef.current, _axisX, -1.48 - aimPitch * 0.35 + recoil);
-        applyCharSpaceBoneRotation(leftArmBone, groupRef.current, _axisX, -1.05 - aimPitch * 0.25);
-        applyCharSpaceBoneRotation(leftArmBone, groupRef.current, _axisZ, -0.35);
+
+      // 8. Aim / Scoped ADS & Recoil-Animated Shooting
+      if (pw.aim > 0.02) {
+        const recoil = isShooting ? Math.sin(t * 48) * 0.12 : 0;
+        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisX, aimPitch * 0.35 * pw.aim);
+        applyCharSpaceBoneRotation(chestBone, groupRef.current, _axisY, -0.18 * pw.aim);
+        applyCharSpaceBoneRotation(rightArmBone, groupRef.current, _axisX, (-1.22 - aimPitch * 0.35 + recoil) * pw.aim);
+        applyCharSpaceBoneRotation(rightArmBone, groupRef.current, _axisY, 0.16 * pw.aim);
+        applyCharSpaceBoneRotation(rightForeArmBone, groupRef.current, _axisX, (-0.42 + recoil * 0.6) * pw.aim);
+        applyCharSpaceBoneRotation(leftArmBone, groupRef.current, _axisX, (-0.98 - aimPitch * 0.25) * pw.aim);
+        applyCharSpaceBoneRotation(leftArmBone, groupRef.current, _axisY, -0.46 * pw.aim);
+        applyCharSpaceBoneRotation(leftForeArmBone, groupRef.current, _axisX, -0.52 * pw.aim);
+        applyCharSpaceBoneRotation(headBone, groupRef.current, _axisX, aimPitch * 0.25 * pw.aim);
       }
-      if (headBone && animState === "hit") {
-        applyCharSpaceBoneRotation(headBone, groupRef.current, _axisZ, Math.sin(t * 28) * 0.24);
+
+      // 9. Interact / Loot / Claim Reach
+      if (pw.interact > 0.02) {
+        const reach = Math.sin(Math.min(1, stateClockRef.current / 0.55) * Math.PI);
+        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisX, 0.42 * reach * pw.interact);
+        applyCharSpaceBoneRotation(rightUpLegBone, groupRef.current, _axisX, -0.35 * reach * pw.interact);
+        applyCharSpaceBoneRotation(rightLegBone, groupRef.current, _axisX, 0.62 * reach * pw.interact);
+        applyCharSpaceBoneRotation(leftArmBone, groupRef.current, _axisX, -1.25 * reach * pw.interact);
+        applyCharSpaceBoneRotation(leftForeArmBone, groupRef.current, _axisX, -0.25 * reach * pw.interact);
+      }
+
+      // 10. Hit Stagger & Victory Salute
+      if (pw.hit > 0.02) {
+        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisX, -0.26 * pw.hit);
+        applyCharSpaceBoneRotation(headBone, groupRef.current, _axisX, -0.22 * pw.hit);
+        applyCharSpaceBoneRotation(headBone, groupRef.current, _axisZ, Math.sin(t * 28) * 0.22 * pw.hit);
+      }
+      if (pw.victory > 0.02) {
+        const cheer = Math.sin(t * 4.5) * 0.1;
+        applyCharSpaceBoneRotation(rightArmBone, groupRef.current, _axisX, (-1.85 + cheer) * pw.victory);
+        applyCharSpaceBoneRotation(rightForeArmBone, groupRef.current, _axisX, -0.35 * pw.victory);
+        applyCharSpaceBoneRotation(leftArmBone, groupRef.current, _axisX, -0.45 * pw.victory);
       }
     }
 
-    // Mount rifle cleanly to RightHand bone in character space
+    // Mount rifle cleanly to RightHand bone in character local space
     if (weaponMeshRef.current && rightHandBone && groupRef.current) {
       const wPos = new THREE.Vector3();
       const wQuat = new THREE.Quaternion();
+      groupRef.current.getWorldQuaternion(_qGroupWorld).invert();
       rightHandBone.getWorldPosition(wPos);
       rightHandBone.getWorldQuaternion(wQuat);
       groupRef.current.worldToLocal(wPos);
       weaponMeshRef.current.position.copy(wPos);
-      weaponMeshRef.current.quaternion.copy(wQuat);
+      weaponMeshRef.current.quaternion.copy(_qGroupWorld).multiply(wQuat);
     }
 
-    // Mount contoured tactical chest/back pack onto Spine1 bone
+    // Mount tactical field pack centered dead-on the spine in canonical character space (+Z forward, -Z back)
     if (packMeshRef.current && spineBone && groupRef.current) {
       const sPos = new THREE.Vector3();
-      const sQuat = new THREE.Quaternion();
       spineBone.getWorldPosition(sPos);
-      spineBone.getWorldQuaternion(sQuat);
       groupRef.current.worldToLocal(sPos);
-      packMeshRef.current.position.copy(sPos);
-      packMeshRef.current.quaternion.copy(sQuat);
+      const leanFwd = pw.crouch * 0.28 + pw.sprint * 0.25 + pw.run * 0.12 + pw.interact * 0.35;
+      packMeshRef.current.position.set(sPos.x, sPos.y + 0.04, sPos.z);
+      packMeshRef.current.rotation.set(leanFwd, 0, 0);
     }
   });
 
@@ -362,15 +544,15 @@ export function CharacterModel({
 
   return (
     <group ref={groupRef} scale={scale}>
-      <group rotation={[0, 0, 0]}>
+      <group ref={rootVisualRef} rotation={[0, 0, 0]}>
         <primitive object={clonedScene} />
       </group>
 
       {/* Contoured Tactical Field Backpack & Hostile Shoulder Indicator */}
       <group ref={packMeshRef}>
-        <group scale={isFemale ? 0.8 : 0.88} position={[0, 0.04, -0.16]}>
+        <group scale={isFemale ? 0.8 : 0.88} position={[0, 0.02, -0.11]}>
           <mesh castShadow>
-            <boxGeometry args={[0.24, 0.34, 0.12]} />
+            <boxGeometry args={[0.22, 0.3, 0.09]} />
             <meshStandardMaterial color={packColor} roughness={0.8} />
           </mesh>
           <mesh position={[0, -0.05, -0.07]} castShadow>

@@ -160,7 +160,7 @@ export function LobbyScreen() {
           {/* Squad Roster Selector Strip + Interactive Walk Hint */}
           <div className="pointer-events-auto hidden flex-col items-center gap-1.5 md:flex">
             <div className="whitespace-nowrap border border-[#26303D] bg-[#0D1014]/80 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-[#94A3B8]">
-              WASD Move · Shift / Z Run · G Gun · R Reload
+              WASD Move · Shift/Z Run · C Crouch · G Gun · R Reload
             </div>
             <div className="flex items-center gap-1.5 border border-[#2B3440] bg-[#10141A]/90 p-1.5" role="group" aria-label="Quick Operator Roster">
               {CHARACTER_ARCHETYPES.map((op) => {
