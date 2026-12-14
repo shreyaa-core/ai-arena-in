@@ -804,7 +804,8 @@ function ArenaSimulation({
     const shiftHeld = Boolean(k[sprintKey] || k.ShiftRight);
     const isSprint = (shiftHeld || Boolean(sprintToggleRef.current)) && !isCrouch && !isScopedNow;
     const isMovingKey = Boolean(
-      k[settings.keybindings?.forward || "KeyW"] ||
+      sprintToggleRef.current ||
+        k[settings.keybindings?.forward || "KeyW"] ||
         k[settings.keybindings?.backward || "KeyS"] ||
         k[settings.keybindings?.right || "KeyD"] ||
         k[settings.keybindings?.left || "KeyA"] ||
@@ -866,9 +867,15 @@ function ArenaSimulation({
     const moveDir = new THREE.Vector3();
 
     if (k[settings.keybindings?.forward || "KeyW"] || k.ArrowUp) moveDir.add(forward);
-    if (k[settings.keybindings?.backward || "KeyS"] || k.ArrowDown) moveDir.sub(forward);
+    if (k[settings.keybindings?.backward || "KeyS"] || k.ArrowDown) {
+      moveDir.sub(forward);
+      sprintToggleRef.current = false;
+    }
     if (k[settings.keybindings?.right || "KeyD"]) moveDir.add(right);
     if (k[settings.keybindings?.left || "KeyA"]) moveDir.sub(right);
+    if (isSprint && sprintToggleRef.current && moveDir.lengthSq() < 0.001 && now >= gs.meleeUntil) {
+      moveDir.add(forward);
+    }
 
     const moveSpeed = isCrouch ? 3.4 : isSprint ? 9.2 : isScopedNow ? 4.2 : 6.1;
 

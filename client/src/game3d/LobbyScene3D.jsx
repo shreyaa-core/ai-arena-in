@@ -7,10 +7,10 @@ import { CharacterModel } from "./CharacterModel.jsx";
 import { getAsphaltTexture, getBrickTexture, getCorrugatedDoorTexture } from "./textures3d.js";
 
 const HERO_PATROL_ROUTE = [
-  { x: -0.45, z: 0.2, pauseRotY: 0.28, holdSec: 3.8, action: "inspect" },
-  { x: 0.8, z: -0.55, pauseRotY: -0.32, holdSec: 3.2, action: "reload", moveAnim: "run", moveSpeed: 2.1 },
-  { x: -0.15, z: -0.95, pauseRotY: 0.15, holdSec: 3.6, action: "inspect" },
-  { x: -1.1, z: -0.15, pauseRotY: 0.45, holdSec: 3.0, action: "idle", moveAnim: "run", moveSpeed: 2.0 },
+  { x: -0.45, z: 0.2, pauseRotY: 0.28, holdSec: 1.8, action: "inspect", moveAnim: "run", moveSpeed: 2.25 },
+  { x: 0.85, z: -0.65, pauseRotY: -0.32, holdSec: 2.8, action: "reload", moveAnim: "run", moveSpeed: 2.25 },
+  { x: -0.15, z: -1.1, pauseRotY: 0.15, holdSec: 3.0, action: "inspect" },
+  { x: -1.15, z: -0.15, pauseRotY: 0.45, holdSec: 2.6, action: "idle", moveAnim: "run", moveSpeed: 2.15 },
 ];
 
 const WINGMAN_PATROL_ROUTE = [
@@ -80,8 +80,14 @@ function LobbyPatrolOperator({
 
     if (interactive && keysRef?.current) {
       const keys = keysRef.current;
-      const forwardIn = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+      const rawForwardIn = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
       const strafeIn = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+      if (keys.KeyS || keys.ArrowDown || keys.KeyC) {
+        if (sprintToggleRef) sprintToggleRef.current = false;
+      }
+      const isCrouching = Boolean(keys.KeyC) && now >= s.jumpUntil;
+      const autoLobbyRun = !isCrouching && Boolean(sprintToggleRef?.current) && rawForwardIn === 0 && strafeIn === 0;
+      const forwardIn = autoLobbyRun ? 1 : rawForwardIn;
 
       if (triggerRef?.current === "inspect" || keys.KeyG || keys.KeyE) {
         if (triggerRef) triggerRef.current = null;
@@ -112,7 +118,6 @@ function LobbyPatrolOperator({
 
       const isJumping = now < s.jumpUntil;
       const jumpArcY = isJumping ? Math.sin(((0.58 - (s.jumpUntil - now)) / 0.58) * Math.PI) * 0.62 : 0;
-      const isCrouching = Boolean(keys.KeyC) && !isJumping;
 
       if (forwardIn !== 0 || strafeIn !== 0) {
         camera.getWorldDirection(_camFwd);
