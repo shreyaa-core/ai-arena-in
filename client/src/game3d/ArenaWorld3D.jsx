@@ -270,6 +270,18 @@ function ArenaSimulation({
         gameStateRef.current.hudTimer = 0;
         playClick();
       },
+      stepScopeZoom: (delta) => {
+        const curIdx = SCOPE_CATALOG.findIndex((s) => s.id === activeScopeIdRef.current);
+        const nextIdx = THREE.MathUtils.clamp(Math.max(0, curIdx) + delta, 0, SCOPE_CATALOG.length - 1);
+        const next = SCOPE_CATALOG[nextIdx];
+        if (next.id !== activeScopeIdRef.current) {
+          activeScopeIdRef.current = next.id;
+          setActiveScopeId(next.id);
+          gameStateRef.current.lastLootBanner = { text: `ZOOM: ${next.zoomLabel}`, at: performance.now() };
+          gameStateRef.current.hudTimer = 0;
+          playClick();
+        }
+      },
       toggleSprint: () => {
         sprintToggleRef.current = !sprintToggleRef.current;
         gameStateRef.current.hudTimer = 0;
@@ -333,8 +345,14 @@ function ArenaSimulation({
     };
 
     const onWheel = (e) => {
+      if (pausedRef.current) return;
+      if (aimingRef.current || scopedToggleRef.current) {
+        const zoomDelta = e.deltaY < 0 ? 1 : -1;
+        combatActionsRef?.current?.stepScopeZoom?.(zoomDelta);
+        return;
+      }
       const slots = arsenalIdsRef.current;
-      if (pausedRef.current || slots.length <= 1) return;
+      if (slots.length <= 1) return;
       const dir = e.deltaY > 0 ? 1 : -1;
       switchWeaponRef.current?.((activeSlotRef.current + dir + slots.length) % slots.length);
     };
@@ -351,6 +369,7 @@ function ArenaSimulation({
 
     const onMouseDown = (e) => {
       if (pausedRef.current) return;
+      if (e.target instanceof Element && e.target.closest("button, a, input, select")) return;
       if (e.button === 0) shootingRef.current = true;
       if (e.button === 2) aimingRef.current = true;
     };
@@ -361,7 +380,9 @@ function ArenaSimulation({
     const onMouseMove = (e) => {
       if (pausedRef.current) return;
       if (document.pointerLockElement === gl.domElement || e.buttons === 1 || e.buttons === 2) {
-        const sens = 0.0024 * (settingsRef.current?.cameraSensitivity || 1);
+        const isScopedMove = aimingRef.current || scopedToggleRef.current;
+        const fovRatio = isScopedMove ? Math.max(0.28, scopeById(activeScopeIdRef.current).fov / 72) : 1.0;
+        const sens = 0.0024 * (settingsRef.current?.cameraSensitivity || 1) * fovRatio;
         yawRef.current -= e.movementX * sens;
         pitchRef.current = THREE.MathUtils.clamp(pitchRef.current + e.movementY * sens, -0.35, 0.72);
       }
@@ -770,37 +791,48 @@ function ArenaSimulation({
     if (!rigidRef.current) return;
     const pos = rigidRef.current.translation();
 
-    // Close over-the-right-shoulder third-person camera framing + smooth tactical Scope FOV zoom
+    // Close third-person camera OR unobstructed tactical ADS scope sightline aligned with bullet vector
     const isScopedNow = aimingRef.current || scopedToggleRef.current;
     const scopeDefFrame = scopeById(activeScopeIdRef.current);
+    const isHighZoomScope = isScopedNow && scopeDefFrame.fov <= 45;
     const targetFov = isScopedNow ? scopeDefFrame.fov : 72;
     if (Math.abs(camera.fov - targetFov) > 0.15) {
-      camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.25);
+      camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.3);
       camera.updateProjectionMatrix();
     }
 
-    const camDist = isScopedNow ? 1.45 : 3.25;
-    const camHeight = isScopedNow ? 1.54 : 1.78;
-    const shoulderOffset = isScopedNow ? 0.5 : 0.6;
+    const crouchCamOffset = keysRef.current[settings.keybindings?.crouch || "KeyC"] ? -0.36 : 0;
+    const camDist = isHighZoomScope ? 0.12 : isScopedNow ? 0.95 : 3.25;
+    const camHeight = (isScopedNow ? 1.44 : 1.78) + crouchCamOffset;
+    const shoulderOffset = isHighZoomScope ? 0.0 : isScopedNow ? 0.32 : 0.6;
     const targetCamPos = new THREE.Vector3(
       pos.x + Math.sin(yawRef.current) * camDist + Math.cos(yawRef.current) * shoulderOffset,
-      pos.y + camHeight + Math.sin(pitchRef.current) * 1.9,
+      pos.y + camHeight + (isScopedNow ? 0 : Math.sin(pitchRef.current) * 1.9),
       pos.z + Math.cos(yawRef.current) * camDist - Math.sin(yawRef.current) * shoulderOffset,
     );
-    camera.position.lerp(targetCamPos, 0.28);
+    camera.position.lerp(targetCamPos, isScopedNow ? 0.45 : 0.28);
+
+    const aimOriginX = pos.x + (isHighZoomScope ? 0 : isScopedNow ? Math.cos(yawRef.current) * 0.14 : Math.cos(yawRef.current) * 0.22);
+    const aimOriginZ = pos.z - (isHighZoomScope ? 0 : isScopedNow ? Math.sin(yawRef.current) * 0.14 : Math.sin(yawRef.current) * 0.22);
+    const aimHeightY = pos.y + (isScopedNow ? 1.44 : 1.48) + crouchCamOffset;
     const lookTarget = new THREE.Vector3(
-      pos.x - Math.sin(yawRef.current) * 16 + Math.cos(yawRef.current) * 0.22,
-      pos.y + 1.48 - pitchRef.current * 8,
-      pos.z - Math.cos(yawRef.current) * 16 - Math.sin(yawRef.current) * 0.22,
+      aimOriginX - Math.sin(yawRef.current) * 24,
+      aimHeightY - pitchRef.current * (isScopedNow ? 17.28 : 12),
+      aimOriginZ - Math.cos(yawRef.current) * 24,
     );
     camera.lookAt(lookTarget);
+
+    if (playerVisualRef.current) {
+      playerVisualRef.current.visible = !(isHighZoomScope && !paused && !gs.ended);
+    }
 
     if (paused || gs.ended) return;
 
     // 1. Third-Person Character Movement + Smooth Turning via Rapier Physics Velocity
     const k = keysRef.current;
-    if (k.ArrowLeft) yawRef.current += 2.2 * dt;
-    if (k.ArrowRight) yawRef.current -= 2.2 * dt;
+    const arrowTurnRate = isScopedNow ? Math.max(0.65, (scopeDefFrame.fov / 72) * 2.2) : 2.2;
+    if (k.ArrowLeft) yawRef.current += arrowTurnRate * dt;
+    if (k.ArrowRight) yawRef.current -= arrowTurnRate * dt;
 
     const forward = new THREE.Vector3(-Math.sin(yawRef.current), 0, -Math.cos(yawRef.current));
     const right = new THREE.Vector3(Math.cos(yawRef.current), 0, -Math.sin(yawRef.current));
@@ -1024,6 +1056,25 @@ function ArenaSimulation({
       const tUnlocked = gs.kills >= treasureKillsRequired;
       if (tUnlocked && !treasureUnlockedVisual) setTreasureUnlockedVisual(true);
       if (mode !== "training-ground") setZoneRadiusRender(Math.round(gs.zoneRadius));
+      let targetRangeDist = null;
+      if (isScopedNow) {
+        const fwdX = -Math.sin(yawRef.current);
+        const fwdZ = -Math.cos(yawRef.current);
+        let bestRange = 140;
+        for (const en of enemiesRef.current) {
+          if (!en.alive) continue;
+          const dx = en.x - pos.x;
+          const dz = en.z - pos.z;
+          const proj = dx * fwdX + dz * fwdZ;
+          if (proj > 1 && proj < bestRange) {
+            const perp = Math.abs(dx * fwdZ - dz * fwdX);
+            if (perp <= 1.35) {
+              bestRange = proj;
+              targetRangeDist = Math.round(proj);
+            }
+          }
+        }
+      }
       onHudUpdate({
         hp: gs.hp,
         maxHp: gs.maxHp,
@@ -1065,6 +1116,7 @@ function ArenaSimulation({
         activeScopeId: activeScope.id,
         scopeZoomLabel: activeScope.zoomLabel,
         scopeColor: activeScope.reticleColor,
+        scopedTargetDist: targetRangeDist,
         lootBanner: gs.lastLootBanner && now - gs.lastLootBanner.at < 2400 ? gs.lastLootBanner.text : null,
         meleeAction: gs.lastMeleeEvent && now - gs.lastMeleeEvent.at < 850 ? gs.lastMeleeEvent : null,
       });

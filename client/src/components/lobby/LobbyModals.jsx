@@ -53,8 +53,8 @@ export function ControlsGuidePanel() {
       title: "Weapons, Scope & Refills",
       rows: [
         { keys: "Left Click (LMB) / F", desc: "Shoot Active Weapon" },
-        { keys: "Right Click (RMB) / V", desc: "Aim Down Equipped Scope (1.2x - 8x Zoom)" },
-        { keys: "O", desc: "Cycle / Switch Gun Scope Option (1.2x - 8x)" },
+        { keys: "Right Click (RMB) / V", desc: "Aim Down Zoom Scope During Combat (1.2x - 8x)" },
+        { keys: "Mouse Wheel (Scoped) / O", desc: "Zoom Scope In/Out (1.2x - 8x) While Fighting" },
         { keys: "R", desc: "Reload / Refill Magazine" },
         { keys: "1 / 2 / 3", desc: "Equip Weapon Slot 1, 2, or 3" },
         { keys: "Q / Mouse Wheel", desc: "Cycle Switch Weapons" },

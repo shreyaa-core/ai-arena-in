@@ -162,6 +162,7 @@ export function GameHud3D({
   onToggleScope,
   onSelectScope,
   onCycleScope,
+  onStepScopeZoom,
   onToggleSprint,
   onSelectWeapon,
   onExitMatch,
@@ -283,26 +284,81 @@ export function GameHud3D({
             className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center"
           >
             <div
-              className={`relative flex items-center justify-center rounded-full border-2 bg-[#070B10]/20 shadow-[0_0_0_9999px_rgba(7,10,14,0.48)] ${
-                currentScope.fov <= 36 ? "h-72 w-72" : "h-60 w-60"
+              className={`relative flex items-center justify-center rounded-full border-2 bg-[#070B10]/15 shadow-[0_0_0_9999px_rgba(6,9,13,0.58)] ${
+                currentScope.fov <= 36 ? "h-80 w-80" : "h-64 w-64"
               }`}
               style={{ borderColor: currentScope.reticleColor }}
             >
-              <div className="absolute h-px w-full opacity-55" style={{ backgroundColor: currentScope.reticleColor }} />
-              <div className="absolute h-full w-px opacity-55" style={{ backgroundColor: currentScope.reticleColor }} />
-              <div className="h-10 w-10 rounded-full border opacity-75" style={{ borderColor: currentScope.reticleColor }} />
-              <span
-                className="absolute bottom-3 border bg-[#0D131A]/90 px-2 py-0.5 font-mono text-[10px] uppercase tracking-widest"
-                style={{ borderColor: currentScope.reticleColor, color: currentScope.reticleColor }}
-              >
-                {hud.scopeZoomLabel || currentScope.zoomLabel}
+              {/* Crosshair Lines & Mil-Dot Stadia Tick Marks */}
+              <div className="absolute h-px w-full opacity-65" style={{ backgroundColor: currentScope.reticleColor }} />
+              <div className="absolute h-full w-px opacity-65" style={{ backgroundColor: currentScope.reticleColor }} />
+              {[-60, -30, 30, 60].map((offsetPx) => (
+                <div
+                  key={`hx-${offsetPx}`}
+                  className="absolute h-2 w-px opacity-75"
+                  style={{
+                    left: `calc(50% + ${offsetPx}px)`,
+                    backgroundColor: currentScope.reticleColor,
+                  }}
+                />
+              ))}
+              {[24, 48, 72].map((offsetPx) => (
+                <div
+                  key={`vy-${offsetPx}`}
+                  className="absolute h-px w-2.5 opacity-75"
+                  style={{
+                    top: `calc(50% + ${offsetPx}px)`,
+                    backgroundColor: currentScope.reticleColor,
+                  }}
+                />
+              ))}
+              <div className="h-9 w-9 rounded-full border opacity-80" style={{ borderColor: currentScope.reticleColor }} />
+              <div
+                className={`h-1.5 w-1.5 rounded-full ${
+                  hud.scopedTargetDist ? "bg-[#EF4444] shadow-[0_0_8px_#EF4444]" : ""
+                }`}
+                style={hud.scopedTargetDist ? undefined : { backgroundColor: currentScope.reticleColor }}
+              />
+
+              {/* Top Target Rangefinder */}
+              <span className="absolute top-3 border border-[#334155] bg-[#0D131A]/90 px-2 py-0.5 font-mono text-[10px] uppercase tracking-widest text-[#E2E8F0]">
+                {hud.scopedTargetDist ? (
+                  <span className="text-[#F87171]">TARGET {hud.scopedTargetDist}M</span>
+                ) : (
+                  "CLEAR · READY"
+                )}
               </span>
+
+              {/* Bottom Zoom Tier + Interactive +/- Controls */}
+              <div className="pointer-events-auto absolute bottom-3 flex items-center gap-1.5 border border-[#334155] bg-[#0D131A]/92 px-2 py-0.5 font-mono text-[10px]">
+                <button
+                  type="button"
+                  aria-label="Scope Zoom Out"
+                  onClick={() => onStepScopeZoom?.(-1)}
+                  className="px-1 text-[#CBD5E1] hover:text-white"
+                >
+                  -
+                </button>
+                <span className="uppercase tracking-widest" style={{ color: currentScope.reticleColor }}>
+                  {hud.scopeZoomLabel || currentScope.zoomLabel}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Scope Zoom In"
+                  onClick={() => onStepScopeZoom?.(1)}
+                  className="px-1 text-[#CBD5E1] hover:text-white"
+                >
+                  +
+                </button>
+              </div>
             </div>
           </div>
         )}
-        <div className="relative z-30 flex h-8 w-8 items-center justify-center">
-          <Crosshair className={`h-5 w-5 ${hitmarkerVisible ? "text-[#F59E0B]" : hud.scoped ? "text-[#EF4444]" : "text-white/75"}`} />
-        </div>
+        {(!hud.scoped || hitmarkerVisible) && (
+          <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center">
+            <Crosshair className={`h-5 w-5 ${hitmarkerVisible ? "text-[#F59E0B]" : "text-white/75"}`} />
+          </div>
+        )}
         {hud.meleeAction && (
           <div
             data-testid="melee-feedback"
@@ -490,7 +546,7 @@ export function GameHud3D({
               [R] Reload
             </button>
           </div>
-          <div className="mt-1 font-mono text-[10px] text-[#8F9AA8]">Shift / Z Run · LMB / F Shoot · RMB / V Scope · 1-3 / Q Gun · R Refill</div>
+          <div className="mt-1 font-mono text-[10px] text-[#8F9AA8]">Shift/Z Run · LMB/F Shoot · RMB/V Scope · Wheel/O Zoom · 1-3 Gun</div>
         </div>
       </div>
 

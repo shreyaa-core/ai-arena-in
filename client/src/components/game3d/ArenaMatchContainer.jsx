@@ -290,6 +290,7 @@ export function ArenaMatchContainer() {
             updateLoadout({ scopeId });
           }}
           onCycleScope={() => combatActionsRef.current?.cycleScope?.()}
+          onStepScopeZoom={(delta) => combatActionsRef.current?.stepScopeZoom?.(delta)}
           onToggleSprint={() => combatActionsRef.current?.toggleSprint?.()}
           onSelectWeapon={(slotIdx) => combatActionsRef.current?.switchWeapon?.(slotIdx)}
           onExitMatch={() => {
