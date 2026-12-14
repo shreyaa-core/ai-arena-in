@@ -201,6 +201,9 @@ function ArenaSimulation({
     zoneRadius: 78,
     nextZoneTick: 0,
     stepTimer: 0,
+    runCamClock: 0,
+    velX: 0,
+    velZ: 0,
     hudTimer: 0,
     netTimer: 0,
     fpsFrames: 0,
@@ -795,26 +798,51 @@ function ArenaSimulation({
     const isScopedNow = aimingRef.current || scopedToggleRef.current;
     const scopeDefFrame = scopeById(activeScopeIdRef.current);
     const isHighZoomScope = isScopedNow && scopeDefFrame.fov <= 45;
-    const targetFov = isScopedNow ? scopeDefFrame.fov : 72;
-    if (Math.abs(camera.fov - targetFov) > 0.15) {
-      camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.3);
+    const k = keysRef.current;
+    const isCrouch = Boolean(k[settings.keybindings?.crouch || "KeyC"]);
+    const sprintKey = settings.keybindings?.sprint || "ShiftLeft";
+    const shiftHeld = Boolean(k[sprintKey] || k.ShiftRight);
+    const isSprint = (shiftHeld || Boolean(sprintToggleRef.current)) && !isCrouch && !isScopedNow;
+    const isMovingKey = Boolean(
+      k[settings.keybindings?.forward || "KeyW"] ||
+        k[settings.keybindings?.backward || "KeyS"] ||
+        k[settings.keybindings?.right || "KeyD"] ||
+        k[settings.keybindings?.left || "KeyA"] ||
+        k.ArrowUp ||
+        k.ArrowDown,
+    );
+    const curSpeed = Math.hypot(gs.velX, gs.velZ);
+    const targetFov = isScopedNow ? scopeDefFrame.fov : isSprint && isMovingKey ? 80 : curSpeed > 1.2 ? 75 : 72;
+    if (Math.abs(camera.fov - targetFov) > 0.12) {
+      camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.24);
       camera.updateProjectionMatrix();
     }
 
-    const crouchCamOffset = keysRef.current[settings.keybindings?.crouch || "KeyC"] ? -0.36 : 0;
-    const camDist = isHighZoomScope ? 0.12 : isScopedNow ? 0.95 : 3.25;
-    const camHeight = (isScopedNow ? 1.44 : 1.78) + crouchCamOffset;
-    const shoulderOffset = isHighZoomScope ? 0.0 : isScopedNow ? 0.32 : 0.6;
+    const crouchCamOffset = isCrouch ? -0.36 : 0;
+    const curVelPre = rigidRef.current.linvel();
+    const groundedPre = Math.abs(curVelPre.y) < 0.35;
+    const runBobY =
+      !isScopedNow && groundedPre && curSpeed > 1.2
+        ? Math.sin(gs.runCamClock * 2) * (isSprint ? 0.05 : 0.022)
+        : 0;
+    const runBobX =
+      !isScopedNow && groundedPre && curSpeed > 1.2
+        ? Math.cos(gs.runCamClock) * (isSprint ? 0.032 : 0.014)
+        : 0;
+
+    const camDist = isHighZoomScope ? 0.12 : isScopedNow ? 0.95 : isSprint && isMovingKey ? 3.45 : 3.25;
+    const camHeight = (isScopedNow ? 1.44 : 1.78) + crouchCamOffset + runBobY;
+    const shoulderOffset = (isHighZoomScope ? 0.0 : isScopedNow ? 0.32 : 0.6) + runBobX;
     const targetCamPos = new THREE.Vector3(
       pos.x + Math.sin(yawRef.current) * camDist + Math.cos(yawRef.current) * shoulderOffset,
       pos.y + camHeight + (isScopedNow ? 0 : Math.sin(pitchRef.current) * 1.9),
       pos.z + Math.cos(yawRef.current) * camDist - Math.sin(yawRef.current) * shoulderOffset,
     );
-    camera.position.lerp(targetCamPos, isScopedNow ? 0.45 : 0.28);
+    camera.position.lerp(targetCamPos, isScopedNow ? 0.45 : 0.3);
 
     const aimOriginX = pos.x + (isHighZoomScope ? 0 : isScopedNow ? Math.cos(yawRef.current) * 0.14 : Math.cos(yawRef.current) * 0.22);
     const aimOriginZ = pos.z - (isHighZoomScope ? 0 : isScopedNow ? Math.sin(yawRef.current) * 0.14 : Math.sin(yawRef.current) * 0.22);
-    const aimHeightY = pos.y + (isScopedNow ? 1.44 : 1.48) + crouchCamOffset;
+    const aimHeightY = pos.y + (isScopedNow ? 1.44 : 1.48) + crouchCamOffset + runBobY * 0.45;
     const lookTarget = new THREE.Vector3(
       aimOriginX - Math.sin(yawRef.current) * 24,
       aimHeightY - pitchRef.current * (isScopedNow ? 17.28 : 12),
@@ -829,7 +857,6 @@ function ArenaSimulation({
     if (paused || gs.ended) return;
 
     // 1. Third-Person Character Movement + Smooth Turning via Rapier Physics Velocity
-    const k = keysRef.current;
     const arrowTurnRate = isScopedNow ? Math.max(0.65, (scopeDefFrame.fov / 72) * 2.2) : 2.2;
     if (k.ArrowLeft) yawRef.current += arrowTurnRate * dt;
     if (k.ArrowRight) yawRef.current -= arrowTurnRate * dt;
@@ -843,25 +870,27 @@ function ArenaSimulation({
     if (k[settings.keybindings?.right || "KeyD"]) moveDir.add(right);
     if (k[settings.keybindings?.left || "KeyA"]) moveDir.sub(right);
 
-    const isCrouch = Boolean(k[settings.keybindings?.crouch || "KeyC"]);
-    const sprintKey = settings.keybindings?.sprint || "ShiftLeft";
-    const shiftHeld = Boolean(k[sprintKey] || k.ShiftRight);
-    const isSprint = (shiftHeld || Boolean(sprintToggleRef.current)) && !isCrouch && !isScopedNow;
-    const moveSpeed = isCrouch ? 3.4 : isSprint ? 8.8 : isScopedNow ? 4.2 : 6.0;
+    const moveSpeed = isCrouch ? 3.4 : isSprint ? 9.2 : isScopedNow ? 4.2 : 6.1;
 
-    const curVel = rigidRef.current.linvel();
-    let vx = 0;
-    let vz = 0;
+    const curVel = curVelPre;
+    let targetVx = 0;
+    let targetVz = 0;
     if (moveDir.lengthSq() > 0.001) {
       moveDir.normalize();
-      vx = moveDir.x * moveSpeed;
-      vz = moveDir.z * moveSpeed;
+      targetVx = moveDir.x * moveSpeed;
+      targetVz = moveDir.z * moveSpeed;
       gs.stepTimer += dt;
-      if (gs.stepTimer > (isSprint ? 0.3 : 0.45)) {
+      gs.runCamClock += dt * (isSprint ? 13.5 : isCrouch ? 6.5 : 9.8);
+      if (gs.stepTimer > (isSprint ? 0.28 : 0.44)) {
         gs.stepTimer = 0;
         playFootstep(isSprint);
       }
     }
+    const accelAlpha = Math.min(1, dt * (moveDir.lengthSq() > 0.001 ? 15 : 20));
+    gs.velX += (targetVx - gs.velX) * accelAlpha;
+    gs.velZ += (targetVz - gs.velZ) * accelAlpha;
+    let vx = Math.abs(gs.velX) < 0.04 ? 0 : gs.velX;
+    let vz = Math.abs(gs.velZ) < 0.04 ? 0 : gs.velZ;
     if (now < gs.meleeUntil) {
       vx += gs.meleeLungeX * 0.55;
       vz += gs.meleeLungeZ * 0.55;
@@ -970,10 +999,11 @@ function ArenaSimulation({
         en.rotY = Math.atan2(dx, dz);
 
         if (distPlayer > 8.5) {
-          const spd = mode === "training-ground" ? 2.2 : 3.4;
+          const isChasingSprint = distPlayer > 16 && mode !== "training-ground";
+          const spd = mode === "training-ground" ? 2.4 : isChasingSprint ? 4.5 : 3.5;
           en.x += (dx / distPlayer) * spd * dt;
           en.z += (dz / distPlayer) * spd * dt;
-          if (now > en.hitFlashUntil) en.animState = "run";
+          if (now > en.hitFlashUntil) en.animState = isChasingSprint ? "sprint" : "run";
         } else if (now > en.hitFlashUntil) {
           en.animState = "shoot";
         }

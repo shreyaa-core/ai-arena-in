@@ -409,11 +409,11 @@ export function CharacterModel({
 
     nextAction.timeScale =
       animState === "sprint"
-        ? 2.05
+        ? 2.25
         : animState === "run"
-          ? 1.55
+          ? 1.65
           : animState === "walk"
-            ? 1.05
+            ? 1.1
             : animState === "crouch_walk"
               ? 0.95
               : animState === "crouch"
@@ -455,8 +455,27 @@ export function CharacterModel({
     lerpW("victory", animState === "victory");
     lerpW("aim", !isDead && !isMelee && animState !== "reload" && animState !== "inspect" && (isAiming || isShooting || animState === "aim" || animState === "shoot"));
 
-    const hipTarget = animState === "jump" ? 0.14 : isCrouching ? -0.34 : animState === "interact" ? -0.18 : 0;
-    pw.hipDrop += (hipTarget - pw.hipDrop) * Math.min(1, stepDt * 14);
+    let stridePhase = Math.sin(t * (animState === "sprint" ? 13.5 : 10.0));
+    if (groupRef.current && rightFootBone && leftFootBone) {
+      rightFootBone.getWorldPosition(_ikS);
+      leftFootBone.getWorldPosition(_ikE);
+      groupRef.current.worldToLocal(_ikS);
+      groupRef.current.worldToLocal(_ikE);
+      const dz = (_ikS.z - _ikE.z) * 2.35;
+      if (Math.abs(dz) > 0.04) {
+        stridePhase = THREE.MathUtils.clamp(dz, -1, 1);
+      }
+    }
+    const runStride = Math.max(0, pw.run * 0.62 + pw.sprint * 1.0) * (1 - pw.crouch) * (1 - pw.jump);
+    const runBounce =
+      runStride > 0.01
+        ? (pw.run * 0.046 + pw.sprint * 0.088) * (0.5 - Math.cos(Math.abs(stridePhase) * Math.PI) * 0.5) -
+          pw.sprint * 0.024
+        : 0;
+
+    const hipTarget =
+      (animState === "jump" ? 0.14 : isCrouching ? -0.34 : animState === "interact" ? -0.18 : 0) + runBounce;
+    pw.hipDrop += (hipTarget - pw.hipDrop) * Math.min(1, stepDt * 18);
     if (rootVisualRef.current) {
       rootVisualRef.current.position.y = pw.hipDrop;
     }
@@ -500,11 +519,44 @@ export function CharacterModel({
 
       // 2. Spine & Legs for Crouch, Sprint, Run, Jump, Interact, Hit, Victory
       if (pw.run > 0.02) {
-        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisX, 0.1 * pw.run);
+        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisX, 0.15 * pw.run);
+        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisZ, stridePhase * 0.035 * pw.run);
+        applyCharSpaceBoneRotation(chestBone, groupRef.current, _axisY, -stridePhase * 0.075 * pw.run);
+        applyCharSpaceBoneRotation(headBone, groupRef.current, _axisX, -0.11 * pw.run);
       }
       if (pw.sprint > 0.02) {
-        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisX, 0.22 * pw.sprint);
-        applyCharSpaceBoneRotation(chestBone, groupRef.current, _axisY, -0.1 * pw.sprint);
+        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisX, 0.31 * pw.sprint);
+        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisZ, stridePhase * 0.065 * pw.sprint);
+        applyCharSpaceBoneRotation(chestBone, groupRef.current, _axisY, (-0.1 - stridePhase * 0.14) * pw.sprint);
+        applyCharSpaceBoneRotation(headBone, groupRef.current, _axisX, -0.24 * pw.sprint);
+      }
+      if (runStride > 0.02) {
+        const thighSwing = 0.24 * pw.run + 0.42 * pw.sprint;
+        applyCharSpaceBoneRotation(rightUpLegBone, groupRef.current, _axisX, -stridePhase * thighSwing - 0.1 * pw.sprint);
+        applyCharSpaceBoneRotation(leftUpLegBone, groupRef.current, _axisX, stridePhase * thighSwing - 0.1 * pw.sprint);
+
+        const rKnee =
+          (0.14 + Math.max(0, -stridePhase) * 0.54 + Math.max(0, stridePhase) * 0.26) * pw.run +
+          (0.24 + Math.max(0, -stridePhase) * 0.84 + Math.max(0, stridePhase) * 0.46) * pw.sprint;
+        const lKnee =
+          (0.14 + Math.max(0, stridePhase) * 0.54 + Math.max(0, -stridePhase) * 0.26) * pw.run +
+          (0.24 + Math.max(0, stridePhase) * 0.84 + Math.max(0, -stridePhase) * 0.46) * pw.sprint;
+        applyCharSpaceBoneRotation(rightLegBone, groupRef.current, _axisX, rKnee);
+        applyCharSpaceBoneRotation(leftLegBone, groupRef.current, _axisX, lKnee);
+
+        const footDrive = 0.22 * pw.run + 0.36 * pw.sprint;
+        applyCharSpaceBoneRotation(
+          rightFootBone,
+          groupRef.current,
+          _axisX,
+          Math.max(0, -stridePhase) * footDrive - Math.max(0, stridePhase) * 0.12 * runStride,
+        );
+        applyCharSpaceBoneRotation(
+          leftFootBone,
+          groupRef.current,
+          _axisX,
+          Math.max(0, stridePhase) * footDrive - Math.max(0, -stridePhase) * 0.12 * runStride,
+        );
       }
       if (pw.crouch > 0.02) {
         applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisX, 0.26 * pw.crouch);
@@ -570,18 +622,34 @@ export function CharacterModel({
         let lZ = _ikSl.z + (isLongGun ? 0.32 : 0.12);
 
         if (pw.run > 0.02) {
-          rY += 0.05 * pw.run;
-          rZ += 0.03 * pw.run;
-          lY += 0.05 * pw.run;
-          lZ -= 0.02 * pw.run;
+          if (isLongGun) {
+            rY += (0.055 + Math.abs(stridePhase) * 0.028) * pw.run;
+            rZ += (0.03 - stridePhase * 0.05) * pw.run;
+            lY += (0.055 + Math.max(0, stridePhase) * 0.038) * pw.run;
+            lZ += (-0.02 + stridePhase * 0.045) * pw.run;
+          } else {
+            rY += (0.045 + Math.max(0, -stridePhase) * 0.055) * pw.run;
+            rZ += (0.04 - stridePhase * 0.13) * pw.run;
+            lY += (0.045 + Math.max(0, stridePhase) * 0.06) * pw.run;
+            lZ += (0.02 + stridePhase * 0.15) * pw.run;
+          }
         }
         if (pw.sprint > 0.02) {
-          rX += 0.03 * pw.sprint;
-          rY += 0.09 * pw.sprint;
-          rZ += 0.04 * pw.sprint;
-          lX += 0.02 * pw.sprint;
-          lY += 0.09 * pw.sprint;
-          lZ -= 0.03 * pw.sprint;
+          if (isLongGun) {
+            rX += (0.04 - stridePhase * 0.02) * pw.sprint;
+            rY += (0.11 + Math.abs(stridePhase) * 0.035) * pw.sprint;
+            rZ += (0.035 - stridePhase * 0.07) * pw.sprint;
+            lX += (-0.09 + stridePhase * 0.02) * pw.sprint;
+            lY += (0.13 + Math.max(0, stridePhase) * 0.045) * pw.sprint;
+            lZ += (-0.06 + stridePhase * 0.075) * pw.sprint;
+          } else {
+            rX += 0.03 * pw.sprint;
+            rY += (0.09 + Math.max(0, -stridePhase) * 0.09) * pw.sprint;
+            rZ += (0.05 - stridePhase * 0.2) * pw.sprint;
+            lX -= 0.02 * pw.sprint;
+            lY += (0.09 + Math.max(0, stridePhase) * 0.09) * pw.sprint;
+            lZ += (0.03 + stridePhase * 0.22) * pw.sprint;
+          }
         }
         if (pw.inspect > 0.02) {
           const checkWave = Math.sin(t * 1.9);
@@ -692,9 +760,10 @@ export function CharacterModel({
       const sPos = new THREE.Vector3();
       spineBone.getWorldPosition(sPos);
       groupRef.current.worldToLocal(sPos);
-      const leanFwd = pw.crouch * 0.28 + pw.sprint * 0.25 + pw.run * 0.12 + pw.interact * 0.35;
-      packMeshRef.current.position.set(sPos.x, sPos.y + 0.04, sPos.z);
-      packMeshRef.current.rotation.set(leanFwd, 0, 0);
+      const leanFwd = pw.crouch * 0.28 + pw.sprint * 0.34 + pw.run * 0.16 + pw.interact * 0.35;
+      const packBounce = (pw.run * 0.012 + pw.sprint * 0.024) * Math.abs(stridePhase);
+      packMeshRef.current.position.set(sPos.x, sPos.y + 0.04 + packBounce, sPos.z);
+      packMeshRef.current.rotation.set(leanFwd, -stridePhase * (pw.run * 0.05 + pw.sprint * 0.1), 0);
     }
   });
 

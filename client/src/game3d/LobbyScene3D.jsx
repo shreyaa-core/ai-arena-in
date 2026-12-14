@@ -7,15 +7,15 @@ import { CharacterModel } from "./CharacterModel.jsx";
 import { getAsphaltTexture, getBrickTexture, getCorrugatedDoorTexture } from "./textures3d.js";
 
 const HERO_PATROL_ROUTE = [
-  { x: -0.45, z: 0.2, pauseRotY: 0.28, holdSec: 4.2, action: "inspect" },
-  { x: 0.65, z: -0.45, pauseRotY: -0.32, holdSec: 3.4, action: "reload" },
-  { x: -0.15, z: -0.85, pauseRotY: 0.15, holdSec: 3.8, action: "inspect" },
-  { x: -1.05, z: -0.2, pauseRotY: 0.45, holdSec: 3.2, action: "idle" },
+  { x: -0.45, z: 0.2, pauseRotY: 0.28, holdSec: 3.8, action: "inspect" },
+  { x: 0.8, z: -0.55, pauseRotY: -0.32, holdSec: 3.2, action: "reload", moveAnim: "run", moveSpeed: 2.1 },
+  { x: -0.15, z: -0.95, pauseRotY: 0.15, holdSec: 3.6, action: "inspect" },
+  { x: -1.1, z: -0.15, pauseRotY: 0.45, holdSec: 3.0, action: "idle", moveAnim: "run", moveSpeed: 2.0 },
 ];
 
 const WINGMAN_PATROL_ROUTE = [
   { x: -2.45, z: -3.2, pauseRotY: 0.42, holdSec: 3.6, action: "inspect" },
-  { x: -1.95, z: -5.4, pauseRotY: 0.15, holdSec: 3.8, action: "idle" },
+  { x: -1.95, z: -5.4, pauseRotY: 0.15, holdSec: 3.4, action: "idle", moveAnim: "run", moveSpeed: 2.05 },
   { x: -2.85, z: -6.8, pauseRotY: 0.55, holdSec: 3.4, action: "reload" },
   { x: -3.15, z: -4.4, pauseRotY: 0.25, holdSec: 3.6, action: "inspect" },
 ];
@@ -128,7 +128,11 @@ function LobbyPatrolOperator({
         const nz = moveZ / mag;
 
         const isSprinting = !isCrouching && Boolean(keys.ShiftLeft || keys.ShiftRight || sprintToggleRef?.current);
-        const speed = isCrouching ? 0.95 : isSprinting ? 2.65 : 1.45;
+        const speed = isCrouching ? 0.95 : isSprinting ? 2.95 : 1.55;
+        if (Math.abs(camera.fov - (isSprinting ? 47.5 : 44)) > 0.1) {
+          camera.fov = THREE.MathUtils.lerp(camera.fov, isSprinting ? 47.5 : 44, dt * 6);
+          camera.updateProjectionMatrix();
+        }
         let nextX = THREE.MathUtils.clamp(s.x + nx * speed * dt, -3.9, 3.9);
         let nextZ = THREE.MathUtils.clamp(s.z + nz * speed * dt, -10.0, 2.0);
 
@@ -207,10 +211,11 @@ function LobbyPatrolOperator({
       } else {
         const moveYaw = Math.atan2(dx, dz);
         s.rotY = lerpAngle(s.rotY, moveYaw, dt * 6.5);
-        const step = Math.min(dist, walkSpeed * dt);
+        const legSpeed = targetWp.moveSpeed || walkSpeed;
+        const step = Math.min(dist, legSpeed * dt);
         s.x += (dx / dist) * step;
         s.z += (dz / dist) * step;
-        syncAnim("walk");
+        syncAnim(targetWp.moveAnim || "walk");
       }
     }
 
@@ -219,6 +224,10 @@ function LobbyPatrolOperator({
       opRef.current.rotation.y = s.rotY;
     }
     if (interactive && orbitRef?.current) {
+      if (Math.abs(camera.fov - 44) > 0.1) {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, 44, dt * 6);
+        camera.updateProjectionMatrix();
+      }
       orbitRef.current.target.lerp(_camFwd.set(-0.25, 0.92, -0.3), dt * 1.5);
       orbitRef.current.update();
     }
