@@ -1,11 +1,11 @@
-# AI Arena — Third-Person 3D Tactical Action & AI Efficiency Game
+# AI Arena IN (`ai-arena-in`) — Bharat Sector 3D Tactical Combat
 
-**AI Arena** is a browser-based, third-person 3D tactical action and survival game built with **React**, **Three.js / React Three Fiber**, **Rapier Physics**, **Node.js / Express**, **Socket.IO**, and **PostgreSQL**. Players explore a 3D outpost, engage patrolling hostiles, manage shields/ammunition, and solve server-validated **AI Efficiency Challenges** before unlocking significant battlefield tasks (supply crates, armory gear, restricted bunkers, repair benches, intel vaults, and extraction).
+**AI Arena IN (`ai-arena-in`)** is a browser-based, third-person 3D tactical action and survival game set in Bharat Sector, built with **React**, **Three.js / React Three Fiber**, **Rapier Physics**, **Node.js / Express**, **Socket.IO**, and **PostgreSQL**. Players deploy as Indian tactical operators (`Maj. Vikram Rathore` & `Capt. Ananya Nair`), customize weapons and `1.2x–8x` scopes, loot supplies across the Ladakh outpost, survive the shrinking perimeter, and claim the **Golden Kalash** treasure.
 
 ## Key Architecture
 
 - **3D Engine & Physics:** `@react-three/fiber`, `@react-three/drei`, `@react-three/rapier`, and `three`.
-- **Rigged 3D Human Characters:** MIT-licensed Mixamo-rigged `Soldier.glb`, `Michelle.glb`, and `Xbot.glb` bundled locally in `client/public/assets/models/`.
+- **Rigged 3D Human Characters:** Realistic VALID human military avatars (`HumanMale.glb`, `HumanFemale.glb`, `HostileHuman.glb`) with Mixamo mocap clips and two-bone analytical arm IK bundled locally in `client/public/assets/models/`.
 - **Server-Authoritative Challenge & Unlock Engine:**
   - `POST /api/challenges/request` — selects/generates a challenge without sending answers or rubrics to the client.
   - `POST /api/challenges/submit` — grades answers (deterministic & AI rubric), calculates weighted 6-factor **AI Efficiency Index (AEI 0–100)**, adapts difficulty (`Beginner` -> `Master`), and issues single-use `unlockToken`s.

@@ -27,7 +27,7 @@ export function createApp() {
     const ai = getAiCapabilities();
     return res.json({
       ok: true,
-      service: "ai-arena-server",
+      service: "ai-arena-in-server",
       db,
       ai,
       multiplayer: env.multiplayerEnabled,

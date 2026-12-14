@@ -3,7 +3,7 @@ version: "3.9"
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: ai-arena-postgres
+    container_name: ai-arena-in-postgres
     environment:
       POSTGRES_DB: ${PGDATABASE:-ai_arena_db}
       POSTGRES_USER: ${PGUSER:-postgres}
@@ -24,7 +24,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.server
-    container_name: ai-arena-server
+    container_name: ai-arena-in-server
     depends_on:
       postgres:
         condition: service_healthy
@@ -43,7 +43,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.client
-    container_name: ai-arena-client
+    container_name: ai-arena-in-client
     depends_on:
       - server
     ports:

@@ -12,7 +12,7 @@ AI Arena uses PostgreSQL (`pg`) with a 26-table relational schema. Guest gamepla
 ## Option B — Automated CLI Migration & Seeding
 
 1. Copy `.env.example` to `.env` and fill `DATABASE_URL` (or `PGHOST`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`).
-2. Run migrations and seeds from the project root (`ai-arena/`):
+2. Run migrations and seeds from the project root (`ai-arena-in/`):
 
 ```bash
 npm run migrate

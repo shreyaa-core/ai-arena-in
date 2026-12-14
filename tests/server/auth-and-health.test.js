@@ -26,7 +26,7 @@ describe("Express app health, auth guards, and RBAC (mocked/local HTTP)", () => 
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.equal(body.ok, true);
-    assert.equal(body.service, "ai-arena-server");
+    assert.equal(body.service, "ai-arena-in-server");
     assert.ok(body.db && typeof body.db.status === "string");
     assert.ok(body.ai && typeof body.ai.groqConfigured === "boolean");
   });
