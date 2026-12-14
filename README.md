@@ -1,6 +1,8 @@
 # AI Arena IN (`ai-arena-in`) — Bharat Sector 3D Tactical Combat
 
-**AI Arena IN (`ai-arena-in`)** is a browser-based, third-person 3D tactical action and survival game set in Bharat Sector, built with **React**, **Three.js / React Three Fiber**, **Rapier Physics**, **Node.js / Express**, **Socket.IO**, and **PostgreSQL**. Players deploy as Indian tactical operators (`Maj. Vikram Rathore` & `Capt. Ananya Nair`), customize weapons and `1.2x–8x` scopes, loot supplies across the Ladakh outpost, survive the shrinking perimeter, and claim the **Golden Kalash** treasure.
+**Live Deployment (Vercel):** [https://ai-arena-in.vercel.app](https://ai-arena-in.vercel.app)
+
+**AI Arena IN (`ai-arena-in`)** is a browser-based, third-person 3D tactical action and survival game set in Bharat Sector, built with **React**, **Three.js / React Three Fiber**, **Rapier Physics**, **Node.js / Express**, **Socket.IO**, and **PostgreSQL**. Players deploy as Indian tactical operators (`Maj. Vikram Rathore` & `Capt. Ananya Nair`), customize weapons and `1.2x–8x` zoom scopes, loot supplies across the Ladakh outpost, survive the shrinking perimeter, and claim the **Golden Kalash** treasure.
 
 ## Key Architecture
 
