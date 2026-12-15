@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, memo, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Sky } from "@react-three/drei";
 import { CapsuleCollider, Physics, RigidBody } from "@react-three/rapier";
@@ -58,8 +58,14 @@ function createInitialEnemies(mode) {
   }));
 }
 
+const _targetCamPos = new THREE.Vector3();
+const _lookTarget = new THREE.Vector3();
+const _fwd = new THREE.Vector3();
+const _right = new THREE.Vector3();
+const _moveDir = new THREE.Vector3();
+
 function WeatherParticles({ enabled }) {
-  const count = 240;
+  const count = 96;
   const meshRef = useRef(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const drops = useMemo(
@@ -213,11 +219,12 @@ function ArenaSimulation({
   });
 
   const enemiesRef = useRef(createInitialEnemies(mode));
+  const enemyGroupRefs = useRef({});
   const [enemyRenderList, setEnemyRenderList] = useState(() => enemiesRef.current);
   const lootRef = useRef(createInitialWorldLoot());
   const [lootRenderList, setLootRenderList] = useState(() => lootRef.current);
   const [tracers, setTracers] = useState([]);
-  const [zoneRadiusRender, setZoneRadiusRender] = useState(78);
+  const zoneWallRef = useRef(null);
   const treasureKillsRequired = TREASURE_CONFIG.requiredKillsForMode(mode);
   const [treasureUnlockedVisual, setTreasureUnlockedVisual] = useState(false);
 
@@ -310,12 +317,16 @@ function ArenaSimulation({
       if (!curPaused && !e.repeat) {
         const punchKey = kb.punch || MELEE_MOVES.punch.keyCode;
         const kickKey = kb.kick || MELEE_MOVES.kick.keyCode;
+        const shootKey = kb.shoot || "KeyF";
         const switchKey = kb.switchWeapon || "KeyQ";
         const scopeKey = kb.scope || "KeyV";
         const keyLower = (e.key || "").toLowerCase();
         const slots = arsenalIdsRef.current;
 
-        if (e.code === "Digit1" || e.key === "1") {
+        if (e.code === shootKey || (shootKey === "KeyF" && keyLower === "f")) {
+          e.preventDefault();
+          fireSingleShotRef.current?.();
+        } else if (e.code === "Digit1" || e.key === "1") {
           switchWeaponRef.current?.(0);
         } else if (e.code === "Digit2" || e.key === "2") {
           switchWeaponRef.current?.(1);
@@ -834,22 +845,22 @@ function ArenaSimulation({
     const camDist = isHighZoomScope ? 0.12 : isScopedNow ? 0.95 : isSprint && isMovingKey ? 3.45 : 3.25;
     const camHeight = (isScopedNow ? 1.44 : 1.78) + crouchCamOffset + runBobY;
     const shoulderOffset = (isHighZoomScope ? 0.0 : isScopedNow ? 0.32 : 0.6) + runBobX;
-    const targetCamPos = new THREE.Vector3(
+    _targetCamPos.set(
       pos.x + Math.sin(yawRef.current) * camDist + Math.cos(yawRef.current) * shoulderOffset,
       pos.y + camHeight + (isScopedNow ? 0 : Math.sin(pitchRef.current) * 1.9),
       pos.z + Math.cos(yawRef.current) * camDist - Math.sin(yawRef.current) * shoulderOffset,
     );
-    camera.position.lerp(targetCamPos, isScopedNow ? 0.45 : 0.3);
+    camera.position.lerp(_targetCamPos, isScopedNow ? 0.45 : 0.3);
 
     const aimOriginX = pos.x + (isHighZoomScope ? 0 : isScopedNow ? Math.cos(yawRef.current) * 0.14 : Math.cos(yawRef.current) * 0.22);
     const aimOriginZ = pos.z - (isHighZoomScope ? 0 : isScopedNow ? Math.sin(yawRef.current) * 0.14 : Math.sin(yawRef.current) * 0.22);
     const aimHeightY = pos.y + (isScopedNow ? 1.44 : 1.48) + crouchCamOffset + runBobY * 0.45;
-    const lookTarget = new THREE.Vector3(
+    _lookTarget.set(
       aimOriginX - Math.sin(yawRef.current) * 24,
       aimHeightY - pitchRef.current * (isScopedNow ? 17.28 : 12),
       aimOriginZ - Math.cos(yawRef.current) * 24,
     );
-    camera.lookAt(lookTarget);
+    camera.lookAt(_lookTarget);
 
     if (playerVisualRef.current) {
       playerVisualRef.current.visible = !(isHighZoomScope && !paused && !gs.ended);
@@ -862,9 +873,9 @@ function ArenaSimulation({
     if (k.ArrowLeft) yawRef.current += arrowTurnRate * dt;
     if (k.ArrowRight) yawRef.current -= arrowTurnRate * dt;
 
-    const forward = new THREE.Vector3(-Math.sin(yawRef.current), 0, -Math.cos(yawRef.current));
-    const right = new THREE.Vector3(Math.cos(yawRef.current), 0, -Math.sin(yawRef.current));
-    const moveDir = new THREE.Vector3();
+    const forward = _fwd.set(-Math.sin(yawRef.current), 0, -Math.cos(yawRef.current));
+    const right = _right.set(Math.cos(yawRef.current), 0, -Math.sin(yawRef.current));
+    const moveDir = _moveDir.set(0, 0, 0);
 
     if (k[settings.keybindings?.forward || "KeyW"] || k.ArrowUp) moveDir.add(forward);
     if (k[settings.keybindings?.backward || "KeyS"] || k.ArrowDown) {
@@ -951,14 +962,20 @@ function ArenaSimulation({
       fireCurrentWeapon(pos, isCrouch);
     }
 
-    // Expire tracers cleanly
+    // Expire tracers cleanly (no state allocation when nothing expired)
     if (tracers.length > 0) {
-      setTracers((prev) => prev.filter((tr) => now - tr.born < 110));
+      setTracers((prev) => {
+        const next = prev.filter((tr) => now - tr.born < 110);
+        return next.length === prev.length ? prev : next;
+      });
     }
 
     // 3. Shrinking Containment Zone Perimeter (all combat modes outside Training Ground)
     if (mode !== "training-ground") {
       gs.zoneRadius = Math.max(16, gs.zoneRadius - 0.38 * dt);
+      if (zoneWallRef.current) {
+        zoneWallRef.current.scale.set(gs.zoneRadius, 1, gs.zoneRadius);
+      }
       const radial = Math.hypot(pos.x, pos.z);
       if (radial > gs.zoneRadius && now > gs.nextZoneTick) {
         gs.nextZoneTick = now + 1000;
@@ -1043,7 +1060,6 @@ function ArenaSimulation({
           const eEnd = [pos.x + (Math.random() - 0.5) * 1.4, pos.y + 1.1, pos.z + (Math.random() - 0.5) * 1.4];
           setTracers((prev) => [...prev.slice(-10), { id: `e-${now}-${en.id}`, start: eStart, end: eEnd, color: "#EF4444", thick: 0.032, born: now + 50 }]);
         }
-        enemiesChanged = true;
       } else {
         const target = en.goingToB ? en.patrolB : en.patrolA;
         const dx = target.x - en.x;
@@ -1059,6 +1075,12 @@ function ArenaSimulation({
         if (now > en.hitFlashUntil) en.animState = "walk";
       }
 
+      const enemyGrp = enemyGroupRefs.current[en.id];
+      if (enemyGrp) {
+        enemyGrp.position.set(en.x, en.y, en.z);
+        enemyGrp.rotation.y = en.rotY;
+      }
+
       const nextAimNow = now < (en.aimingUntil || 0) || en.animState === "shoot";
       const nextShootNow = now < (en.muzzleUntil || 0);
       if (en.isAimingNow !== nextAimNow || en.isShootingNow !== nextShootNow) {
@@ -1068,7 +1090,7 @@ function ArenaSimulation({
       }
       if (en.animState !== prevAnim) enemiesChanged = true;
     }
-    if (enemiesChanged && now - gs.hudTimer > 90) {
+    if (enemiesChanged) {
       setEnemyRenderList([...enemiesRef.current]);
     }
 
@@ -1092,7 +1114,6 @@ function ArenaSimulation({
       const nearTreasure = distTreasure <= TREASURE_CONFIG.claimRadius;
       const tUnlocked = gs.kills >= treasureKillsRequired;
       if (tUnlocked && !treasureUnlockedVisual) setTreasureUnlockedVisual(true);
-      if (mode !== "training-ground") setZoneRadiusRender(Math.round(gs.zoneRadius));
       let targetRangeDist = null;
       if (isScopedNow) {
         const fwdX = -Math.sin(yawRef.current);
@@ -1213,7 +1234,15 @@ function ArenaSimulation({
 
       {/* Enemy Rigged 3D Hostile Soldiers Using Weapons */}
       {enemyRenderList.map((en) => (
-        <group key={en.id} position={[en.x, en.y, en.z]} rotation={[0, en.rotY, 0]}>
+        <group
+          key={en.id}
+          ref={(el) => {
+            if (el) enemyGroupRefs.current[en.id] = el;
+            else delete enemyGroupRefs.current[en.id];
+          }}
+          position={[en.x, en.y, en.z]}
+          rotation={[0, en.rotY, 0]}
+        >
           <CharacterModel
             archetype="male-operator"
             animState={en.animState}
@@ -1289,10 +1318,10 @@ function ArenaSimulation({
         </mesh>
       </group>
 
-      {/* Shrinking Blue Containment Safe Zone Wall */}
+      {/* Shrinking Blue Containment Safe Zone Wall (scaled via ref without recreating GPU buffers) */}
       {mode !== "training-ground" && (
-        <mesh position={[0, 6, 0]}>
-          <cylinderGeometry args={[zoneRadiusRender, zoneRadiusRender, 14, 48, 1, true]} />
+        <mesh ref={zoneWallRef} position={[0, 6, 0]} scale={[78, 1, 78]}>
+          <cylinderGeometry args={[1, 1, 14, 36, 1, true]} />
           <meshBasicMaterial color="#38BDF8" transparent opacity={0.2} side={THREE.DoubleSide} />
         </mesh>
       )}
@@ -1302,16 +1331,19 @@ function ArenaSimulation({
   );
 }
 
-export function ArenaWorld3D(props) {
-  const dpr = props.settings.graphicsPreset === "low" ? [0.75, 1] : props.settings.graphicsPreset === "ultra" ? [1, 2] : [1, 1.5];
+export const ArenaWorld3D = memo(function ArenaWorld3D(props) {
+  const preset = props.settings.graphicsPreset;
+  const dpr = preset === "low" ? 0.85 : preset === "ultra" ? [1, 1.5] : 1;
+  const shadowMode = preset === "low" ? false : preset === "ultra" ? "soft" : "percentage";
 
   return (
     <div className="relative h-full w-full">
       <Canvas
-        shadows={props.settings.graphicsPreset !== "low"}
+        shadows={shadowMode}
         dpr={dpr}
         gl={{
           antialias: props.settings.graphicsPreset !== "low",
+          powerPreference: "high-performance",
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.16,
         }}
@@ -1324,4 +1356,4 @@ export function ArenaWorld3D(props) {
       </Canvas>
     </div>
   );
-}
+});

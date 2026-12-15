@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { useFrame, useLoader } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
@@ -46,6 +46,9 @@ const _ikSr = new THREE.Vector3();
 const _ikSl = new THREE.Vector3();
 const _ikBarrelTarget = new THREE.Vector3();
 const _mLook = new THREE.Matrix4();
+const _qIdentity = new THREE.Quaternion();
+const _qTmp = new THREE.Quaternion();
+const _vPackPos = new THREE.Vector3();
 
 /**
  * Applies a rotation delta specified in the character group's canonical coordinate frame
@@ -60,7 +63,8 @@ function applyCharSpaceBoneRotation(bone, groupObj, localAxis, angleRad) {
   bone.getWorldQuaternion(_qBoneWorld);
   _qBoneWorld.premultiply(_qDelta);
   bone.quaternion.copy(_qParentWorld.invert().multiply(_qBoneWorld));
-  bone.updateMatrixWorld(true);
+  bone.updateMatrix();
+  bone.updateWorldMatrix(false, false);
 }
 
 /**
@@ -83,7 +87,7 @@ function alignBoneTowardCharDir(bone, childBone, groupObj, desiredCharDir, weigh
 
   _qDelta.setFromUnitVectors(_ikCurDir, _ikDesDir);
   if (weight < 0.999) {
-    _qDelta.slerp(new THREE.Quaternion(), 1 - weight);
+    _qDelta.slerp(_qIdentity, 1 - weight);
   }
 
   groupObj.getWorldQuaternion(_qGroupWorld);
@@ -94,7 +98,10 @@ function alignBoneTowardCharDir(bone, childBone, groupObj, desiredCharDir, weigh
   bone.getWorldQuaternion(_qBoneWorld);
   _qBoneWorld.premultiply(_qWorldDelta);
   bone.quaternion.copy(_qParentWorld.invert().multiply(_qBoneWorld));
-  bone.updateMatrixWorld(true);
+  bone.updateMatrix();
+  bone.updateWorldMatrix(false, false);
+  childBone.updateMatrix();
+  childBone.updateWorldMatrix(false, false);
 }
 
 /**
@@ -184,7 +191,7 @@ function retargetValidHumanClip(skinnedMesh, clip, targetName, options = {}) {
  * Renders normal, realistically proportioned 3D human operators & hostile personnel
  * (VALID realistic human GLBs with Mixamo mocap clips, tactical gear, and CQC punch/kick solver).
  */
-export function CharacterModel({
+export const CharacterModel = memo(function CharacterModel({
   archetype = "male-operator",
   animState = "idle",
   aimPitch = 0,
@@ -295,11 +302,17 @@ export function CharacterModel({
         }
       }
       if (child.isMesh) {
-        child.castShadow = true;
-        child.receiveShadow = true;
-        child.frustumCulled = false;
-        if (child.isSkinnedMesh && child.name === "H_DDS_HighRes") {
-          bodySkinned = child;
+        if (/^(h_Teeth|h_L_gland|h_R_gland)/i.test(child.name)) {
+          child.visible = false;
+          child.castShadow = false;
+          child.receiveShadow = false;
+        } else {
+          child.castShadow = !isHostile && child.name === "H_DDS_HighRes";
+          child.receiveShadow = false;
+          child.frustumCulled = false;
+          if (child.isSkinnedMesh && child.name === "H_DDS_HighRes") {
+            bodySkinned = child;
+          }
         }
       }
     });
@@ -324,7 +337,7 @@ export function CharacterModel({
       headBone: head,
       fingerCurlBones: curls,
     };
-  }, [gltf.scene]);
+  }, [gltf.scene, isHostile]);
 
   // Bind Mixamo FBX mocap clips retargeted cleanly onto VALID human skeleton
   useEffect(() => {
@@ -428,7 +441,9 @@ export function CharacterModel({
   const weapon = weaponById(weaponId);
 
   useFrame((state, delta) => {
+    const isDead = animState === "defeat";
     const stepDt = Math.min(delta, 0.05);
+    if (isDead && stateClockRef.current > 2.2) return;
     if (mixerRef.current) {
       mixerRef.current.update(stepDt);
     }
@@ -443,7 +458,6 @@ export function CharacterModel({
 
     const isCrouching = animState === "crouch" || animState === "crouch_walk";
     const isMelee = animState === "punch" || animState === "kick";
-    const isDead = animState === "defeat";
     lerpW("crouch", isCrouching);
     lerpW("jump", animState === "jump");
     lerpW("sprint", animState === "sprint");
@@ -714,7 +728,6 @@ export function CharacterModel({
         _qDelta.setFromAxisAngle(_axisX, curlAmt);
         for (const { bone: fb, restQuat } of fingerCurlBones) {
           fb.quaternion.copy(restQuat).multiply(_qDelta);
-          fb.updateMatrixWorld(true);
         }
       }
     }
@@ -726,10 +739,9 @@ export function CharacterModel({
       weaponMeshRef.current.position.copy(_ikH);
 
       if (isDead || isMelee) {
-        const wQuat = new THREE.Quaternion();
         groupRef.current.getWorldQuaternion(_qGroupWorld).invert();
-        rightHandBone.getWorldQuaternion(wQuat);
-        weaponMeshRef.current.quaternion.copy(_qGroupWorld).multiply(wQuat);
+        rightHandBone.getWorldQuaternion(_qTmp);
+        weaponMeshRef.current.quaternion.copy(_qGroupWorld).multiply(_qTmp);
       } else if (weapon.kind === "pistol" && pw.aim < 0.35) {
         _ikBarrelTarget.set(_ikH.x + 0.04, _ikH.y - 0.16, _ikH.z + 0.4);
         _mLook.lookAt(_ikH, _ikBarrelTarget, _axisY);
@@ -757,12 +769,11 @@ export function CharacterModel({
 
     // Mount tactical field pack centered dead-on the spine in canonical character space (+Z forward, -Z back)
     if (packMeshRef.current && spineBone && groupRef.current) {
-      const sPos = new THREE.Vector3();
-      spineBone.getWorldPosition(sPos);
-      groupRef.current.worldToLocal(sPos);
+      spineBone.getWorldPosition(_vPackPos);
+      groupRef.current.worldToLocal(_vPackPos);
       const leanFwd = pw.crouch * 0.28 + pw.sprint * 0.34 + pw.run * 0.16 + pw.interact * 0.35;
       const packBounce = (pw.run * 0.012 + pw.sprint * 0.024) * Math.abs(stridePhase);
-      packMeshRef.current.position.set(sPos.x, sPos.y + 0.04 + packBounce, sPos.z);
+      packMeshRef.current.position.set(_vPackPos.x, _vPackPos.y + 0.04 + packBounce, _vPackPos.z);
       packMeshRef.current.rotation.set(leanFwd, -stridePhase * (pw.run * 0.05 + pw.sprint * 0.1), 0);
     }
   });
@@ -771,6 +782,12 @@ export function CharacterModel({
 
   return (
     <group ref={groupRef} scale={scale}>
+      {isHostile && animState !== "defeat" && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
+          <circleGeometry args={[0.42, 10]} />
+          <meshBasicMaterial color="#0F172A" transparent opacity={0.34} depthWrite={false} />
+        </mesh>
+      )}
       <group ref={rootVisualRef} rotation={[0, 0, 0]}>
         <primitive object={clonedScene} />
       </group>
@@ -918,4 +935,4 @@ export function CharacterModel({
       </group>
     </group>
   );
-}
+});

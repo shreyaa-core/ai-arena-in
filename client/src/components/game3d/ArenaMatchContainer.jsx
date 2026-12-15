@@ -220,6 +220,11 @@ export function ArenaMatchContainer() {
     [matchResult, unlockedTaskIds, applyRewardDelta, updateLoadout, finalizeMatch, multiplayerRoom?.code],
   );
 
+  const handleHitEnemy = useCallback(() => {
+    setHitmarkerVisible(true);
+    setTimeout(() => setHitmarkerVisible(false), 120);
+  }, []);
+
   const requiredTreasureKills = hud.treasure?.requiredKills ?? (selectedMode === "training-ground" ? 1 : 3);
   const treasureReady = Boolean(hud.treasure?.unlocked);
   const objectiveText =
@@ -247,10 +252,7 @@ export function ArenaMatchContainer() {
           damageMultiplier={damageMultiplier}
           onHudUpdate={setHud}
           onRequestTaskChallenge={handleActivateFieldTask}
-          onHitEnemy={() => {
-            setHitmarkerVisible(true);
-            setTimeout(() => setHitmarkerVisible(false), 120);
-          }}
+          onHitEnemy={handleHitEnemy}
           onMatchEnd={finalizeMatch}
           combatActionsRef={combatActionsRef}
           multiplayerRoom={multiplayerRoom}

@@ -1,6 +1,6 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, memo, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { ContactShadows, OrbitControls, PerspectiveCamera, Sky } from "@react-three/drei";
+import { OrbitControls, PerspectiveCamera, Sky } from "@react-three/drei";
 import * as THREE from "three";
 import { outfitById } from "../data/armory.js";
 import { CharacterModel } from "./CharacterModel.jsx";
@@ -391,14 +391,13 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, orbi
         accentHex="#FF9933"
         weaponId="weapon-vector"
       />
-
-      <ContactShadows position={[0, 0.01, 0]} opacity={0.55} scale={12} blur={1.6} far={4} />
     </>
   );
 }
 
-export function LobbyScene3D({ loadout, graphicsPreset = "high", controlsEnabled = true }) {
-  const dpr = graphicsPreset === "low" ? [0.75, 1] : graphicsPreset === "ultra" ? [1, 2] : [1, 1.5];
+export const LobbyScene3D = memo(function LobbyScene3D({ loadout, graphicsPreset = "high", controlsEnabled = true }) {
+  const dpr = graphicsPreset === "low" ? 0.85 : graphicsPreset === "ultra" ? [1, 1.5] : 1;
+  const shadowMode = graphicsPreset === "low" ? false : graphicsPreset === "ultra" ? "soft" : "percentage";
   const keysRef = useRef({});
   const triggerRef = useRef(null);
   const sprintToggleRef = useRef(false);
@@ -447,10 +446,11 @@ export function LobbyScene3D({ loadout, graphicsPreset = "high", controlsEnabled
   return (
     <div className="absolute inset-0">
       <Canvas
-        shadows={graphicsPreset !== "low"}
+        shadows={shadowMode}
         dpr={dpr}
         gl={{
           antialias: graphicsPreset !== "low",
+          powerPreference: "high-performance",
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.16,
         }}
@@ -478,4 +478,4 @@ export function LobbyScene3D({ loadout, graphicsPreset = "high", controlsEnabled
       </Canvas>
     </div>
   );
-}
+});

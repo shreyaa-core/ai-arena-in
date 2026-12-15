@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import {
   getAsphaltTexture,
@@ -97,7 +97,7 @@ function StaticBox({ pos, size, color = "#5A473E", roughness = 0.85, metalness =
  * Sector Zero: Daylight Open-World Outpost, Brick Compound Hall, Garage Alley,
  * Disabled Tactical 4x4 Vehicle, Creek Bridge, Forest Perimeter & Training Range.
  */
-export function WorldEnvironment({ unlockedTaskIds = [], graphicsPreset = "high" }) {
+export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds = [], graphicsPreset = "high" }) {
   const bunkerOpen = unlockedTaskIds.includes("bunker-door");
 
   const brickTex = useMemo(() => getBrickTexture(4, 2), []);
@@ -334,4 +334,4 @@ export function WorldEnvironment({ unlockedTaskIds = [], graphicsPreset = "high"
       })}
     </group>
   );
-}
+});
