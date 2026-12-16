@@ -67,7 +67,7 @@ export function LobbyScreen() {
   };
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#0D1014] text-[#E6EBF2]">
+    <div className="relative min-h-dvh w-full overflow-x-hidden bg-[#0D1014] text-[#E6EBF2] lg:h-screen lg:overflow-hidden">
       {/* Live Playable Third-Person 3D Outpost Alley Landing Viewport */}
       <ViewportErrorBoundary>
         <LobbyScene3D
@@ -91,9 +91,9 @@ export function LobbyScreen() {
       )}
 
       {/* Landing Overlay UI Shell */}
-      <div className="pointer-events-none relative z-10 flex h-full flex-col justify-between p-4 md:p-5">
+      <div className="pointer-events-none relative z-10 flex min-h-dvh flex-col justify-between gap-4 p-3 sm:p-4 md:p-5 lg:h-full">
         {/* Top Bar: Logo, Navigation, Profile & Currency */}
-        <header className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 border-b border-[#2A3340] bg-[#0D1014]/88 px-4 py-2 xl:flex-nowrap">
+        <header className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 border-b border-[#2A3340] bg-[#0D1014]/88 px-2.5 py-2 sm:px-4 xl:flex-nowrap">
           <div className="flex flex-wrap items-center gap-3 xl:flex-nowrap xl:gap-5">
             <div className="flex shrink-0 items-center gap-2">
               <div className="flex h-7 w-1.5 flex-col overflow-hidden rounded-xs" aria-hidden="true">
@@ -172,7 +172,7 @@ export function LobbyScreen() {
         {/* Lower Left Loadout Readout, Center Roster Strip & Lower Right Mode Selector + Play */}
         <div className="mt-auto flex flex-col items-stretch justify-between gap-4 lg:flex-row lg:items-end">
           {/* Compact Equipped Operator Readout */}
-          <div className="pointer-events-auto w-full max-w-xs border border-[#2B3440] bg-[#12171D]/90 p-3.5 text-xs">
+          <div className="pointer-events-auto w-full border border-[#2B3440] bg-[#12171D]/90 p-2.5 text-xs sm:p-3.5 lg:max-w-xs">
             <div className="mb-2 flex items-center justify-between border-b border-[#252E39] pb-1.5 font-mono text-[11px] uppercase tracking-wider text-[#8F9AA8]">
               <span>Active Loadout</span>
               <span className="text-[#D99B26]">{outfit.name}</span>
@@ -198,11 +198,11 @@ export function LobbyScreen() {
           </div>
 
           {/* Squad Roster Selector Strip + Interactive Walk Hint */}
-          <div className="pointer-events-auto hidden flex-col items-center gap-1.5 md:flex">
-            <div className="whitespace-nowrap border border-[#26303D] bg-[#0D1014]/80 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-[#94A3B8]">
+          <div className="pointer-events-auto flex flex-col items-stretch gap-1.5 sm:items-center">
+            <div className="hidden whitespace-nowrap border border-[#26303D] bg-[#0D1014]/80 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-[#94A3B8] md:block">
               WASD Move · Shift/Z Run · C Crouch · G Gun · R Reload
             </div>
-            <div className="flex items-center gap-1.5 border border-[#2B3440] bg-[#10141A]/90 p-1.5" role="group" aria-label="Quick Operator Roster">
+            <div className="grid grid-cols-2 gap-1.5 border border-[#2B3440] bg-[#10141A]/90 p-1.5 sm:flex sm:items-center" role="group" aria-label="Quick Operator Roster">
               {CHARACTER_ARCHETYPES.map((op) => {
                 const selected = loadout.characterArchetype === op.id;
                 return (
@@ -213,7 +213,7 @@ export function LobbyScreen() {
                       playClick();
                       updateLoadout({ characterArchetype: op.id });
                     }}
-                    className={`border px-3 py-1.5 text-left text-xs transition-colors ${
+                    className={`border px-2.5 py-1.5 text-left text-xs transition-colors sm:px-3 ${
                       selected
                         ? "border-[#D99B26] bg-[#3F4A3C] text-white"
                         : "border-[#252D38] bg-[#161C24] text-[#94A3B8] hover:text-white"
@@ -228,7 +228,7 @@ export function LobbyScreen() {
           </div>
 
           {/* Right Tactical Launch Panel */}
-          <div className="pointer-events-auto w-full max-w-md border border-[#2E3744] bg-[#12171D]/92 p-4">
+          <div className="pointer-events-auto w-full border border-[#2E3744] bg-[#12171D]/92 p-3 sm:p-4 lg:max-w-md">
             <div className="mb-2 flex items-center justify-between text-xs uppercase tracking-wider text-[#8F9AA8]">
               <span>Deployment Mode</span>
               <span className="font-mono text-[#D99B26]">{currentMode.capacity}</span>

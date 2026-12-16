@@ -485,7 +485,7 @@ export const LobbyScene3D = memo(function LobbyScene3D({
   }, [controlsEnabled]);
 
   return (
-    <div className="absolute inset-0">
+    <div className="fixed inset-0">
       <Canvas
         shadows={shadowMode}
         dpr={dpr}

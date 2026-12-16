@@ -191,30 +191,30 @@ export function GameHud3D({
         });
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-30 flex flex-col justify-between p-4">
+    <div className="pointer-events-none fixed inset-0 z-30 flex flex-col justify-between p-2 sm:p-4 [@media(max-height:480px)]:p-2">
       {/* Top Row: Objective, Compass + Timer, Mini-Map Radar */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-1.5 sm:flex-nowrap sm:gap-4">
         {/* Top Left: Objective, Treasure Status & Match State */}
-        <div className="tactical-panel max-w-xs border-l-2 border-l-[#FF9933] px-3.5 py-2.5 text-xs">
-          <div className="flex items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-wider text-[#FF9933]">
-            <span className="flex items-center gap-1.5"><Target className="h-3.5 w-3.5" /> Bharat Sector Ops</span>
+        <div className="tactical-panel max-w-[185px] border-l-2 border-l-[#FF9933] px-2 py-1.5 text-[10px] sm:max-w-xs sm:px-3.5 sm:py-2.5 sm:text-xs [@media(max-height:480px)]:max-w-[200px] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[10px] uppercase tracking-wider text-[#FF9933] sm:gap-2 sm:text-[11px]">
+            <span className="flex items-center gap-1"><Target className="h-3 w-3 sm:h-3.5 sm:w-3.5" /> Bharat Ops</span>
             <span className={hud.treasure?.unlocked ? "text-[#4ADE80]" : "text-[#FBBF24]"}>
               {hud.treasure?.unlocked
-                ? "KALASH UNLOCKED"
+                ? "KALASH READY"
                 : `KEY: ${hud.kills}/${hud.treasure?.requiredKills ?? 3}`}
             </span>
           </div>
-          <p className="mt-1 font-medium text-white">{objectiveText}</p>
+          <p className="mt-0.5 line-clamp-2 font-medium text-white sm:mt-1 sm:line-clamp-none">{objectiveText}</p>
           {settings.showFps && (
-            <p className="mt-1 font-mono text-[11px] text-[#4ADE80]">FPS: {hud.measuredFps}</p>
+            <p className="mt-0.5 font-mono text-[10px] text-[#4ADE80] sm:mt-1 sm:text-[11px]">FPS: {hud.measuredFps}</p>
           )}
         </div>
 
         {/* Top Center: Compass, Zone Shrink & Timer */}
-        <div className="flex flex-col items-center gap-1.5">
-          <div className="tactical-panel flex items-center gap-4 px-4 py-1.5 font-mono text-xs">
+        <div className="order-last flex w-full flex-col items-center gap-1 sm:order-none sm:w-auto sm:gap-1.5">
+          <div className="tactical-panel flex items-center gap-2.5 whitespace-nowrap px-2.5 py-1 font-mono text-[10px] sm:gap-4 sm:px-4 sm:py-1.5 sm:text-xs [@media(max-height:480px)]:gap-2.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-[10px]">
             <span className="flex items-center gap-1 text-[#D99B26]">
-              <Compass className="h-3.5 w-3.5" /> {compassLabel(hud.headingRad || 0)}
+              <Compass className="h-3 w-3 sm:h-3.5 sm:w-3.5" /> {compassLabel(hud.headingRad || 0)}
             </span>
             <span className="text-white">{formatTimer(elapsedSec)}</span>
             <span className="text-[#CBD5E1]">KILLS: <strong>{hud.kills}</strong></span>
@@ -226,7 +226,7 @@ export function GameHud3D({
           {(hud.lootBanner || challengeToast) && (
             <div
               data-testid="loot-banner"
-              className="border border-[#D99B26] bg-[#151B22]/95 px-3 py-1 font-mono text-xs uppercase text-[#FBBF24]"
+              className="border border-[#D99B26] bg-[#151B22]/95 px-2.5 py-0.5 font-mono text-[10px] uppercase text-[#FBBF24] sm:px-3 sm:py-1 sm:text-xs"
             >
               {hud.lootBanner || challengeToast}
             </div>
@@ -234,9 +234,9 @@ export function GameHud3D({
         </div>
 
         {/* Top Right: Zoomable Shrinking Mini-Map + Map Modal Trigger & Pause */}
-        <div className="pointer-events-auto flex flex-col items-end gap-2">
-          <div className="tactical-panel p-1.5">
-            <div className="relative h-32 w-32" aria-label="Tactical Mini-Map">
+        <div className="pointer-events-auto flex flex-col items-end gap-1.5 sm:gap-2 [@media(max-height:480px)]:flex-row-reverse [@media(max-height:480px)]:items-start">
+          <div className="tactical-panel p-1 sm:p-1.5">
+            <div className="relative h-20 w-20 sm:h-32 sm:w-32 [@media(max-height:480px)]:h-20 [@media(max-height:480px)]:w-20" aria-label="Tactical Mini-Map">
               <TacticalRadarSurface hud={hud} zoom={mapZoom} interactive onClick={onToggleMap} />
               <span className="pointer-events-none absolute left-1 top-1 bg-black/70 px-1 font-mono text-[9px] text-[#CBD5E1]">
                 {mapZoom.toFixed(1)}x
@@ -270,7 +270,7 @@ export function GameHud3D({
             </div>
           </div>
 
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap justify-end gap-1 sm:gap-1.5">
             <Button
               size="sm"
               variant={touchEnabled ? "default" : "outline"}
@@ -304,7 +304,7 @@ export function GameHud3D({
           onTouchShoot={onTouchShoot}
         />
       )}
-      <div className="pointer-events-none flex flex-col items-center justify-center">
+      <div className="pointer-events-none fixed inset-0 z-20 flex flex-col items-center justify-center">
         {hud.scoped && (
           <div
             data-testid="scope-overlay"
@@ -312,7 +312,7 @@ export function GameHud3D({
           >
             <div
               className={`relative flex items-center justify-center rounded-full border-2 bg-[#070B10]/15 shadow-[0_0_0_9999px_rgba(6,9,13,0.58)] ${
-                currentScope.fov <= 36 ? "h-80 w-80" : "h-64 w-64"
+                currentScope.fov <= 36 ? "h-56 w-56 sm:h-80 sm:w-80 [@media(max-height:480px)]:!h-52 [@media(max-height:480px)]:!w-52" : "h-48 w-48 sm:h-64 sm:w-64 [@media(max-height:480px)]:!h-44 [@media(max-height:480px)]:!w-44"
               }`}
               style={{ borderColor: currentScope.reticleColor }}
             >
@@ -435,36 +435,36 @@ export function GameHud3D({
       </div>
 
       {/* Bottom Row: Health & Shield (Left) | Weapon & Ammo (Right) */}
-      <div className="flex items-end justify-between gap-4">
-        <div className="tactical-panel w-60 space-y-2 p-3">
+      <div className="flex items-end justify-between gap-2 sm:gap-4">
+        <div className="tactical-panel w-36 space-y-1.5 p-2 sm:w-60 sm:space-y-2 sm:p-3 [@media(max-height:480px)]:w-36 [@media(max-height:480px)]:space-y-1 [@media(max-height:480px)]:p-1.5">
           <div>
-            <div className="mb-1 flex justify-between font-mono text-[11px] text-[#93C5FD]">
+            <div className="mb-0.5 flex justify-between font-mono text-[10px] text-[#93C5FD] sm:mb-1 sm:text-[11px]">
               <span className="flex items-center gap-1"><Shield className="h-3 w-3" /> SHIELD</span>
               <span>{hud.shield}/{hud.maxShield}</span>
             </div>
-            <div className="h-2 w-full bg-[#0D1014]">
+            <div className="h-1.5 w-full bg-[#0D1014] sm:h-2">
               <div className="h-full bg-[#38BDF8] transition-all" style={{ width: `${(hud.shield / Math.max(1, hud.maxShield)) * 100}%` }} />
             </div>
           </div>
           <div>
-            <div className="mb-1 flex justify-between font-mono text-[11px] text-[#FCA5A5]">
+            <div className="mb-0.5 flex justify-between font-mono text-[10px] text-[#FCA5A5] sm:mb-1 sm:text-[11px]">
               <span className="flex items-center gap-1"><Heart className="h-3 w-3" /> HEALTH</span>
               <span>{hud.hp}/{hud.maxHp}</span>
             </div>
-            <div className="h-2 w-full bg-[#0D1014]">
+            <div className="h-1.5 w-full bg-[#0D1014] sm:h-2">
               <div className="h-full bg-[#22C55E] transition-all" style={{ width: `${(hud.hp / Math.max(1, hud.maxHp)) * 100}%` }} />
             </div>
           </div>
         </div>
 
-        <div className="tactical-panel min-w-64 p-3 text-right">
-          <div className="flex items-center justify-end gap-2">
-            <span className="border border-[#D99B26]/50 px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#FBBF24]">
+        <div className="tactical-panel w-52 p-2 text-right sm:w-auto sm:min-w-64 sm:p-3 [@media(max-height:480px)]:w-56 [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:p-1.5">
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2">
+            <span className="border border-[#D99B26]/50 px-1 py-0.5 font-mono text-[8px] uppercase text-[#FBBF24] sm:px-1.5 sm:text-[9px]">
               {weapon.kind || "rifle"}
             </span>
-            <span className="font-mono text-[11px] uppercase text-[#D99B26]">{weapon.name}</span>
+            <span className="truncate font-mono text-[10px] uppercase text-[#D99B26] sm:text-[11px]">{weapon.name}</span>
           </div>
-          <div className="font-mono text-2xl font-bold text-white">
+          <div className="font-mono text-lg font-bold text-white sm:text-2xl [@media(max-height:480px)]:text-base">
             {hud.reloading ? "RELOADING" : `${hud.mag} / ${hud.reserve}`}
           </div>
 
@@ -573,7 +573,7 @@ export function GameHud3D({
               [R] Reload
             </button>
           </div>
-          <div className="mt-1 font-mono text-[10px] text-[#8F9AA8]">Shift/Z Run · LMB/F Shoot · RMB/V Scope · Wheel/O Zoom · 1-3 Gun</div>
+          <div className="mt-1 hidden font-mono text-[10px] text-[#8F9AA8] sm:block [@media(max-height:480px)]:!hidden">Shift/Z Run · LMB/F Shoot · RMB/V Scope · Wheel/O Zoom · 1-3 Gun</div>
         </div>
       </div>
 

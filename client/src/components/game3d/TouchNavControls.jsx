@@ -28,19 +28,18 @@ export function useIsTouchEnabled(preference = "auto") {
 /**
  * Smooth 360-degree analog virtual thumbstick + tap arrows (zero per-frame React re-renders).
  */
-export const TouchMoveJoystick = memo(function TouchMoveJoystick({ onMove, size = 124 }) {
+export const TouchMoveJoystick = memo(function TouchMoveJoystick({ onMove, className = "h-24 w-24 sm:h-[122px] sm:w-[122px]" }) {
   const padRef = useRef(null);
   const knobRef = useRef(null);
   const activePointerRef = useRef(null);
   const [active, setActive] = useState(false);
   const [sprintingEdge, setSprintingEdge] = useState(false);
 
-  const maxRadius = size * 0.36;
-
   const updateStick = (clientX, clientY) => {
     const el = padRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
+    const maxRadius = Math.max(24, rect.width * 0.36);
     const cx = rect.left + rect.width * 0.5;
     const cy = rect.top + rect.height * 0.5;
     let dx = clientX - cx;
@@ -108,14 +107,13 @@ export const TouchMoveJoystick = memo(function TouchMoveJoystick({ onMove, size 
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
       onMouseDown={(e) => e.stopPropagation()}
-      className={`touch-none select-none relative flex items-center justify-center rounded-full border-2 backdrop-blur-sm transition-colors ${
+      className={`touch-none select-none relative flex items-center justify-center rounded-full border-2 backdrop-blur-sm transition-colors ${className} ${
         sprintingEdge
           ? "border-[#4ADE80] bg-[#0F2418]/80 shadow-[0_0_16px_rgba(74,222,128,0.28)]"
           : active
             ? "border-[#D99B26] bg-[#10151C]/82"
             : "border-[#38BDF8]/55 bg-[#0D1117]/72"
       }`}
-      style={{ width: size, height: size }}
     >
       <div className="pointer-events-none absolute inset-x-3 h-px bg-[#334155]/70" />
       <div className="pointer-events-none absolute inset-y-3 w-px bg-[#334155]/70" />
@@ -194,7 +192,7 @@ export const TouchLookPad = memo(function TouchLookPad({ onLookDelta }) {
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
       onMouseDown={(e) => e.stopPropagation()}
-      className={`touch-none select-none flex h-24 w-28 flex-col items-center justify-center rounded-md border backdrop-blur-sm transition-colors ${
+      className={`touch-none select-none flex h-20 w-24 flex-col items-center justify-center rounded-md border backdrop-blur-sm transition-colors sm:h-24 sm:w-28 [@media(max-height:480px)]:h-16 [@media(max-height:480px)]:w-24 ${
         dragging
           ? "border-[#38BDF8] bg-[#132638]/85 text-white"
           : "border-[#38BDF8]/45 bg-[#0D1117]/68 text-[#93C5FD]"
@@ -225,12 +223,12 @@ export const TouchMatchOverlay = memo(function TouchMatchOverlay({
       className="pointer-events-none fixed inset-0 z-30"
     >
       {/* Left Hand: Analog Joystick cleanly above Health/Shield */}
-      <div className="pointer-events-auto fixed bottom-32 left-4 flex items-end gap-2.5 sm:bottom-34">
-        <TouchMoveJoystick onMove={onTouchMove} size={122} />
+      <div className="pointer-events-auto fixed bottom-24 left-2 flex items-end gap-2.5 sm:bottom-34 sm:left-4 [@media(max-height:480px)]:bottom-[88px] [@media(max-height:480px)]:left-2">
+        <TouchMoveJoystick onMove={onTouchMove} className="h-24 w-24 sm:h-[122px] sm:w-[122px] [@media(max-height:480px)]:!h-24 [@media(max-height:480px)]:!w-24" />
       </div>
 
-      {/* Right Hand: Camera Aim Pad + Jump / Crouch / Hold-to-Shoot cleanly above Weapon Panel */}
-      <div className="pointer-events-auto fixed bottom-[284px] right-4 flex flex-col items-end gap-2">
+      {/* Right Hand: Camera Aim Pad + Jump / Crouch / Hold-to-Shoot cleanly above Weapon Panel (or beside on short landscape phones) */}
+      <div className="pointer-events-auto fixed bottom-[268px] right-2 flex flex-col items-end gap-1.5 sm:bottom-[284px] sm:right-4 sm:gap-2 [@media(max-height:480px)]:bottom-2 [@media(max-height:480px)]:right-60">
         <TouchLookPad onLookDelta={onTouchLook} />
         <div className="flex items-center gap-1.5" role="group" aria-label="Touch Navigation Actions">
           <button
@@ -300,11 +298,11 @@ export const TouchLobbyOverlay = memo(function TouchLobbyOverlay({
     <div
       data-testid="touch-lobby-controls"
       data-touch-control="true"
-      className="pointer-events-none fixed bottom-[236px] left-4 z-20 flex items-end gap-2.5"
+      className="pointer-events-none fixed left-3 top-[232px] z-20 flex items-center gap-2 sm:bottom-[236px] sm:left-4 sm:top-auto sm:items-end [@media(max-height:480px)]:top-24 [@media(max-height:480px)]:bottom-auto"
     >
-      <div className="pointer-events-auto flex items-end gap-2">
-        <TouchMoveJoystick onMove={onMove} size={112} />
-        <div className="flex flex-col gap-1.5">
+      <div className="pointer-events-auto flex items-center gap-2 sm:items-end">
+        <TouchMoveJoystick onMove={onMove} className="h-24 w-24 sm:h-[112px] sm:w-[112px]" />
+        <div className="grid grid-cols-2 gap-1 sm:flex sm:flex-col sm:gap-1.5">
           <button
             type="button"
             data-touch-control="true"
