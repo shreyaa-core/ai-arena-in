@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Shield, Heart, Crosshair, Pause, Package, Compass, Target, Settings, X, Map as MapIcon, ZoomIn, ZoomOut, Keyboard } from "lucide-react";
+import { Shield, Heart, Crosshair, Pause, Package, Compass, Target, Settings, X, Map as MapIcon, ZoomIn, ZoomOut, Keyboard, Gamepad2 } from "lucide-react";
 import { SCOPE_CATALOG, buildMatchArsenal, scopeById, weaponById } from "../../data/armory.js";
 import { projectMapCoords, TREASURE_CONFIG } from "../../game3d/combatUtils.js";
 import { ControlsGuidePanel, SettingsPanel } from "../lobby/LobbyModals.jsx";
 import { Button } from "../ui/button.jsx";
+import { TouchMatchOverlay, useIsTouchEnabled } from "./TouchNavControls.jsx";
 
 function compassLabel(rad) {
   const deg = (((-rad * 180) / Math.PI) % 360 + 360) % 360;
@@ -165,6 +166,12 @@ export function GameHud3D({
   onStepScopeZoom,
   onToggleSprint,
   onSelectWeapon,
+  onTouchMove,
+  onTouchLook,
+  onTouchJump,
+  onTouchCrouch,
+  onTouchShoot,
+  onToggleTouchControls,
   onExitMatch,
   showInventory,
   showControlsGuide = false,
@@ -172,6 +179,7 @@ export function GameHud3D({
   mapZoom = 1,
 }) {
   const [showInMatchSettings, setShowInMatchSettings] = useState(false);
+  const touchEnabled = useIsTouchEnabled(settings?.touchControls);
   const weapon = weaponById(hud.activeWeaponId || loadout.primaryWeaponId);
   const currentScope = scopeById(hud.activeScopeId || loadout.scopeId);
   const weaponSlots =
@@ -263,6 +271,15 @@ export function GameHud3D({
           </div>
 
           <div className="flex gap-1.5">
+            <Button
+              size="sm"
+              variant={touchEnabled ? "default" : "outline"}
+              onClick={onToggleTouchControls}
+              aria-label="Toggle Touch Navigation"
+              title="Show / Hide On-Screen Touch Navigation Pad"
+            >
+              <Gamepad2 className="h-3.5 w-3.5" /> Touch
+            </Button>
             <Button size="sm" variant="outline" onClick={onToggleControls} aria-label="Open Controls Guide">
               <Keyboard className="h-3.5 w-3.5" /> [H] Keys
             </Button>
@@ -277,6 +294,16 @@ export function GameHud3D({
       </div>
 
       {/* Center Reticle + Tactical Optic Scope Overlay + Melee Status + Interaction Prompt */}
+      {touchEnabled && !paused && (
+        <TouchMatchOverlay
+          crouching={Boolean(hud.crouching)}
+          onTouchMove={onTouchMove}
+          onTouchLook={onTouchLook}
+          onTouchJump={onTouchJump}
+          onTouchCrouch={onTouchCrouch}
+          onTouchShoot={onTouchShoot}
+        />
+      )}
       <div className="pointer-events-none flex flex-col items-center justify-center">
         {hud.scoped && (
           <div

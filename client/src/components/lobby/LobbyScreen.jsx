@@ -1,9 +1,10 @@
-import React from "react";
-import { Play, Settings, Shield, Sliders, Trophy, User, Briefcase, Target, Keyboard } from "lucide-react";
+import React, { useRef, useState } from "react";
+import { Play, Settings, Shield, Sliders, Trophy, User, Briefcase, Target, Keyboard, Gamepad2 } from "lucide-react";
 import { CHARACTER_ARCHETYPES, GAME_MODES, armorById, outfitById, scopeById, weaponById } from "../../data/armory.js";
 import { useGame } from "../../context/GameContext.jsx";
 import { LobbyScene3D } from "../../game3d/LobbyScene3D.jsx";
 import { playClick } from "../../utils/audio3d.js";
+import { TouchLobbyOverlay, useIsTouchEnabled } from "../game3d/TouchNavControls.jsx";
 import { Button } from "../ui/button.jsx";
 import { LobbyModals } from "./LobbyModals.jsx";
 
@@ -36,6 +37,7 @@ export function LobbyScreen() {
     loadout,
     updateLoadout,
     settings,
+    updateSettings,
     selectedMode,
     setSelectedMode,
     activeMenu,
@@ -43,6 +45,11 @@ export function LobbyScreen() {
     launchMatch,
     multiplayerRoom,
   } = useGame();
+
+  const lobbyActionsRef = useRef(null);
+  const [touchRun, setTouchRun] = useState(false);
+  const [touchCrouch, setTouchCrouch] = useState(false);
+  const touchEnabled = useIsTouchEnabled(settings.touchControls);
 
   const currentMode = GAME_MODES.find((m) => m.id === selectedMode) || GAME_MODES[0];
   const weapon = weaponById(loadout.primaryWeaponId);
@@ -63,8 +70,25 @@ export function LobbyScreen() {
     <div className="relative h-screen w-screen overflow-hidden bg-[#0D1014] text-[#E6EBF2]">
       {/* Live Playable Third-Person 3D Outpost Alley Landing Viewport */}
       <ViewportErrorBoundary>
-        <LobbyScene3D loadout={loadout} graphicsPreset={settings.graphicsPreset} controlsEnabled={!activeMenu} />
+        <LobbyScene3D
+          loadout={loadout}
+          graphicsPreset={settings.graphicsPreset}
+          controlsEnabled={!activeMenu}
+          lobbyActionsRef={lobbyActionsRef}
+        />
       </ViewportErrorBoundary>
+
+      {touchEnabled && !activeMenu && (
+        <TouchLobbyOverlay
+          sprinting={touchRun}
+          crouching={touchCrouch}
+          onMove={(strafe, fwd) => lobbyActionsRef.current?.setTouchMove?.(strafe, fwd)}
+          onToggleRun={() => setTouchRun(Boolean(lobbyActionsRef.current?.toggleRun?.()))}
+          onJump={() => lobbyActionsRef.current?.jump?.()}
+          onToggleCrouch={() => setTouchCrouch(Boolean(lobbyActionsRef.current?.toggleCrouch?.()))}
+          onInspectGun={() => lobbyActionsRef.current?.inspectGun?.()}
+        />
+      )}
 
       {/* Landing Overlay UI Shell */}
       <div className="pointer-events-none relative z-10 flex h-full flex-col justify-between p-4 md:p-5">
@@ -110,6 +134,18 @@ export function LobbyScreen() {
               </Button>
               <Button variant="ghost" size="sm" className="px-2.5 whitespace-nowrap" onClick={() => { playClick(); setActiveMenu("settings"); }}>
                 <Settings className="h-3.5 w-3.5" /> Settings
+              </Button>
+              <Button
+                variant={touchEnabled ? "default" : "ghost"}
+                size="sm"
+                className="px-2.5 whitespace-nowrap"
+                aria-label="Toggle Touch Navigation"
+                onClick={() => {
+                  playClick();
+                  updateSettings({ touchControls: settings.touchControls === "on" ? "off" : "on" });
+                }}
+              >
+                <Gamepad2 className="h-3.5 w-3.5" /> Touch
               </Button>
             </nav>
           </div>

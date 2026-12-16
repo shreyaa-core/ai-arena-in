@@ -47,6 +47,7 @@ export function ControlsGuidePanel() {
         { keys: "Left / Right Shift or Z", desc: "Run / Sprint Faster (Hold Shift or Toggle Z)" },
         { keys: "C", desc: "Crouch Stance" },
         { keys: "Space", desc: "Jump" },
+        { keys: "Touch Joystick / Drag Aim", desc: "On-Screen Thumbstick Move & Camera Look (Touch Screens)" },
       ],
     },
     {
@@ -328,6 +329,17 @@ export function SettingsPanel({
         </Button>
         <Button type="button" size="sm" variant={settings.showFps ? "default" : "outline"} onClick={() => updateSettings({ showFps: !settings.showFps })}>
           Measured FPS Counter: {settings.showFps ? "ON" : "OFF"}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant={settings.touchControls === "on" ? "default" : "outline"}
+          onClick={() => {
+            const cycle = { auto: "on", on: "off", off: "auto" };
+            updateSettings({ touchControls: cycle[settings.touchControls || "auto"] || "on" });
+          }}
+        >
+          Touch Navigation Pad: {(settings.touchControls || "auto").toUpperCase()}
         </Button>
       </div>
 

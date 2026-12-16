@@ -40,6 +40,7 @@ export function ArenaMatchContainer() {
     recordMatchOutcome,
     applyRewardDelta,
     updateLoadout,
+    updateSettings,
   } = useGame();
 
   const [hud, setHud] = useState({
@@ -295,6 +296,15 @@ export function ArenaMatchContainer() {
           onStepScopeZoom={(delta) => combatActionsRef.current?.stepScopeZoom?.(delta)}
           onToggleSprint={() => combatActionsRef.current?.toggleSprint?.()}
           onSelectWeapon={(slotIdx) => combatActionsRef.current?.switchWeapon?.(slotIdx)}
+          onTouchMove={(strafe, fwd) => combatActionsRef.current?.setTouchMove?.(strafe, fwd)}
+          onTouchLook={(dx, dy) => combatActionsRef.current?.lookDelta?.(dx, dy)}
+          onTouchJump={() => combatActionsRef.current?.triggerJump?.()}
+          onTouchCrouch={() => combatActionsRef.current?.toggleCrouch?.()}
+          onTouchShoot={(active) => combatActionsRef.current?.setTouchShooting?.(active)}
+          onToggleTouchControls={() => {
+            const next = settings.touchControls === "on" ? "off" : "on";
+            updateSettings({ touchControls: next });
+          }}
           onExitMatch={() => {
             setMultiplayerRoom(null);
             setScreen("lobby");

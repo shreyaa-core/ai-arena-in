@@ -101,6 +101,14 @@ describe("AI Arena 3D Lobby, Customization & Match HUD", () => {
     fireEvent.click(screen.getByRole("button", { name: /Close Controls Guide/i }));
     expect(screen.queryByRole("region", { name: /Controls Key Guide/i })).not.toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole("button", { name: /Toggle Touch Navigation/i }));
+    expect(screen.getByTestId("touch-match-controls")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: /Touch Move Joystick/i })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /Touch Camera Look Pad/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Jump$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Crouch$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Fire$/i })).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: /Open Full Map/i }));
     expect(await screen.findByRole("dialog", { name: /Tactical Sector Map/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Full Map Zoom In/i }));

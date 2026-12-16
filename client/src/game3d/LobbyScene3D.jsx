@@ -41,6 +41,7 @@ function LobbyPatrolOperator({
   keysRef = null,
   triggerRef = null,
   sprintToggleRef = null,
+  lobbyTouchRef = null,
   orbitRef = null,
   archetype,
   skinTone,
@@ -80,13 +81,20 @@ function LobbyPatrolOperator({
 
     if (interactive && keysRef?.current) {
       const keys = keysRef.current;
-      const rawForwardIn = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
-      const strafeIn = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
-      if (keys.KeyS || keys.ArrowDown || keys.KeyC) {
+      const touchState = lobbyTouchRef?.current || { fwd: 0, strafe: 0, crouch: false };
+      const rawForwardIn =
+        (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + touchState.fwd;
+      const strafeIn =
+        (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touchState.strafe;
+      if (keys.KeyS || keys.ArrowDown || keys.KeyC || touchState.crouch) {
         if (sprintToggleRef) sprintToggleRef.current = false;
       }
-      const isCrouching = Boolean(keys.KeyC) && now >= s.jumpUntil;
-      const autoLobbyRun = !isCrouching && Boolean(sprintToggleRef?.current) && rawForwardIn === 0 && strafeIn === 0;
+      const isCrouching = Boolean(keys.KeyC || touchState.crouch) && now >= s.jumpUntil;
+      const autoLobbyRun =
+        !isCrouching &&
+        Boolean(sprintToggleRef?.current) &&
+        Math.abs(rawForwardIn) < 0.05 &&
+        Math.abs(strafeIn) < 0.05;
       const forwardIn = autoLobbyRun ? 1 : rawForwardIn;
 
       if (triggerRef?.current === "inspect" || keys.KeyG || keys.KeyE) {
@@ -119,7 +127,7 @@ function LobbyPatrolOperator({
       const isJumping = now < s.jumpUntil;
       const jumpArcY = isJumping ? Math.sin(((0.58 - (s.jumpUntil - now)) / 0.58) * Math.PI) * 0.62 : 0;
 
-      if (forwardIn !== 0 || strafeIn !== 0) {
+      if (Math.abs(forwardIn) > 0.08 || Math.abs(strafeIn) > 0.08) {
         camera.getWorldDirection(_camFwd);
         _camFwd.y = 0;
         if (_camFwd.lengthSq() < 0.0001) _camFwd.set(0, 0, -1);
@@ -132,7 +140,9 @@ function LobbyPatrolOperator({
         const nx = moveX / mag;
         const nz = moveZ / mag;
 
-        const isSprinting = !isCrouching && Boolean(keys.ShiftLeft || keys.ShiftRight || sprintToggleRef?.current);
+        const touchMag = Math.hypot(touchState.fwd || 0, touchState.strafe || 0);
+        const isSprinting =
+          !isCrouching && Boolean(keys.ShiftLeft || keys.ShiftRight || sprintToggleRef?.current || touchMag > 0.78);
         const speed = isCrouching ? 0.95 : isSprinting ? 2.95 : 1.55;
         if (Math.abs(camera.fov - (isSprinting ? 47.5 : 44)) > 0.1) {
           camera.fov = THREE.MathUtils.lerp(camera.fov, isSprinting ? 47.5 : 44, dt * 6);
@@ -253,7 +263,7 @@ function LobbyPatrolOperator({
   );
 }
 
-function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, orbitRef }) {
+function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobbyTouchRef, orbitRef }) {
   const outfit = outfitById(loadout.outfitId);
 
   const brickTex = useMemo(() => getBrickTexture(6, 2), []);
@@ -372,6 +382,7 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, orbi
         keysRef={keysRef}
         triggerRef={triggerRef}
         sprintToggleRef={sprintToggleRef}
+        lobbyTouchRef={lobbyTouchRef}
         orbitRef={orbitRef}
         archetype={loadout.characterArchetype}
         skinTone={loadout.skinTone}
@@ -395,13 +406,43 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, orbi
   );
 }
 
-export const LobbyScene3D = memo(function LobbyScene3D({ loadout, graphicsPreset = "high", controlsEnabled = true }) {
+export const LobbyScene3D = memo(function LobbyScene3D({
+  loadout,
+  graphicsPreset = "high",
+  controlsEnabled = true,
+  lobbyActionsRef = null,
+}) {
   const dpr = graphicsPreset === "low" ? 0.85 : graphicsPreset === "ultra" ? [1, 1.5] : 1;
   const shadowMode = graphicsPreset === "low" ? false : graphicsPreset === "ultra" ? "soft" : "percentage";
   const keysRef = useRef({});
   const triggerRef = useRef(null);
   const sprintToggleRef = useRef(false);
+  const lobbyTouchRef = useRef({ fwd: 0, strafe: 0, crouch: false });
   const orbitRef = useRef(null);
+
+  useEffect(() => {
+    if (!lobbyActionsRef) return;
+    lobbyActionsRef.current = {
+      setTouchMove: (strafe, fwd) => {
+        lobbyTouchRef.current.strafe = THREE.MathUtils.clamp(strafe || 0, -1, 1);
+        lobbyTouchRef.current.fwd = THREE.MathUtils.clamp(fwd || 0, -1, 1);
+      },
+      toggleRun: () => {
+        sprintToggleRef.current = !sprintToggleRef.current;
+        return sprintToggleRef.current;
+      },
+      jump: () => {
+        triggerRef.current = "jump";
+      },
+      toggleCrouch: () => {
+        lobbyTouchRef.current.crouch = !lobbyTouchRef.current.crouch;
+        return lobbyTouchRef.current.crouch;
+      },
+      inspectGun: () => {
+        triggerRef.current = "inspect";
+      },
+    };
+  }, [lobbyActionsRef]);
 
   useEffect(() => {
     if (!controlsEnabled) {
@@ -462,6 +503,7 @@ export const LobbyScene3D = memo(function LobbyScene3D({ loadout, graphicsPreset
             keysRef={keysRef}
             triggerRef={triggerRef}
             sprintToggleRef={sprintToggleRef}
+            lobbyTouchRef={lobbyTouchRef}
             orbitRef={orbitRef}
           />
         </Suspense>

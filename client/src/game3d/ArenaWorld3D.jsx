@@ -149,6 +149,8 @@ function ArenaSimulation({
   const scopedToggleRef = useRef(false);
   const sprintToggleRef = useRef(false);
   const shootingRef = useRef(false);
+  const touchInputRef = useRef({ fwd: 0, strafe: 0, crouch: false, jumpPressed: false });
+  const lastTouchAtRef = useRef(0);
   const animStateRef = useRef("idle");
   const triggerMeleeRef = useRef(null);
   const switchWeaponRef = useRef(null);
@@ -297,6 +299,29 @@ function ArenaSimulation({
         gameStateRef.current.hudTimer = 0;
         playClick();
       },
+      setTouchMove: (strafe, fwd) => {
+        touchInputRef.current.strafe = THREE.MathUtils.clamp(strafe || 0, -1, 1);
+        touchInputRef.current.fwd = THREE.MathUtils.clamp(fwd || 0, -1, 1);
+      },
+      lookDelta: (dx, dy) => {
+        if (pausedRef.current) return;
+        const isScopedMove = aimingRef.current || scopedToggleRef.current;
+        const fovRatio = isScopedMove ? Math.max(0.28, scopeById(activeScopeIdRef.current).fov / 72) : 1.0;
+        const sens = 0.0032 * (settingsRef.current?.cameraSensitivity || 1) * fovRatio;
+        yawRef.current -= dx * sens;
+        pitchRef.current = THREE.MathUtils.clamp(pitchRef.current + dy * sens, -0.35, 0.72);
+      },
+      triggerJump: () => {
+        touchInputRef.current.jumpPressed = true;
+      },
+      toggleCrouch: () => {
+        touchInputRef.current.crouch = !touchInputRef.current.crouch;
+        gameStateRef.current.hudTimer = 0;
+        playClick();
+      },
+      setTouchShooting: (active) => {
+        shootingRef.current = Boolean(active);
+      },
       switchWeapon: (slotIdx) => switchWeaponRef.current?.(slotIdx),
       interactOrClaim: () => interactRef.current?.(),
     };
@@ -379,11 +404,15 @@ function ArenaSimulation({
       keysRef.current = {};
       shootingRef.current = false;
       aimingRef.current = false;
+      touchInputRef.current.fwd = 0;
+      touchInputRef.current.strafe = 0;
+      touchInputRef.current.jumpPressed = false;
     };
 
     const onMouseDown = (e) => {
       if (pausedRef.current) return;
-      if (e.target instanceof Element && e.target.closest("button, a, input, select")) return;
+      if (performance.now() - lastTouchAtRef.current < 650) return;
+      if (e.target instanceof Element && e.target.closest("button, a, input, select, [data-touch-control]")) return;
       if (e.button === 0) shootingRef.current = true;
       if (e.button === 2) aimingRef.current = true;
     };
@@ -404,7 +433,39 @@ function ArenaSimulation({
     const onContextMenu = (e) => e.preventDefault();
 
     const canvasEl = gl.domElement;
+    let activeTouchLookId = null;
+    let lastTouchX = 0;
+    let lastTouchY = 0;
+
+    const onCanvasPointerDown = (e) => {
+      if (e.pointerType !== "touch") return;
+      lastTouchAtRef.current = performance.now();
+      if (pausedRef.current || activeTouchLookId !== null) return;
+      activeTouchLookId = e.pointerId;
+      lastTouchX = e.clientX;
+      lastTouchY = e.clientY;
+    };
+    const onCanvasPointerMove = (e) => {
+      if (e.pointerType !== "touch" || e.pointerId !== activeTouchLookId) return;
+      lastTouchAtRef.current = performance.now();
+      if (pausedRef.current) return;
+      const dx = e.clientX - lastTouchX;
+      const dy = e.clientY - lastTouchY;
+      lastTouchX = e.clientX;
+      lastTouchY = e.clientY;
+      const isScopedMove = aimingRef.current || scopedToggleRef.current;
+      const fovRatio = isScopedMove ? Math.max(0.28, scopeById(activeScopeIdRef.current).fov / 72) : 1.0;
+      const sens = 0.0034 * (settingsRef.current?.cameraSensitivity || 1) * fovRatio;
+      yawRef.current -= dx * sens;
+      pitchRef.current = THREE.MathUtils.clamp(pitchRef.current + dy * sens, -0.35, 0.72);
+    };
+    const onCanvasPointerUp = (e) => {
+      if (e.pointerId === activeTouchLookId) {
+        activeTouchLookId = null;
+      }
+    };
     const onCanvasClick = () => {
+      if (performance.now() - lastTouchAtRef.current < 650) return;
       if (!pausedRef.current && canvasEl.requestPointerLock) {
         try {
           Promise.resolve(canvasEl.requestPointerLock()).catch(() => {});
@@ -421,6 +482,10 @@ function ArenaSimulation({
     window.addEventListener("mouseup", onMouseUp);
     window.addEventListener("mousemove", onMouseMove);
     window.addEventListener("wheel", onWheel, { passive: true });
+    canvasEl.addEventListener("pointerdown", onCanvasPointerDown);
+    window.addEventListener("pointermove", onCanvasPointerMove);
+    window.addEventListener("pointerup", onCanvasPointerUp);
+    window.addEventListener("pointercancel", onCanvasPointerUp);
     canvasEl.addEventListener("click", onCanvasClick);
     canvasEl.addEventListener("contextmenu", onContextMenu);
 
@@ -432,6 +497,10 @@ function ArenaSimulation({
       window.removeEventListener("mouseup", onMouseUp);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("wheel", onWheel);
+      canvasEl.removeEventListener("pointerdown", onCanvasPointerDown);
+      window.removeEventListener("pointermove", onCanvasPointerMove);
+      window.removeEventListener("pointerup", onCanvasPointerUp);
+      window.removeEventListener("pointercancel", onCanvasPointerUp);
       canvasEl.removeEventListener("click", onCanvasClick);
       canvasEl.removeEventListener("contextmenu", onContextMenu);
       if (document.pointerLockElement === canvasEl) {
@@ -810,12 +879,15 @@ function ArenaSimulation({
     const scopeDefFrame = scopeById(activeScopeIdRef.current);
     const isHighZoomScope = isScopedNow && scopeDefFrame.fov <= 45;
     const k = keysRef.current;
-    const isCrouch = Boolean(k[settings.keybindings?.crouch || "KeyC"]);
+    const touchIn = touchInputRef.current;
+    const touchMag = Math.hypot(touchIn.fwd, touchIn.strafe);
+    const isCrouch = Boolean(k[settings.keybindings?.crouch || "KeyC"] || touchIn.crouch);
     const sprintKey = settings.keybindings?.sprint || "ShiftLeft";
     const shiftHeld = Boolean(k[sprintKey] || k.ShiftRight);
-    const isSprint = (shiftHeld || Boolean(sprintToggleRef.current)) && !isCrouch && !isScopedNow;
+    const isSprint = (shiftHeld || Boolean(sprintToggleRef.current) || touchMag > 0.78) && !isCrouch && !isScopedNow;
     const isMovingKey = Boolean(
       sprintToggleRef.current ||
+        touchMag > 0.12 ||
         k[settings.keybindings?.forward || "KeyW"] ||
         k[settings.keybindings?.backward || "KeyS"] ||
         k[settings.keybindings?.right || "KeyD"] ||
@@ -884,6 +956,10 @@ function ArenaSimulation({
     }
     if (k[settings.keybindings?.right || "KeyD"]) moveDir.add(right);
     if (k[settings.keybindings?.left || "KeyA"]) moveDir.sub(right);
+    if (Math.abs(touchIn.fwd) > 0.08 || Math.abs(touchIn.strafe) > 0.08) {
+      moveDir.addScaledVector(forward, touchIn.fwd);
+      moveDir.addScaledVector(right, touchIn.strafe);
+    }
     if (isSprint && sprintToggleRef.current && moveDir.lengthSq() < 0.001 && now >= gs.meleeUntil) {
       moveDir.add(forward);
     }
@@ -916,9 +992,10 @@ function ArenaSimulation({
 
     let vy = curVel.y;
     const grounded = Math.abs(curVel.y) < 0.35;
-    if (k[settings.keybindings?.jump || "Space"] && grounded && !isCrouch) {
+    if ((k[settings.keybindings?.jump || "Space"] || touchIn.jumpPressed) && grounded && !isCrouch) {
       vy = 7.8;
     }
+    touchIn.jumpPressed = false;
     rigidRef.current.setLinvel({ x: vx, y: vy, z: vz }, true);
 
     const shootKey = settings.keybindings?.shoot || "KeyF";
@@ -1170,7 +1247,8 @@ function ArenaSimulation({
           return { id, slot: idx + 1, name: def.name, kind: def.kind, mag: st.mag, reserve: st.reserve };
         }),
         scoped: isScopedNow,
-        sprinting: Boolean(sprintToggleRef.current || shiftHeld),
+        crouching: isCrouch,
+        sprinting: Boolean(sprintToggleRef.current || shiftHeld || touchMag > 0.78),
         activeScopeId: activeScope.id,
         scopeZoomLabel: activeScope.zoomLabel,
         scopeColor: activeScope.reticleColor,
@@ -1337,7 +1415,7 @@ export const ArenaWorld3D = memo(function ArenaWorld3D(props) {
   const shadowMode = preset === "low" ? false : preset === "ultra" ? "soft" : "percentage";
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative h-full w-full touch-none">
       <Canvas
         shadows={shadowMode}
         dpr={dpr}

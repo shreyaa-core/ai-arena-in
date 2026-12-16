@@ -27,6 +27,7 @@ const DEFAULT_SETTINGS = {
   subtitlesEnabled: true,
   reducedMotion: false,
   showFps: false,
+  touchControls: "auto",
   keybindings: {
     forward: "KeyW",
     backward: "KeyS",
