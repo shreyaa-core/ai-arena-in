@@ -151,6 +151,8 @@ function ArenaSimulation({
   const shootingRef = useRef(false);
   const touchInputRef = useRef({ fwd: 0, strafe: 0, crouch: false, jumpPressed: false });
   const lastTouchAtRef = useRef(0);
+  const pauseSnapshotRef = useRef(null);
+  const wasPausedRef = useRef(Boolean(paused));
   const animStateRef = useRef("idle");
   const triggerMeleeRef = useRef(null);
   const switchWeaponRef = useRef(null);
@@ -229,6 +231,50 @@ function ArenaSimulation({
   const zoneWallRef = useRef(null);
   const treasureKillsRequired = TREASURE_CONFIG.requiredKillsForMode(mode);
   const [treasureUnlockedVisual, setTreasureUnlockedVisual] = useState(false);
+
+  // Freeze physics cleanly and restore exact player coordinates & camera angle when closing overlays/map
+  useEffect(() => {
+    const prevPaused = wasPausedRef.current;
+    wasPausedRef.current = Boolean(paused);
+    const body = rigidRef.current;
+    if (!prevPaused && paused) {
+      keysRef.current = {};
+      shootingRef.current = false;
+      aimingRef.current = false;
+      touchInputRef.current.fwd = 0;
+      touchInputRef.current.strafe = 0;
+      touchInputRef.current.jumpPressed = false;
+      const gs = gameStateRef.current;
+      gs.velX = 0;
+      gs.velZ = 0;
+      if (body) {
+        const t = body.translation();
+        pauseSnapshotRef.current = {
+          pos: { x: t.x, y: t.y, z: t.z },
+          yaw: yawRef.current,
+          pitch: pitchRef.current,
+          bodyYaw: bodyYawRef.current,
+        };
+        body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      }
+      if (document.pointerLockElement === gl.domElement) {
+        document.exitPointerLock?.();
+      }
+    } else if (prevPaused && !paused && pauseSnapshotRef.current && body) {
+      const snap = pauseSnapshotRef.current;
+      body.setTranslation(snap.pos, true);
+      body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      yawRef.current = snap.yaw;
+      pitchRef.current = snap.pitch;
+      bodyYawRef.current = snap.bodyYaw;
+      if (playerVisualRef.current) {
+        playerVisualRef.current.position.set(snap.pos.x, snap.pos.y, snap.pos.z);
+        playerVisualRef.current.rotation.y = snap.bodyYaw;
+      }
+      pauseSnapshotRef.current = null;
+      gameStateRef.current.hudTimer = 0;
+    }
+  }, [paused, gl.domElement]);
 
   // Sync in-match equipment refill actions from unlocked tasks cleanly
   useEffect(() => {
@@ -1427,7 +1473,7 @@ export const ArenaWorld3D = memo(function ArenaWorld3D(props) {
         }}
       >
         <Suspense fallback={null}>
-          <Physics gravity={[0, -22, 0]}>
+          <Physics gravity={[0, -22, 0]} paused={Boolean(props.paused)}>
             <ArenaSimulation {...props} />
           </Physics>
         </Suspense>

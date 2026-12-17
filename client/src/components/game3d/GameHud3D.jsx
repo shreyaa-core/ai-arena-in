@@ -18,7 +18,7 @@ function formatTimer(sec) {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-function TacticalRadarSurface({ hud, zoom = 1, interactive = false, onClick }) {
+function TacticalRadarSurface({ hud, zoom = 1, interactive = false, showGrid = false, onClick }) {
   const playerPos = hud.playerPos || { x: 0, y: 0, z: 20 };
   const centerProj = projectMapCoords(0, 0, playerPos, zoom);
   const treasure = hud.treasure || { x: TREASURE_CONFIG.x, z: TREASURE_CONFIG.z, unlocked: false };
@@ -32,8 +32,23 @@ function TacticalRadarSurface({ hud, zoom = 1, interactive = false, onClick }) {
   return (
     <div
       onClick={onClick}
+      onMouseDown={interactive ? (e) => e.stopPropagation() : undefined}
       className={`relative h-full w-full overflow-hidden bg-[#0E1319] ${interactive ? "cursor-pointer" : ""}`}
     >
+      {showGrid && (
+        <div className="pointer-events-none absolute inset-0">
+          {[25, 50, 75].map((pct) => (
+            <div key={`g-${pct}`}>
+              <div className="absolute inset-x-0 border-t border-dashed border-[#243242]/80" style={{ top: `${pct}%` }} />
+              <div className="absolute inset-y-0 border-l border-dashed border-[#243242]/80" style={{ left: `${pct}%` }} />
+            </div>
+          ))}
+          <span className="absolute left-1/2 top-1.5 -translate-x-1/2 font-mono text-[10px] font-bold text-[#94A3B8]">N</span>
+          <span className="absolute bottom-1.5 left-1/2 -translate-x-1/2 font-mono text-[10px] font-bold text-[#94A3B8]">S</span>
+          <span className="absolute left-1.5 top-1/2 -translate-y-1/2 font-mono text-[10px] font-bold text-[#94A3B8]">W</span>
+          <span className="absolute right-1.5 top-1/2 -translate-y-1/2 font-mono text-[10px] font-bold text-[#94A3B8]">E</span>
+        </div>
+      )}
       {/* Roads & Creek Schematic */}
       <div
         className="pointer-events-none absolute bg-[#27303C]/80"
@@ -94,7 +109,9 @@ function TacticalRadarSurface({ hud, zoom = 1, interactive = false, onClick }) {
       <span
         aria-label="Treasure Location"
         title={treasure.unlocked ? "Golden Treasure (UNLOCKED)" : "Golden Treasure (Locked — Kill Opponents)"}
-        className={`absolute h-3 w-3 rotate-45 border ${
+        className={`absolute rotate-45 border ${
+          showGrid ? "h-4 w-4" : "h-3 w-3"
+        } ${
           treasure.unlocked
             ? "border-white bg-[#FACC15] shadow-[0_0_8px_#FACC15]"
             : "border-[#FBBF24] bg-[#92400E]"
@@ -114,7 +131,7 @@ function TacticalRadarSurface({ hud, zoom = 1, interactive = false, onClick }) {
             return (
               <span
                 key={en.id}
-                className="absolute h-2 w-2 rounded-full bg-[#EF4444]"
+                className={`absolute rounded-full bg-[#EF4444] ${showGrid ? "h-3 w-3 border border-[#FCA5A5]" : "h-2 w-2"}`}
                 style={{
                   left: `${ep.leftPct}%`,
                   top: `${ep.topPct}%`,
@@ -128,7 +145,9 @@ function TacticalRadarSurface({ hud, zoom = 1, interactive = false, onClick }) {
       {/* Player Operator Position */}
       <span
         aria-label="Player Marker"
-        className="absolute h-2.5 w-2.5 rounded-full border border-white bg-[#4ADE80]"
+        className={`absolute rounded-full border border-white bg-[#4ADE80] ${
+          showGrid ? "h-3.5 w-3.5 shadow-[0_0_10px_#4ADE80]" : "h-2.5 w-2.5"
+        }`}
         style={{
           left: `${playerProj.leftPct}%`,
           top: `${playerProj.topPct}%`,
@@ -580,22 +599,26 @@ export function GameHud3D({
       {/* Accessible Interactive Zoomable Tactical Sector Map Modal ([M] Key) */}
       {showFullMap && (
         <div
-          className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/82 p-2 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Tactical Sector Map"
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onToggleMap?.();
+          }}
         >
-          <div className="tactical-panel flex w-full max-w-2xl flex-col overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2C3542] bg-[#10141A] px-4 py-3">
+          <div className="tactical-panel flex h-[88dvh] w-[95vw] max-w-5xl flex-col overflow-hidden border-[#38BDF8]/50 shadow-2xl">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2C3542] bg-[#10141A] px-3 py-2.5 sm:px-5 sm:py-3">
               <div>
-                <h2 className="font-display text-lg font-bold uppercase tracking-wider text-white">
+                <h2 className="font-display text-base font-bold uppercase tracking-wider text-white sm:text-lg">
                   Bharat Sector Tactical Map
                 </h2>
-                <p className="font-mono text-xs text-[#38BDF8]">
-                  Shrinking Zone: {hud.zoneRadius}m · Zoom: {mapZoom.toFixed(1)}x · Kills: {hud.kills}/{hud.treasure?.requiredKills ?? 3}
+                <p className="font-mono text-[10px] text-[#38BDF8] sm:text-xs">
+                  Pos: ({Math.round(hud.playerPos?.x || 0)}, {Math.round(hud.playerPos?.z || 20)}) · Zone: {hud.zoneRadius}m · Zoom: {mapZoom.toFixed(1)}x · Kills: {hud.kills}/{hud.treasure?.requiredKills ?? 3}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2">
                 <Button size="sm" variant="outline" onClick={() => onZoomMap?.(-0.5)} aria-label="Full Map Zoom Out">
                   <ZoomOut className="h-3.5 w-3.5" />
                 </Button>
@@ -607,22 +630,33 @@ export function GameHud3D({
                   aria-label="Map Zoom Level"
                   value={mapZoom}
                   onChange={(e) => onSetMapZoom?.(Number(e.target.value))}
-                  className="w-24"
+                  className="w-20 sm:w-28"
                 />
                 <Button size="sm" variant="outline" onClick={() => onZoomMap?.(0.5)} aria-label="Full Map Zoom In">
                   <ZoomIn className="h-3.5 w-3.5" />
                 </Button>
-                <Button size="sm" variant="ghost" onClick={onToggleMap} aria-label="Close Tactical Map">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={onToggleMap}
+                  aria-label="Close Tactical Map"
+                  className="border border-[#F87171]/60 bg-[#2A1418] text-white hover:bg-[#471D24]"
+                >
                   <X className="h-4 w-4" />
                 </Button>
               </div>
             </div>
 
-            <div className="relative h-96 w-full border-b border-[#2C3542]">
-              <TacticalRadarSurface hud={hud} zoom={mapZoom} />
+            <div
+              className="relative flex min-h-0 flex-1 items-center justify-center border-b border-[#2C3542] bg-[#090D12] p-2 sm:p-4"
+              onWheel={(e) => onZoomMap?.(e.deltaY < 0 ? 0.5 : -0.5)}
+            >
+              <div className="relative aspect-square w-[min(86vw,64dvh)] max-h-full max-w-full border border-[#334155] shadow-[0_0_32px_rgba(0,0,0,0.65)]">
+                <TacticalRadarSurface hud={hud} zoom={mapZoom} showGrid />
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-[#10141A] px-4 py-2.5 font-mono text-[11px] text-[#CBD5E1]">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#10141A] px-3 py-2 font-mono text-[10px] text-[#CBD5E1] sm:gap-3 sm:px-4 sm:py-2.5 sm:text-[11px]">
               <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#4ADE80]" /> You</span>
               <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#EF4444]" /> Opponent</span>
               <span className="flex items-center gap-1.5"><span className="h-2 w-2 bg-[#F59E0B]" /> Gun Loot</span>
