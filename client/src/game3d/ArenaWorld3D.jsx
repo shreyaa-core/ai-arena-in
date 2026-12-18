@@ -143,8 +143,12 @@ function ArenaSimulation({
 
   const keysRef = useRef({});
   const yawRef = useRef(Math.PI);
+  const targetYawRef = useRef(Math.PI);
   const bodyYawRef = useRef(0);
   const pitchRef = useRef(0.18);
+  const targetPitchRef = useRef(0.18);
+  const smoothLookRef = useRef(new THREE.Vector3(0, 1.48, 0));
+  const camInitRef = useRef(false);
   const aimingRef = useRef(false);
   const scopedToggleRef = useRef(false);
   const sprintToggleRef = useRef(false);
@@ -251,8 +255,8 @@ function ArenaSimulation({
         const t = body.translation();
         pauseSnapshotRef.current = {
           pos: { x: t.x, y: t.y, z: t.z },
-          yaw: yawRef.current,
-          pitch: pitchRef.current,
+          yaw: targetYawRef.current,
+          pitch: targetPitchRef.current,
           bodyYaw: bodyYawRef.current,
         };
         body.setLinvel({ x: 0, y: 0, z: 0 }, true);
@@ -264,9 +268,12 @@ function ArenaSimulation({
       const snap = pauseSnapshotRef.current;
       body.setTranslation(snap.pos, true);
       body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      targetYawRef.current = snap.yaw;
       yawRef.current = snap.yaw;
+      targetPitchRef.current = snap.pitch;
       pitchRef.current = snap.pitch;
       bodyYawRef.current = snap.bodyYaw;
+      camInitRef.current = false;
       if (playerVisualRef.current) {
         playerVisualRef.current.position.set(snap.pos.x, snap.pos.y, snap.pos.z);
         playerVisualRef.current.rotation.y = snap.bodyYaw;
@@ -354,8 +361,8 @@ function ArenaSimulation({
         const isScopedMove = aimingRef.current || scopedToggleRef.current;
         const fovRatio = isScopedMove ? Math.max(0.28, scopeById(activeScopeIdRef.current).fov / 72) : 1.0;
         const sens = 0.0032 * (settingsRef.current?.cameraSensitivity || 1) * fovRatio;
-        yawRef.current -= dx * sens;
-        pitchRef.current = THREE.MathUtils.clamp(pitchRef.current + dy * sens, -0.35, 0.72);
+        targetYawRef.current -= dx * sens;
+        targetPitchRef.current = THREE.MathUtils.clamp(targetPitchRef.current + dy * sens, -0.35, 0.72);
       },
       triggerJump: () => {
         touchInputRef.current.jumpPressed = true;
@@ -472,8 +479,8 @@ function ArenaSimulation({
         const isScopedMove = aimingRef.current || scopedToggleRef.current;
         const fovRatio = isScopedMove ? Math.max(0.28, scopeById(activeScopeIdRef.current).fov / 72) : 1.0;
         const sens = 0.0024 * (settingsRef.current?.cameraSensitivity || 1) * fovRatio;
-        yawRef.current -= e.movementX * sens;
-        pitchRef.current = THREE.MathUtils.clamp(pitchRef.current + e.movementY * sens, -0.35, 0.72);
+        targetYawRef.current -= e.movementX * sens;
+        targetPitchRef.current = THREE.MathUtils.clamp(targetPitchRef.current + e.movementY * sens, -0.35, 0.72);
       }
     };
     const onContextMenu = (e) => e.preventDefault();
@@ -502,8 +509,8 @@ function ArenaSimulation({
       const isScopedMove = aimingRef.current || scopedToggleRef.current;
       const fovRatio = isScopedMove ? Math.max(0.28, scopeById(activeScopeIdRef.current).fov / 72) : 1.0;
       const sens = 0.0034 * (settingsRef.current?.cameraSensitivity || 1) * fovRatio;
-      yawRef.current -= dx * sens;
-      pitchRef.current = THREE.MathUtils.clamp(pitchRef.current + dy * sens, -0.35, 0.72);
+      targetYawRef.current -= dx * sens;
+      targetPitchRef.current = THREE.MathUtils.clamp(targetPitchRef.current + dy * sens, -0.35, 0.72);
     };
     const onCanvasPointerUp = (e) => {
       if (e.pointerId === activeTouchLookId) {
@@ -941,24 +948,24 @@ function ArenaSimulation({
         k.ArrowUp ||
         k.ArrowDown,
     );
+    // Smooth low-latency camera look damping (frame-rate independent)
+    const lookFollow = 1 - Math.exp(-32 * dt);
+    yawRef.current += (targetYawRef.current - yawRef.current) * lookFollow;
+    pitchRef.current += (targetPitchRef.current - pitchRef.current) * lookFollow;
+
     const curSpeed = Math.hypot(gs.velX, gs.velZ);
     const targetFov = isScopedNow ? scopeDefFrame.fov : isSprint && isMovingKey ? 80 : curSpeed > 1.2 ? 75 : 72;
-    if (Math.abs(camera.fov - targetFov) > 0.12) {
-      camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.24);
+    if (Math.abs(camera.fov - targetFov) > 0.06) {
+      camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-12 * dt));
       camera.updateProjectionMatrix();
     }
 
     const crouchCamOffset = isCrouch ? -0.36 : 0;
     const curVelPre = rigidRef.current.linvel();
     const groundedPre = Math.abs(curVelPre.y) < 0.35;
-    const runBobY =
-      !isScopedNow && groundedPre && curSpeed > 1.2
-        ? Math.sin(gs.runCamClock * 2) * (isSprint ? 0.05 : 0.022)
-        : 0;
-    const runBobX =
-      !isScopedNow && groundedPre && curSpeed > 1.2
-        ? Math.cos(gs.runCamClock) * (isSprint ? 0.032 : 0.014)
-        : 0;
+    const bobStrength = !isScopedNow && groundedPre ? THREE.MathUtils.clamp((curSpeed - 0.5) / 3.8, 0, 1) : 0;
+    const runBobY = bobStrength > 0.01 ? Math.sin(gs.runCamClock * 2) * (isSprint ? 0.048 : 0.022) * bobStrength : 0;
+    const runBobX = bobStrength > 0.01 ? Math.cos(gs.runCamClock) * (isSprint ? 0.03 : 0.014) * bobStrength : 0;
 
     const camDist = isHighZoomScope ? 0.12 : isScopedNow ? 0.95 : isSprint && isMovingKey ? 3.45 : 3.25;
     const camHeight = (isScopedNow ? 1.44 : 1.78) + crouchCamOffset + runBobY;
@@ -968,7 +975,6 @@ function ArenaSimulation({
       pos.y + camHeight + (isScopedNow ? 0 : Math.sin(pitchRef.current) * 1.9),
       pos.z + Math.cos(yawRef.current) * camDist - Math.sin(yawRef.current) * shoulderOffset,
     );
-    camera.position.lerp(_targetCamPos, isScopedNow ? 0.45 : 0.3);
 
     const aimOriginX = pos.x + (isHighZoomScope ? 0 : isScopedNow ? Math.cos(yawRef.current) * 0.14 : Math.cos(yawRef.current) * 0.22);
     const aimOriginZ = pos.z - (isHighZoomScope ? 0 : isScopedNow ? Math.sin(yawRef.current) * 0.14 : Math.sin(yawRef.current) * 0.22);
@@ -978,7 +984,16 @@ function ArenaSimulation({
       aimHeightY - pitchRef.current * (isScopedNow ? 17.28 : 12),
       aimOriginZ - Math.cos(yawRef.current) * 24,
     );
-    camera.lookAt(_lookTarget);
+
+    if (!camInitRef.current) {
+      camera.position.copy(_targetCamPos);
+      smoothLookRef.current.copy(_lookTarget);
+      camInitRef.current = true;
+    } else {
+      camera.position.lerp(_targetCamPos, 1 - Math.exp(-(isScopedNow ? 24 : 14) * dt));
+      smoothLookRef.current.lerp(_lookTarget, 1 - Math.exp(-(isScopedNow ? 28 : 18) * dt));
+    }
+    camera.lookAt(smoothLookRef.current);
 
     if (playerVisualRef.current) {
       playerVisualRef.current.visible = !(isHighZoomScope && !paused && !gs.ended);
@@ -988,8 +1003,8 @@ function ArenaSimulation({
 
     // 1. Third-Person Character Movement + Smooth Turning via Rapier Physics Velocity
     const arrowTurnRate = isScopedNow ? Math.max(0.65, (scopeDefFrame.fov / 72) * 2.2) : 2.2;
-    if (k.ArrowLeft) yawRef.current += arrowTurnRate * dt;
-    if (k.ArrowRight) yawRef.current -= arrowTurnRate * dt;
+    if (k.ArrowLeft) targetYawRef.current += arrowTurnRate * dt;
+    if (k.ArrowRight) targetYawRef.current -= arrowTurnRate * dt;
 
     const forward = _fwd.set(-Math.sin(yawRef.current), 0, -Math.cos(yawRef.current));
     const right = _right.set(Math.cos(yawRef.current), 0, -Math.sin(yawRef.current));
@@ -1026,7 +1041,7 @@ function ArenaSimulation({
         playFootstep(isSprint);
       }
     }
-    const accelAlpha = Math.min(1, dt * (moveDir.lengthSq() > 0.001 ? 15 : 20));
+    const accelAlpha = 1 - Math.exp(-(moveDir.lengthSq() > 0.001 ? 15 : 20) * dt);
     gs.velX += (targetVx - gs.velX) * accelAlpha;
     gs.velZ += (targetVz - gs.velZ) * accelAlpha;
     let vx = Math.abs(gs.velX) < 0.04 ? 0 : gs.velX;
@@ -1057,7 +1072,7 @@ function ArenaSimulation({
         ? Math.atan2(moveDir.x, moveDir.z)
         : yawRef.current + Math.PI;
     const yawDiff = Math.atan2(Math.sin(targetBodyYaw - bodyYawRef.current), Math.cos(targetBodyYaw - bodyYawRef.current));
-    bodyYawRef.current += yawDiff * Math.min(1, dt * 14);
+    bodyYawRef.current += yawDiff * (1 - Math.exp(-15 * dt));
 
     if (playerVisualRef.current) {
       playerVisualRef.current.position.set(pos.x, pos.y, pos.z);
@@ -1143,7 +1158,9 @@ function ArenaSimulation({
       if (distPlayer < aggroRange) {
         const dx = pos.x - en.x;
         const dz = pos.z - en.z;
-        en.rotY = Math.atan2(dx, dz);
+        const targetRot = Math.atan2(dx, dz);
+        const eDiff = Math.atan2(Math.sin(targetRot - en.rotY), Math.cos(targetRot - en.rotY));
+        en.rotY += eDiff * (1 - Math.exp(-9 * dt));
 
         if (distPlayer > 8.5) {
           const isChasingSprint = distPlayer > 16 && mode !== "training-ground";
@@ -1193,7 +1210,9 @@ function ArenaSimulation({
         } else {
           en.x += (dx / dist) * 2.1 * dt;
           en.z += (dz / dist) * 2.1 * dt;
-          en.rotY = Math.atan2(dx, dz);
+          const targetRot = Math.atan2(dx, dz);
+          const eDiff = Math.atan2(Math.sin(targetRot - en.rotY), Math.cos(targetRot - en.rotY));
+          en.rotY += eDiff * (1 - Math.exp(-7 * dt));
         }
         if (now > en.hitFlashUntil) en.animState = "walk";
       }

@@ -59,6 +59,7 @@ function LobbyPatrolOperator({
     x: route[0].x,
     z: route[0].z,
     rotY: route[0].pauseRotY,
+    curSpeed: 0,
     manualUntil: 0,
     manualAction: "idle",
     manualActionUntil: 0,
@@ -143,13 +144,14 @@ function LobbyPatrolOperator({
         const touchMag = Math.hypot(touchState.fwd || 0, touchState.strafe || 0);
         const isSprinting =
           !isCrouching && Boolean(keys.ShiftLeft || keys.ShiftRight || sprintToggleRef?.current || touchMag > 0.78);
-        const speed = isCrouching ? 0.95 : isSprinting ? 2.95 : 1.55;
-        if (Math.abs(camera.fov - (isSprinting ? 47.5 : 44)) > 0.1) {
-          camera.fov = THREE.MathUtils.lerp(camera.fov, isSprinting ? 47.5 : 44, dt * 6);
+        const targetSpeed = isCrouching ? 0.95 : isSprinting ? 2.95 : 1.55;
+        s.curSpeed += (targetSpeed - s.curSpeed) * (1 - Math.exp(-10 * dt));
+        if (Math.abs(camera.fov - (isSprinting ? 47.5 : 44)) > 0.08) {
+          camera.fov = THREE.MathUtils.lerp(camera.fov, isSprinting ? 47.5 : 44, 1 - Math.exp(-8 * dt));
           camera.updateProjectionMatrix();
         }
-        let nextX = THREE.MathUtils.clamp(s.x + nx * speed * dt, -3.9, 3.9);
-        let nextZ = THREE.MathUtils.clamp(s.z + nz * speed * dt, -10.0, 2.0);
+        let nextX = THREE.MathUtils.clamp(s.x + nx * s.curSpeed * dt, -3.9, 3.9);
+        let nextZ = THREE.MathUtils.clamp(s.z + nz * s.curSpeed * dt, -10.0, 2.0);
 
         // Keep clear of parked 4x4 vehicle footprint in midground right
         if (nextX > 1.35 && nextZ < -6.1 && nextZ > -10.8) {
@@ -162,7 +164,7 @@ function LobbyPatrolOperator({
 
         s.x = nextX;
         s.z = nextZ;
-        s.rotY = lerpAngle(s.rotY, Math.atan2(nx, nz), dt * 9.5);
+        s.rotY = lerpAngle(s.rotY, Math.atan2(nx, nz), 1 - Math.exp(-11 * dt));
         s.manualUntil = now + 5.0;
         s.manualActionUntil = 0;
         syncAnim(isJumping ? "jump" : isCrouching ? "crouch_walk" : isSprinting ? "sprint" : "walk");
@@ -174,7 +176,7 @@ function LobbyPatrolOperator({
         if (orbitRef?.current) {
           orbitRef.current.target.lerp(
             _camFwd.set(s.x * 0.55, 0.92, Math.min(-0.2, s.z - 0.35)),
-            dt * 3.5,
+            1 - Math.exp(-6 * dt),
           );
           orbitRef.current.update();
         }
@@ -204,7 +206,8 @@ function LobbyPatrolOperator({
     const currentWp = route[s.wpIndex];
     if (s.phase === "hold") {
       s.timer += dt;
-      s.rotY = lerpAngle(s.rotY, currentWp.pauseRotY, dt * 4.5);
+      s.curSpeed *= Math.exp(-8 * dt);
+      s.rotY = lerpAngle(s.rotY, currentWp.pauseRotY, 1 - Math.exp(-6 * dt));
       syncAnim(currentWp.action);
       if (s.timer >= currentWp.holdSec) {
         s.timer = 0;
@@ -225,9 +228,10 @@ function LobbyPatrolOperator({
         syncAnim(targetWp.action);
       } else {
         const moveYaw = Math.atan2(dx, dz);
-        s.rotY = lerpAngle(s.rotY, moveYaw, dt * 6.5);
+        s.rotY = lerpAngle(s.rotY, moveYaw, 1 - Math.exp(-8 * dt));
         const legSpeed = targetWp.moveSpeed || walkSpeed;
-        const step = Math.min(dist, legSpeed * dt);
+        s.curSpeed += (legSpeed - s.curSpeed) * (1 - Math.exp(-8 * dt));
+        const step = Math.min(dist, s.curSpeed * dt);
         s.x += (dx / dist) * step;
         s.z += (dz / dist) * step;
         syncAnim(targetWp.moveAnim || "walk");
@@ -239,11 +243,11 @@ function LobbyPatrolOperator({
       opRef.current.rotation.y = s.rotY;
     }
     if (interactive && orbitRef?.current) {
-      if (Math.abs(camera.fov - 44) > 0.1) {
-        camera.fov = THREE.MathUtils.lerp(camera.fov, 44, dt * 6);
+      if (Math.abs(camera.fov - 44) > 0.08) {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, 44, 1 - Math.exp(-8 * dt));
         camera.updateProjectionMatrix();
       }
-      orbitRef.current.target.lerp(_camFwd.set(-0.25, 0.92, -0.3), dt * 1.5);
+      orbitRef.current.target.lerp(_camFwd.set(-0.25, 0.92, -0.3), 1 - Math.exp(-3 * dt));
       orbitRef.current.update();
     }
   });
@@ -511,6 +515,8 @@ export const LobbyScene3D = memo(function LobbyScene3D({
           ref={orbitRef}
           enablePan={false}
           enableZoom={true}
+          enableDamping={true}
+          dampingFactor={0.07}
           minDistance={2.5}
           maxDistance={6.8}
           minPolarAngle={Math.PI * 0.26}

@@ -210,6 +210,9 @@ export const CharacterModel = memo(function CharacterModel({
   const currentClipRef = useRef("");
   const meleeClockRef = useRef(0);
   const stateClockRef = useRef(0);
+  const targetTimeScaleRef = useRef(1.0);
+  const smoothStrideRef = useRef(0);
+  const smoothPitchRef = useRef(0);
   const rootVisualRef = useRef(null);
   const weaponMeshRef = useRef(null);
   const packMeshRef = useRef(null);
@@ -412,15 +415,16 @@ export const CharacterModel = memo(function CharacterModel({
     const nextAction = actions[nextKey] || Object.values(actions)[0];
     if (!nextAction) return;
 
+    const fadeDur = animState === "punch" || animState === "kick" || animState === "hit" ? 0.1 : 0.22;
     const prevAction = actions[currentClipRef.current];
     if (prevAction !== nextAction) {
-      if (prevAction) prevAction.fadeOut(0.18);
+      if (prevAction) prevAction.fadeOut(fadeDur);
       nextAction.reset();
-      nextAction.fadeIn(0.18).play();
+      nextAction.fadeIn(fadeDur).play();
       currentClipRef.current = nextKey;
     }
 
-    nextAction.timeScale =
+    targetTimeScaleRef.current =
       animState === "sprint"
         ? 2.25
         : animState === "run"
@@ -444,6 +448,10 @@ export const CharacterModel = memo(function CharacterModel({
     const isDead = animState === "defeat";
     const stepDt = Math.min(delta, 0.05);
     if (isDead && stateClockRef.current > 2.2) return;
+    const curAct = actionsRef.current[currentClipRef.current];
+    if (curAct) {
+      curAct.timeScale += (targetTimeScaleRef.current - curAct.timeScale) * (1 - Math.exp(-10 * stepDt));
+    }
     if (mixerRef.current) {
       mixerRef.current.update(stepDt);
     }
@@ -451,7 +459,7 @@ export const CharacterModel = memo(function CharacterModel({
     const t = state.clock.elapsedTime;
     stateClockRef.current += stepDt;
     const pw = poseWeightsRef.current;
-    const blendAlpha = Math.min(1, stepDt * 12);
+    const blendAlpha = 1 - Math.exp(-13 * stepDt);
     const lerpW = (key, active) => {
       pw[key] += ((active ? 1 : 0) - pw[key]) * blendAlpha;
     };
@@ -469,7 +477,7 @@ export const CharacterModel = memo(function CharacterModel({
     lerpW("victory", animState === "victory");
     lerpW("aim", !isDead && !isMelee && animState !== "reload" && animState !== "inspect" && (isAiming || isShooting || animState === "aim" || animState === "shoot"));
 
-    let stridePhase = Math.sin(t * (animState === "sprint" ? 13.5 : 10.0));
+    let rawStride = Math.sin(t * (animState === "sprint" ? 13.5 : 10.0));
     if (groupRef.current && rightFootBone && leftFootBone) {
       rightFootBone.getWorldPosition(_ikS);
       leftFootBone.getWorldPosition(_ikE);
@@ -477,9 +485,14 @@ export const CharacterModel = memo(function CharacterModel({
       groupRef.current.worldToLocal(_ikE);
       const dz = (_ikS.z - _ikE.z) * 2.35;
       if (Math.abs(dz) > 0.04) {
-        stridePhase = THREE.MathUtils.clamp(dz, -1, 1);
+        rawStride = THREE.MathUtils.clamp(dz, -1, 1);
       }
     }
+    smoothStrideRef.current += (rawStride - smoothStrideRef.current) * (1 - Math.exp(-18 * stepDt));
+    smoothPitchRef.current += (aimPitch - smoothPitchRef.current) * (1 - Math.exp(-20 * stepDt));
+    const stridePhase = smoothStrideRef.current;
+    const activePitch = smoothPitchRef.current;
+
     const runStride = Math.max(0, pw.run * 0.62 + pw.sprint * 1.0) * (1 - pw.crouch) * (1 - pw.jump);
     const runBounce =
       runStride > 0.01
@@ -489,7 +502,7 @@ export const CharacterModel = memo(function CharacterModel({
 
     const hipTarget =
       (animState === "jump" ? 0.14 : isCrouching ? -0.34 : animState === "interact" ? -0.18 : 0) + runBounce;
-    pw.hipDrop += (hipTarget - pw.hipDrop) * Math.min(1, stepDt * 18);
+    pw.hipDrop += (hipTarget - pw.hipDrop) * (1 - Math.exp(-16 * stepDt));
     if (rootVisualRef.current) {
       rootVisualRef.current.position.y = pw.hipDrop;
     }
@@ -589,9 +602,9 @@ export const CharacterModel = memo(function CharacterModel({
         applyCharSpaceBoneRotation(leftLegBone, groupRef.current, _axisX, 0.62 * pw.jump);
       }
       if (pw.aim > 0.02) {
-        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisX, aimPitch * 0.3 * pw.aim);
+        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisX, activePitch * 0.3 * pw.aim);
         applyCharSpaceBoneRotation(chestBone, groupRef.current, _axisY, -0.12 * pw.aim);
-        applyCharSpaceBoneRotation(headBone, groupRef.current, _axisX, aimPitch * 0.22 * pw.aim);
+        applyCharSpaceBoneRotation(headBone, groupRef.current, _axisX, activePitch * 0.22 * pw.aim);
       }
       if (pw.inspect > 0.02) {
         const inspectWave = 0.5 - 0.5 * Math.cos(t * 1.45);
@@ -683,7 +696,7 @@ export const CharacterModel = memo(function CharacterModel({
         }
         if (pw.aim > 0.02) {
           const recoil = isShooting ? Math.sin(t * 48) * 0.03 : 0;
-          const aimPitchSin = Math.sin(aimPitch);
+          const aimPitchSin = Math.sin(activePitch);
           const aimRX = _ikSr.x + 0.04;
           const aimRY = _ikSr.y - 0.08 - aimPitchSin * 0.08;
           const aimRZ = _ikSr.z + 0.21 - recoil;
@@ -747,8 +760,8 @@ export const CharacterModel = memo(function CharacterModel({
         _mLook.lookAt(_ikH, _ikBarrelTarget, _axisY);
         weaponMeshRef.current.quaternion.setFromRotationMatrix(_mLook);
       } else if (pw.aim > 0.35) {
-        const pitchSin = Math.sin(aimPitch);
-        const pitchCos = Math.cos(aimPitch);
+        const pitchSin = Math.sin(activePitch);
+        const pitchCos = Math.cos(activePitch);
         _ikBarrelTarget.set(_ikH.x, _ikH.y - pitchSin * 0.6, _ikH.z + pitchCos * 0.6);
         _mLook.lookAt(_ikH, _ikBarrelTarget, _axisY);
         weaponMeshRef.current.quaternion.setFromRotationMatrix(_mLook);
