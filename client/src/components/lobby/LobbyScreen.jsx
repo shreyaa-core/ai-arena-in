@@ -1,12 +1,15 @@
-import React, { useRef, useState } from "react";
+import React, { Suspense, lazy, useRef, useState } from "react";
 import { Play, Settings, Shield, Sliders, Trophy, User, Briefcase, Target, Keyboard, Gamepad2 } from "lucide-react";
 import { CHARACTER_ARCHETYPES, GAME_MODES, armorById, outfitById, scopeById, weaponById } from "../../data/armory.js";
 import { useGame } from "../../context/GameContext.jsx";
-import { LobbyScene3D } from "../../game3d/LobbyScene3D.jsx";
 import { playClick } from "../../utils/audio3d.js";
 import { TouchLobbyOverlay, useIsTouchEnabled } from "../game3d/TouchNavControls.jsx";
 import { Button } from "../ui/button.jsx";
 import { LobbyModals } from "./LobbyModals.jsx";
+
+const LobbyScene3D = lazy(() =>
+  import("../../game3d/LobbyScene3D.jsx").then((m) => ({ default: m.LobbyScene3D })),
+);
 
 class ViewportErrorBoundary extends React.Component {
   constructor(props) {
@@ -70,12 +73,20 @@ export function LobbyScreen() {
     <div className="relative min-h-dvh w-full overflow-x-hidden bg-[#0D1014] text-[#E6EBF2] lg:h-screen lg:overflow-hidden">
       {/* Live Playable Third-Person 3D Outpost Alley Landing Viewport */}
       <ViewportErrorBoundary>
-        <LobbyScene3D
-          loadout={loadout}
-          graphicsPreset={settings.graphicsPreset}
-          controlsEnabled={!activeMenu}
-          lobbyActionsRef={lobbyActionsRef}
-        />
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 flex items-center justify-center bg-[#0D1014] font-mono text-xs uppercase tracking-widest text-[#94A3B8]">
+              Loading 3D Hangar...
+            </div>
+          }
+        >
+          <LobbyScene3D
+            loadout={loadout}
+            graphicsPreset={settings.graphicsPreset}
+            controlsEnabled={!activeMenu}
+            lobbyActionsRef={lobbyActionsRef}
+          />
+        </Suspense>
       </ViewportErrorBoundary>
 
       {touchEnabled && !activeMenu && (

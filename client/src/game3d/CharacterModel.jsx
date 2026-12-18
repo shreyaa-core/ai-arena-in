@@ -6,10 +6,6 @@ import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { weaponById } from "../data/armory.js";
 
-useGLTF.preload("/assets/models/HumanMale.glb");
-useGLTF.preload("/assets/models/HumanFemale.glb");
-useGLTF.preload("/assets/models/HostileHuman.glb");
-
 const EYE_IGNORE_BONES = new Set([
   "LeftEye",
   "LeftEye_end",

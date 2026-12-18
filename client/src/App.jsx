@@ -1,12 +1,38 @@
+import { Suspense, lazy } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { ArenaMatchContainer } from "./components/game3d/ArenaMatchContainer.jsx";
 import { LobbyScreen } from "./components/lobby/LobbyScreen.jsx";
 import { Toaster } from "./components/ui/sonner.jsx";
 import { GameProvider, useGame } from "./context/GameContext.jsx";
 
+const ArenaMatchContainer = lazy(() =>
+  import("./components/game3d/ArenaMatchContainer.jsx").then((m) => ({
+    default: m.ArenaMatchContainer,
+  })),
+);
+
+function MatchLoadingFallback() {
+  return (
+    <div className="flex h-screen w-screen flex-col items-center justify-center gap-3 bg-[#0D1014] text-[#E6EBF2]">
+      <div className="font-display text-xl font-bold uppercase tracking-[0.2em] text-white">
+        AI ARENA <span className="text-[#FF9933]">IN</span>
+      </div>
+      <div className="font-mono text-xs uppercase tracking-[0.18em] text-[#D99B26]">
+        Deploying to Bharat Sector...
+      </div>
+    </div>
+  );
+}
+
 function GameViewportRouter() {
   const { screen } = useGame();
-  return screen === "playing" ? <ArenaMatchContainer /> : <LobbyScreen />;
+  if (screen === "playing") {
+    return (
+      <Suspense fallback={<MatchLoadingFallback />}>
+        <ArenaMatchContainer />
+      </Suspense>
+    );
+  }
+  return <LobbyScreen />;
 }
 
 export function App() {

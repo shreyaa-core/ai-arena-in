@@ -11,6 +11,19 @@ export default defineConfig({
       "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
+  build: {
+    chunkSizeWarningLimit: 2500,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "react-vendor": ["react", "react-dom", "react-router-dom"],
+          "three-vendor": ["three", "@react-three/fiber", "@react-three/drei", "three-stdlib"],
+          "rapier-vendor": ["@react-three/rapier", "@dimforge/rapier3d-compat"],
+          "ui-vendor": ["lucide-react", "sonner"],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {
