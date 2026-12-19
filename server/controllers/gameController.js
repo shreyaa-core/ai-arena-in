@@ -102,7 +102,7 @@ export async function getLeaderboard(_req, res, next) {
 }
 
 const loadoutSchema = z.object({
-  characterArchetype: z.enum(["male-operator", "female-sentinel"]).default("male-operator"),
+  characterArchetype: z.string().min(1).max(48).default("male-operator"),
   skinTone: z.string().max(16).default("#D6A582"),
   hairStyle: z.string().max(32).default("tactical-short"),
   outfitId: z.string().max(64).default("outfit-olive-recon"),

@@ -214,27 +214,51 @@ export function LobbyScreen() {
               WASD Move · Shift/Z Run · C Crouch · G Gun · R Reload
             </div>
             <div className="grid grid-cols-2 gap-1.5 border border-[#2B3440] bg-[#10141A]/90 p-1.5 sm:flex sm:items-center" role="group" aria-label="Quick Operator Roster">
-              {CHARACTER_ARCHETYPES.map((op) => {
-                const selected = loadout.characterArchetype === op.id;
-                return (
-                  <button
-                    key={op.id}
-                    type="button"
-                    onClick={() => {
-                      playClick();
-                      updateLoadout({ characterArchetype: op.id });
-                    }}
-                    className={`border px-2.5 py-1.5 text-left text-xs transition-colors sm:px-3 ${
-                      selected
-                        ? "border-[#D99B26] bg-[#3F4A3C] text-white"
-                        : "border-[#252D38] bg-[#161C24] text-[#94A3B8] hover:text-white"
-                    }`}
-                  >
-                    <div className="font-bold uppercase tracking-wide">{op.name}</div>
-                    <div className="font-mono text-[10px] text-[#D99B26]">{op.gender} · {op.role}</div>
-                  </button>
-                );
-              })}
+              {(() => {
+                const quickOps = CHARACTER_ARCHETYPES.slice(0, 2);
+                const selectedOp = CHARACTER_ARCHETYPES.find((c) => c.id === loadout.characterArchetype);
+                const shown = selectedOp && !quickOps.some((q) => q.id === selectedOp.id) ? [selectedOp, ...quickOps] : quickOps;
+                return shown.map((op) => {
+                  const selected = loadout.characterArchetype === op.id;
+                  return (
+                    <button
+                      key={op.id}
+                      type="button"
+                      onClick={() => {
+                        playClick();
+                        updateLoadout({ characterArchetype: op.id });
+                      }}
+                      className={`flex items-center gap-2 border px-2 py-1 text-left text-xs transition-colors sm:px-2.5 ${
+                        selected
+                          ? "border-[#D99B26] bg-[#3F4A3C] text-white"
+                          : "border-[#252D38] bg-[#161C24] text-[#94A3B8] hover:text-white"
+                      }`}
+                    >
+                      {op.thumbUrl && (
+                        <img
+                          src={op.thumbUrl}
+                          alt={op.name}
+                          className="h-7 w-7 shrink-0 rounded-xs border border-[#3B4656] object-cover"
+                        />
+                      )}
+                      <div>
+                        <div className="font-bold uppercase tracking-wide">{op.name}</div>
+                        <div className="font-mono text-[10px] text-[#D99B26]">{op.gender} · {op.role}</div>
+                      </div>
+                    </button>
+                  );
+                });
+              })()}
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  setActiveMenu("customize");
+                }}
+                className="border border-[#2E3744] bg-[#151C24] px-2.5 py-2 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FBBF24] hover:border-[#D99B26]"
+              >
+                All {CHARACTER_ARCHETYPES.length} Avatars
+              </button>
             </div>
           </div>
 

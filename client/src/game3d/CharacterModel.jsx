@@ -1,19 +1,54 @@
 import { memo, useEffect, useMemo, useRef } from "react";
-import { useFrame, useLoader } from "@react-three/fiber";
+import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
-import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
-import { weaponById } from "../data/armory.js";
+import { HOSTILE_MODEL_URL, archetypeById, weaponById } from "../data/armory.js";
 
-const EYE_IGNORE_BONES = new Set([
-  "LeftEye",
-  "LeftEye_end",
-  "LeftEye_end_end",
-  "RightEye",
-  "RightEye_end",
-  "RightEye_end_end",
-]);
+const OUTFIT_PARTS = {
+  original: ["Outfit_original", "Skin_original"],
+  formal: ["Outfit_formal", "Skin_formal"],
+  shirt: ["Top_shirt", "Skin_shirt", "Trousers", "Shoes"],
+  tee: ["Top_tee", "Skin_tee", "Trousers", "Shoes"],
+};
+
+const NOT_CLOTHES_RE = /^(Body|Skin|Shoes|Trousers|Eyes|Eyebrows|Eyelashes|Teeth|Tongue|Hair)/i;
+const BLINK_UNITS = ["eyeBlinkLeft", "eyeBlinkRight"];
+
+const ARKIT_EXPRESSIONS = {
+  neutral: {},
+  confident: {
+    mouthSmileLeft: 0.24,
+    mouthSmileRight: 0.24,
+    browOuterUpRight: 0.28,
+    eyeSquintLeft: 0.16,
+    eyeSquintRight: 0.16,
+  },
+  combat: {
+    browDownLeft: 0.52,
+    browDownRight: 0.52,
+    mouthPressLeft: 0.38,
+    mouthPressRight: 0.38,
+    eyeSquintLeft: 0.24,
+    eyeSquintRight: 0.24,
+  },
+  victory: {
+    mouthSmileLeft: 0.78,
+    mouthSmileRight: 0.78,
+    browInnerUp: 0.4,
+    cheekSquintLeft: 0.35,
+    cheekSquintRight: 0.35,
+  },
+  hit: {
+    browDownLeft: 0.75,
+    browDownRight: 0.75,
+    eyeSquintLeft: 0.65,
+    eyeSquintRight: 0.65,
+    jawOpen: 0.28,
+    mouthFrownLeft: 0.45,
+    mouthFrownRight: 0.45,
+  },
+};
 
 const _axisX = new THREE.Vector3(1, 0, 0);
 const _axisY = new THREE.Vector3(0, 1, 0);
@@ -45,6 +80,11 @@ const _mLook = new THREE.Matrix4();
 const _qIdentity = new THREE.Quaternion();
 const _qTmp = new THREE.Quaternion();
 const _vPackPos = new THREE.Vector3();
+const _tintColor = new THREE.Color();
+
+function meshLabel(o) {
+  return o.name && !/^mesh_\d|_\d+$/.test(o.name) ? o.name : o.parent?.name ?? o.name;
+}
 
 /**
  * Applies a rotation delta specified in the character group's canonical coordinate frame
@@ -127,7 +167,6 @@ function solveTwoBoneArmIK(upperBone, foreBone, handBone, groupObj, targetCharPo
   const cosAlpha = THREE.MathUtils.clamp((l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist), -1, 1);
   const sinAlpha = Math.sqrt(Math.max(0, 1 - cosAlpha * cosAlpha));
 
-  // Project elbow pole orthogonal to shoulder->target vector
   _ikPole.copy(poleCharDir).normalize();
   _ikPerp.copy(_ikPole).addScaledVector(_ikDir, -_ikPole.dot(_ikDir));
   if (_ikPerp.lengthSq() < 1e-5) {
@@ -150,42 +189,33 @@ function solveTwoBoneArmIK(upperBone, foreBone, handBone, groupObj, targetCharPo
 }
 
 /**
- * Retargets Mixamo FBX clips (exported at cm scale with Reference root) onto VALID human GLB meshes.
+ * Clones an embedded Rocketbox AnimationClip and zeroes horizontal X/Z root motion on Hips
+ * so Walk/Cheer loops cleanly in-place under physics/navigation transforms.
  */
-function retargetValidHumanClip(skinnedMesh, clip, targetName, options = {}) {
-  if (!skinnedMesh?.skeleton || !clip) return null;
-  const bones = skinnedMesh.skeleton.bones || [];
-  const boneSet = new Set(bones.map((b) => b.name));
-  const positionMultiplier = options.positionMultiplier ?? 0.01;
-  const positionOffset = options.positionOffset ?? 0;
-  const removeHipsForward = Boolean(options.removeHipsForwardAnimation);
-  const tracks = [];
+function buildInPlaceClip(sourceClip, targetName, pinHorizontalHips = false) {
+  if (!sourceClip) return null;
+  const clip = sourceClip.clone();
+  clip.name = targetName;
+  if (!pinHorizontalHips) return clip;
 
-  for (const track of clip.tracks) {
-    const [rawBone, prop] = track.name.split(".");
-    const boneName = rawBone === "Reference" ? "Armature" : rawBone;
-    if (EYE_IGNORE_BONES.has(boneName)) continue;
-    if (boneName !== "Armature" && !boneSet.has(boneName)) continue;
-
-    if (track instanceof THREE.VectorKeyframeTrack && prop === "position" && boneName === "Hips") {
-      const scaled = track.values.map((v, idx) => {
-        let out = v * positionMultiplier;
-        if (removeHipsForward && idx % 3 === 1) out = 0;
-        if (positionOffset !== 0 && idx % 3 === 2) out += positionOffset;
-        return out;
-      });
-      tracks.push(new THREE.VectorKeyframeTrack(`${boneName}.${prop}`, track.times, scaled));
-    } else if (track instanceof THREE.QuaternionKeyframeTrack) {
-      tracks.push(new THREE.QuaternionKeyframeTrack(`${boneName}.${prop}`, track.times, track.values.slice()));
+  clip.tracks = clip.tracks.map((track) => {
+    const [nodeName, prop] = track.name.split(".");
+    if (prop === "position" && /^(mixamorig:?)?Hips$/i.test(nodeName)) {
+      const vals = track.values.slice();
+      for (let i = 0; i < vals.length; i += 3) {
+        vals[i] = 0;
+        vals[i + 2] = 0;
+      }
+      return new THREE.VectorKeyframeTrack(track.name, track.times, vals);
     }
-  }
-
-  return new THREE.AnimationClip(targetName, clip.duration, tracks);
+    return track;
+  });
+  return clip;
 }
 
 /**
- * Renders normal, realistically proportioned 3D human operators & hostile personnel
- * (VALID realistic human GLBs with Mixamo mocap clips, tactical gear, and CQC punch/kick solver).
+ * Renders realistic Microsoft Rocketbox human avatars from Avatar Studio
+ * with embedded mocap clips, modular outfits, ARKit expressions/blinking, and 2-bone weapon IK.
  */
 export const CharacterModel = memo(function CharacterModel({
   archetype = "male-operator",
@@ -193,6 +223,7 @@ export const CharacterModel = memo(function CharacterModel({
   aimPitch = 0,
   outfitHex = "#4A5842",
   accentHex = "#D99B26",
+  avatarTop = "original",
   weaponId = "weapon-mk18",
   scopeId = null,
   isHostile = false,
@@ -212,6 +243,8 @@ export const CharacterModel = memo(function CharacterModel({
   const rootVisualRef = useRef(null);
   const weaponMeshRef = useRef(null);
   const packMeshRef = useRef(null);
+  const blinkNextRef = useRef(1.4 + Math.random() * 2.2);
+  const faceWeightsRef = useRef({});
   const poseWeightsRef = useRef({
     crouch: 0,
     jump: 0,
@@ -224,23 +257,18 @@ export const CharacterModel = memo(function CharacterModel({
     hit: 0,
     victory: 0,
     hipDrop: 0,
+    defeatFall: 0,
   });
 
-  const isFemale = !isHostile && archetype === "female-sentinel";
-  const modelUrl = isHostile
-    ? "/assets/models/HostileHuman.glb"
-    : isFemale
-      ? "/assets/models/HumanFemale.glb"
-      : "/assets/models/HumanMale.glb";
+  const archInfo = archetypeById(archetype);
+  const isFemale = !isHostile && archInfo.gender === "Female";
+  const modelUrl = isHostile ? HOSTILE_MODEL_URL : archInfo.modelUrl;
 
   const gltf = useGLTF(modelUrl);
-  const idleFbx = useLoader(FBXLoader, "/assets/anims/BreathingIdle.fbx");
-  const walkFbx = useLoader(FBXLoader, "/assets/anims/Walking.fbx");
-  const dieFbx = useLoader(FBXLoader, "/assets/anims/Dying.fbx");
 
   const {
     clonedScene,
-    skinnedMesh,
+    morphMeshes,
     rightHandBone,
     leftHandBone,
     spineBone,
@@ -259,9 +287,7 @@ export const CharacterModel = memo(function CharacterModel({
     fingerCurlBones,
   } = useMemo(() => {
     const clone = SkeletonUtils.clone(gltf.scene);
-    clone.name = "Armature";
 
-    let bodySkinned = null;
     let rHand = null;
     let spine = null;
     let chest = null;
@@ -278,47 +304,61 @@ export const CharacterModel = memo(function CharacterModel({
     let lFoot = null;
     let head = null;
     const curls = [];
+    const morphTargets = [];
 
     clone.traverse((child) => {
       if (child.isBone) {
-        if (/^RightHand$/i.test(child.name)) rHand = child;
-        if (/^LeftHand$/i.test(child.name)) lHand = child;
-        if (/^Spine1$/i.test(child.name)) spine = child;
-        if (/^Spine2$/i.test(child.name)) chest = child;
-        if (/^RightArm$/i.test(child.name)) rArm = child;
-        if (/^RightForeArm$/i.test(child.name)) rForeArm = child;
-        if (/^LeftArm$/i.test(child.name)) lArm = child;
-        if (/^LeftForeArm$/i.test(child.name)) lForeArm = child;
-        if (/^RightUpLeg$/i.test(child.name)) rUpLeg = child;
-        if (/^RightLeg$/i.test(child.name)) rLeg = child;
-        if (/^RightFoot$/i.test(child.name)) rFoot = child;
-        if (/^LeftUpLeg$/i.test(child.name)) lUpLeg = child;
-        if (/^LeftLeg$/i.test(child.name)) lLeg = child;
-        if (/^LeftFoot$/i.test(child.name)) lFoot = child;
-        if (/^Head$/i.test(child.name)) head = child;
-        if (/^(Right|Left)Hand(Index|Middle|Ring|Pinky)[123]$/i.test(child.name)) {
+        if (/^(mixamorig:?)?RightHand$/i.test(child.name)) rHand = child;
+        if (/^(mixamorig:?)?LeftHand$/i.test(child.name)) lHand = child;
+        if (/^(mixamorig:?)?Spine1$/i.test(child.name)) spine = child;
+        if (/^(mixamorig:?)?Spine2$/i.test(child.name)) chest = child;
+        if (/^(mixamorig:?)?RightArm$/i.test(child.name)) rArm = child;
+        if (/^(mixamorig:?)?RightForeArm$/i.test(child.name)) rForeArm = child;
+        if (/^(mixamorig:?)?LeftArm$/i.test(child.name)) lArm = child;
+        if (/^(mixamorig:?)?LeftForeArm$/i.test(child.name)) lForeArm = child;
+        if (/^(mixamorig:?)?RightUpLeg$/i.test(child.name)) rUpLeg = child;
+        if (/^(mixamorig:?)?RightLeg$/i.test(child.name)) rLeg = child;
+        if (/^(mixamorig:?)?RightFoot$/i.test(child.name)) rFoot = child;
+        if (/^(mixamorig:?)?LeftUpLeg$/i.test(child.name)) lUpLeg = child;
+        if (/^(mixamorig:?)?LeftLeg$/i.test(child.name)) lLeg = child;
+        if (/^(mixamorig:?)?LeftFoot$/i.test(child.name)) lFoot = child;
+        if (/^(mixamorig:?)?Head$/i.test(child.name)) head = child;
+        if (/^(mixamorig:?)?(Right|Left)Hand(Index|Middle|Ring|Pinky)[123]$/i.test(child.name)) {
           curls.push({ bone: child, restQuat: child.quaternion.clone() });
         }
       }
+
       if (child.isMesh) {
-        if (/^(h_Teeth|h_L_gland|h_R_gland)/i.test(child.name)) {
-          child.visible = false;
-          child.castShadow = false;
-          child.receiveShadow = false;
-        } else {
-          child.castShadow = !isHostile && child.name === "H_DDS_HighRes";
-          child.receiveShadow = false;
-          child.frustumCulled = false;
-          if (child.isSkinnedMesh && child.name === "H_DDS_HighRes") {
-            bodySkinned = child;
+        const label = meshLabel(child);
+        if (child.material) {
+          child.material = child.material.clone();
+          if (/^Hair/i.test(label)) {
+            child.material.alphaTest = 0.5;
+            child.material.side = THREE.DoubleSide;
+            child.material.roughness = 0.78;
+          } else if (/^(Eyebrows|Eyelashes)/i.test(label)) {
+            child.material.transparent = true;
+            child.material.depthWrite = false;
+            child.material.alphaTest = 0.01;
+            child.material.side = THREE.DoubleSide;
+          } else if (/^Eyes/i.test(label)) {
+            child.material.alphaTest = 0.5;
+            child.material.roughness = 0.12;
           }
+          child.userData.baseColor = child.material.color.clone();
+        }
+        child.castShadow = !isHostile && /^(Body|Outfit_|Top_|Trousers)/i.test(label);
+        child.receiveShadow = false;
+        child.frustumCulled = false;
+        if (child.morphTargetDictionary) {
+          morphTargets.push(child);
         }
       }
     });
 
     return {
       clonedScene: clone,
-      skinnedMesh: bodySkinned,
+      morphMeshes: morphTargets,
       rightHandBone: rHand,
       leftHandBone: lHand,
       spineBone: spine,
@@ -338,36 +378,62 @@ export const CharacterModel = memo(function CharacterModel({
     };
   }, [gltf.scene, isHostile]);
 
-  // Bind Mixamo FBX mocap clips retargeted cleanly onto VALID human skeleton
+  // Apply modular outfit visibility & fabric-only tinting
+  useEffect(() => {
+    const hasFormal = Boolean(clonedScene.getObjectByName("Outfit_formal"));
+    const hasShirt = Boolean(clonedScene.getObjectByName("Top_shirt"));
+    let activeTop = isHostile ? "original" : avatarTop || "original";
+    if (activeTop === "formal" && !hasFormal) activeTop = "original";
+    if ((activeTop === "shirt" || activeTop === "tee") && !hasShirt) activeTop = "original";
+
+    const showSet = new Set(OUTFIT_PARTS[activeTop] || OUTFIT_PARTS.original);
+    const allOutfitSet = new Set(Object.values(OUTFIT_PARTS).flat());
+    const targetHex = isHostile ? "#7F1D1D" : outfitHex;
+    _tintColor.set(targetHex || "#4A5842");
+
+    clonedScene.traverse((child) => {
+      if (!child.isMesh) return;
+      const label = meshLabel(child);
+      if (allOutfitSet.has(label)) {
+        child.visible = showSet.has(label);
+      }
+      if (!child.userData.baseColor) return;
+      child.material.color.copy(child.userData.baseColor);
+
+      if (label === "Trousers") {
+        child.material.color.multiply(new THREE.Color(isHostile ? "#2A2B30" : "#3A3B40"));
+      } else if (!NOT_CLOTHES_RE.test(label)) {
+        if (/^Top_/.test(label)) {
+          child.material.color.multiply(_tintColor);
+        } else if (isHostile) {
+          child.material.color.lerp(_tintColor, 0.52);
+        } else if (outfitHex && outfitHex !== "#4A5842") {
+          child.material.color.lerp(_tintColor, 0.35);
+        }
+      }
+    });
+  }, [clonedScene, avatarTop, outfitHex, isHostile]);
+
+  // Bind embedded Rocketbox mocap clips directly (no FBX retargeting needed)
   useEffect(() => {
     const mixer = new THREE.AnimationMixer(clonedScene);
     mixerRef.current = mixer;
 
-    const yOffset = isFemale ? -0.168 : -0.1;
-    const byName = {};
+    const anims = gltf.animations || [];
+    const findAnim = (name) => anims.find((a) => a.name.toLowerCase() === name.toLowerCase());
 
-    const idleClip = retargetValidHumanClip(skinnedMesh, idleFbx?.animations?.[0], "idle", {
-      positionMultiplier: 0.01,
-      positionOffset: yOffset,
-    });
-    const walkClip = retargetValidHumanClip(skinnedMesh, walkFbx?.animations?.[0], "walk", {
-      positionMultiplier: 0.01,
-      positionOffset: yOffset,
-      removeHipsForwardAnimation: true,
-    });
-    const dieClip = retargetValidHumanClip(skinnedMesh, dieFbx?.animations?.[0], "defeat", {
-      positionMultiplier: 0.01,
-      positionOffset: 0,
-    });
+    const byName = {};
+    const idleSrc = findAnim("Idle") || anims[0];
+    const walkSrc = findAnim("Walk");
+    const cheerSrc = findAnim("Cheer") || findAnim("Confident");
+
+    const idleClip = buildInPlaceClip(idleSrc, "idle", true);
+    const walkClip = buildInPlaceClip(walkSrc, "walk", true);
+    const victoryClip = buildInPlaceClip(cheerSrc, "victory", true);
 
     if (idleClip) byName.idle = mixer.clipAction(idleClip);
     if (walkClip) byName.walk = mixer.clipAction(walkClip);
-    if (dieClip) {
-      const act = mixer.clipAction(dieClip);
-      act.setLoop(THREE.LoopOnce, 1);
-      act.clampWhenFinished = true;
-      byName.defeat = act;
-    }
+    if (victoryClip) byName.victory = mixer.clipAction(victoryClip);
 
     actionsRef.current = byName;
     if (byName.idle) {
@@ -379,7 +445,7 @@ export const CharacterModel = memo(function CharacterModel({
       mixer.stopAllAction();
       mixer.uncacheRoot(clonedScene);
     };
-  }, [clonedScene, skinnedMesh, isFemale, idleFbx, walkFbx, dieFbx]);
+  }, [clonedScene, gltf.animations]);
 
   // Smooth cross-faded locomotion / combat transitions
   useEffect(() => {
@@ -402,8 +468,8 @@ export const CharacterModel = memo(function CharacterModel({
       inspect: ["idle"],
       interact: ["idle"],
       hit: ["idle"],
-      victory: ["idle"],
-      defeat: ["defeat", "idle"],
+      victory: ["victory", "idle"],
+      defeat: ["idle"],
     };
 
     const candidates = clipPriority[animState] || ["idle"];
@@ -422,13 +488,13 @@ export const CharacterModel = memo(function CharacterModel({
 
     targetTimeScaleRef.current =
       animState === "sprint"
-        ? 2.25
+        ? 2.1
         : animState === "run"
-          ? 1.65
+          ? 1.55
           : animState === "walk"
-            ? 1.1
+            ? 1.05
             : animState === "crouch_walk"
-              ? 0.95
+              ? 0.9
               : animState === "crouch"
                 ? 0.75
                 : 1.0;
@@ -443,12 +509,12 @@ export const CharacterModel = memo(function CharacterModel({
   useFrame((state, delta) => {
     const isDead = animState === "defeat";
     const stepDt = Math.min(delta, 0.05);
-    if (isDead && stateClockRef.current > 2.2) return;
+
     const curAct = actionsRef.current[currentClipRef.current];
     if (curAct) {
       curAct.timeScale += (targetTimeScaleRef.current - curAct.timeScale) * (1 - Math.exp(-10 * stepDt));
     }
-    if (mixerRef.current) {
+    if (mixerRef.current && (!isDead || stateClockRef.current < 0.5)) {
       mixerRef.current.update(stepDt);
     }
 
@@ -471,7 +537,54 @@ export const CharacterModel = memo(function CharacterModel({
     lerpW("interact", animState === "interact");
     lerpW("hit", animState === "hit");
     lerpW("victory", animState === "victory");
-    lerpW("aim", !isDead && !isMelee && animState !== "reload" && animState !== "inspect" && (isAiming || isShooting || animState === "aim" || animState === "shoot"));
+    lerpW(
+      "aim",
+      !isDead &&
+        !isMelee &&
+        animState !== "reload" &&
+        animState !== "inspect" &&
+        (isAiming || isShooting || animState === "aim" || animState === "shoot"),
+    );
+
+    // Smooth procedural defeat collapse onto ground
+    pw.defeatFall += ((isDead ? 1 : 0) - pw.defeatFall) * (1 - Math.exp(-8 * stepDt));
+
+    // ARKit blinking + expression morph targets
+    if (morphMeshes.length > 0) {
+      const exprKey = isDead
+        ? "neutral"
+        : animState === "hit"
+          ? "hit"
+          : animState === "victory"
+            ? "victory"
+            : pw.aim > 0.3 || pw.sprint > 0.4 || isMelee
+              ? "combat"
+              : "confident";
+      const exprTarget = ARKIT_EXPRESSIONS[exprKey] || ARKIT_EXPRESSIONS.neutral;
+
+      let blink = 0;
+      if (!isDead) {
+        if (t > blinkNextRef.current + 0.18) {
+          blinkNextRef.current = t + 2.2 + Math.random() * 3.2;
+        }
+        if (t > blinkNextRef.current) {
+          blink = Math.sin(((t - blinkNextRef.current) / 0.18) * Math.PI);
+        }
+      }
+
+      const faceLerp = 1 - Math.exp(-10 * stepDt);
+      const curFace = faceWeightsRef.current;
+      const keys = new Set([...Object.keys(curFace), ...Object.keys(exprTarget), ...BLINK_UNITS]);
+      for (const unit of keys) {
+        const nextVal = (curFace[unit] ?? 0) + ((exprTarget[unit] ?? 0) - (curFace[unit] ?? 0)) * faceLerp;
+        curFace[unit] = nextVal;
+        const applied = BLINK_UNITS.includes(unit) ? Math.min(1, Math.max(nextVal, blink)) : nextVal;
+        for (const m of morphMeshes) {
+          const idx = m.morphTargetDictionary?.[unit];
+          if (idx !== undefined) m.morphTargetInfluences[idx] = applied;
+        }
+      }
+    }
 
     let rawStride = Math.sin(t * (animState === "sprint" ? 13.5 : 10.0));
     if (groupRef.current && rightFootBone && leftFootBone) {
@@ -497,10 +610,13 @@ export const CharacterModel = memo(function CharacterModel({
         : 0;
 
     const hipTarget =
-      (animState === "jump" ? 0.14 : isCrouching ? -0.34 : animState === "interact" ? -0.18 : 0) + runBounce;
+      (animState === "jump" ? 0.14 : isCrouching ? -0.34 : animState === "interact" ? -0.18 : 0) +
+      runBounce +
+      pw.defeatFall * 0.16;
     pw.hipDrop += (hipTarget - pw.hipDrop) * (1 - Math.exp(-16 * stepDt));
     if (rootVisualRef.current) {
       rootVisualRef.current.position.y = pw.hipDrop;
+      rootVisualRef.current.rotation.x = -pw.defeatFall * (Math.PI * 0.48);
     }
 
     if (isMelee) {
@@ -534,13 +650,11 @@ export const CharacterModel = memo(function CharacterModel({
     } else if (groupRef.current && !isDead) {
       groupRef.current.updateWorldMatrix(true, true);
 
-      // 1. Alert Tactical Breathing Scan on stationary Idle
       if (animState === "idle") {
-        applyCharSpaceBoneRotation(headBone, groupRef.current, _axisY, Math.sin(t * 0.8) * 0.14);
-        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisY, Math.sin(t * 0.45) * 0.04);
+        applyCharSpaceBoneRotation(headBone, groupRef.current, _axisY, Math.sin(t * 0.8) * 0.12);
+        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisY, Math.sin(t * 0.45) * 0.035);
       }
 
-      // 2. Spine & Legs for Crouch, Sprint, Run, Jump, Interact, Hit, Victory
       if (pw.run > 0.02) {
         applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisX, 0.15 * pw.run);
         applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisZ, stridePhase * 0.035 * pw.run);
@@ -625,7 +739,6 @@ export const CharacterModel = memo(function CharacterModel({
         applyCharSpaceBoneRotation(headBone, groupRef.current, _axisZ, Math.sin(t * 28) * 0.22 * pw.hit);
       }
 
-      // 3. Natural Two-Bone Analytical Arm IK (keeps elbows tucked downward, hands clear of face, clean grip)
       if (rightArmBone && leftArmBone && rightForeArmBone && leftForeArmBone && rightHandBone && leftHandBone) {
         rightArmBone.getWorldPosition(_ikSr);
         leftArmBone.getWorldPosition(_ikSl);
@@ -633,10 +746,10 @@ export const CharacterModel = memo(function CharacterModel({
         groupRef.current.worldToLocal(_ikSl);
 
         const isLongGun = weapon.kind !== "pistol";
-        const movingLocomotion = animState === "walk" || animState === "run" || animState === "sprint" || animState === "crouch_walk";
+        const movingLocomotion =
+          animState === "walk" || animState === "run" || animState === "sprint" || animState === "crouch_walk";
         const walkBounce = movingLocomotion ? Math.sin(t * (animState === "sprint" ? 14 : 9.5)) : Math.sin(t * 1.4) * 0.25;
 
-        // Default low-ready chest/waist carry (well below chin & clear of torso)
         let rX = _ikSr.x + 0.05;
         let rY = _ikSr.y - (isLongGun ? 0.27 : 0.34) + walkBounce * 0.014;
         let rZ = _ikSr.z + (isLongGun ? 0.23 : 0.14);
@@ -732,7 +845,6 @@ export const CharacterModel = memo(function CharacterModel({
         solveTwoBoneArmIK(rightArmBone, rightForeArmBone, rightHandBone, groupRef.current, _ikTargetR, _ikPoleR, ikStrength);
         solveTwoBoneArmIK(leftArmBone, leftForeArmBone, leftHandBone, groupRef.current, _ikTargetL, _ikPoleL, ikStrength);
 
-        // Deterministically curl finger joints from bind rest quaternion so hands grip cleanly
         const curlAmt = isLongGun ? 0.62 : 0.42;
         _qDelta.setFromAxisAngle(_axisX, curlAmt);
         for (const { bone: fb, restQuat } of fingerCurlBones) {
@@ -741,7 +853,6 @@ export const CharacterModel = memo(function CharacterModel({
       }
     }
 
-    // Mount rifle cleanly from RightHand toward LeftHand/Aim target in character local space
     if (weaponMeshRef.current && rightHandBone && groupRef.current) {
       rightHandBone.getWorldPosition(_ikH);
       groupRef.current.worldToLocal(_ikH);
@@ -776,7 +887,6 @@ export const CharacterModel = memo(function CharacterModel({
       }
     }
 
-    // Mount tactical field pack centered dead-on the spine in canonical character space (+Z forward, -Z back)
     if (packMeshRef.current && spineBone && groupRef.current) {
       spineBone.getWorldPosition(_vPackPos);
       groupRef.current.worldToLocal(_vPackPos);
@@ -828,7 +938,6 @@ export const CharacterModel = memo(function CharacterModel({
       {/* Contoured Tactical Firearm aligned cleanly from Right Grip toward Left Hand / Aim */}
       <group ref={weaponMeshRef}>
         <group position={[0, 0.01, -weapon.length * 0.24]} rotation={[0, 0, 0]}>
-          {/* Receiver body */}
           <mesh castShadow>
             <boxGeometry
               args={[
@@ -839,7 +948,6 @@ export const CharacterModel = memo(function CharacterModel({
             />
             <meshStandardMaterial color={weapon.color || "#222730"} metalness={0.72} roughness={0.32} />
           </mesh>
-          {/* Extended barrel */}
           <mesh position={[0, 0.012, -weapon.length * 0.45]} rotation={[Math.PI / 2, 0, 0]} castShadow>
             <cylinderGeometry
               args={[
@@ -851,14 +959,12 @@ export const CharacterModel = memo(function CharacterModel({
             />
             <meshStandardMaterial color="#161A20" metalness={0.82} roughness={0.26} />
           </mesh>
-          {/* Pump action tube for Shotgun */}
           {weapon.kind === "shotgun" && (
             <mesh position={[0, -0.02, -weapon.length * 0.32]} rotation={[Math.PI / 2, 0, 0]} castShadow>
               <cylinderGeometry args={[0.018, 0.018, 0.24, 8]} />
               <meshStandardMaterial color="#5C4028" roughness={0.75} />
             </mesh>
           )}
-          {/* Top Optical Scopes & Sights mounted per selected Scope Option or weapon default */}
           {weapon.kind === "pistol" ? (
             <mesh position={[0, 0.036, -0.02]} castShadow>
               <boxGeometry args={[0.02, 0.018, 0.04]} />
@@ -914,26 +1020,22 @@ export const CharacterModel = memo(function CharacterModel({
               </mesh>
             </group>
           )}
-          {/* Vertical foregrip for SMG */}
           {weapon.kind === "smg" && (
             <mesh position={[0, -0.06, -0.14]} castShadow>
               <boxGeometry args={[0.024, 0.09, 0.028]} />
               <meshStandardMaterial color="#181C22" roughness={0.68} />
             </mesh>
           )}
-          {/* Buttstock (omitted on compact sidearms) */}
           {weapon.kind !== "pistol" && (
             <mesh position={[0, -0.01, weapon.length * 0.42]} castShadow>
               <boxGeometry args={[0.038, 0.095, 0.18]} />
               <meshStandardMaterial color="#1A1E24" roughness={0.68} />
             </mesh>
           )}
-          {/* Grip / Magazine */}
           <mesh position={[0, -0.08, -0.05]} rotation={[0.16, 0, 0]} castShadow>
             <boxGeometry args={[0.028, weapon.kind === "smg" ? 0.16 : 0.12, 0.052]} />
             <meshStandardMaterial color={accentHex} roughness={0.62} />
           </mesh>
-          {/* Active Muzzle Flash burst while firing */}
           {isShooting && (
             <mesh position={[0, 0.014, -weapon.length * 0.68]}>
               <sphereGeometry args={[0.065, 8, 8]} />

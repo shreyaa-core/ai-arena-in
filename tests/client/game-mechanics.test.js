@@ -25,14 +25,16 @@ import {
 } from "../../client/src/data/armory.js";
 
 describe("AI Arena 3D Armory, Modes & Mission Definitions", () => {
-  it("provides male and female rigged operator archetypes pointing to bundled GLB models", () => {
-    expect(CHARACTER_ARCHETYPES).toHaveLength(2);
+  it("provides 20 Avatar Studio rigged operator archetypes pointing to bundled GLB models", () => {
+    expect(CHARACTER_ARCHETYPES).toHaveLength(20);
     const male = archetypeById("male-operator");
     const female = archetypeById("female-sentinel");
     expect(male.gender).toBe("Male");
-    expect(male.modelUrl).toBe("/assets/models/HumanMale.glb");
+    expect(male.modelUrl).toBe("/assets/models/avatars/arjun_smart.glb");
     expect(female.gender).toBe("Female");
-    expect(female.modelUrl).toBe("/assets/models/HumanFemale.glb");
+    expect(female.modelUrl).toBe("/assets/models/avatars/priya_casual.glb");
+    const aisha = archetypeById("aisha");
+    expect(aisha.modelUrl).toBe("/assets/models/avatars/aisha_formal.glb");
   });
 
   it("includes balanced non-pay-to-win loadout gear and starter items at 0 credits", () => {

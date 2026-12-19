@@ -1365,7 +1365,7 @@ function ArenaSimulation({
           archetype={loadout.characterArchetype}
           animState={playerAnim}
           aimPitch={pitchRef.current}
-          skinTone={loadout.skinTone}
+          avatarTop={loadout.avatarTop}
           outfitHex={outfit.primaryHex}
           accentHex={outfit.accentHex}
           weaponId={activeWeaponId}

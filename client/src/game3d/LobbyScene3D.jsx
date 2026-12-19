@@ -44,7 +44,7 @@ function LobbyPatrolOperator({
   lobbyTouchRef = null,
   orbitRef = null,
   archetype,
-  skinTone,
+  avatarTop,
   outfitHex,
   accentHex,
   weaponId,
@@ -257,7 +257,7 @@ function LobbyPatrolOperator({
       <CharacterModel
         archetype={archetype}
         animState={animState}
-        skinTone={skinTone}
+        avatarTop={avatarTop}
         outfitHex={outfitHex}
         accentHex={accentHex}
         weaponId={weaponId}
@@ -389,7 +389,7 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
         lobbyTouchRef={lobbyTouchRef}
         orbitRef={orbitRef}
         archetype={loadout.characterArchetype}
-        skinTone={loadout.skinTone}
+        avatarTop={loadout.avatarTop}
         outfitHex={outfit.primaryHex}
         accentHex={outfit.accentHex}
         weaponId={loadout.primaryWeaponId}
@@ -402,6 +402,7 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
         initialPhaseTime={3.1}
         walkSpeed={1.15}
         archetype={wingmanArch}
+        avatarTop="formal"
         outfitHex="#202630"
         accentHex="#FF9933"
         weaponId="weapon-vector"

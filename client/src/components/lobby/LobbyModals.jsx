@@ -3,6 +3,7 @@ import { X, Check, Lock, Users, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import {
   ARMOR_CATALOG,
+  AVATAR_OUTFIT_STYLES,
   CHARACTER_ARCHETYPES,
   HAIR_STYLES,
   MISSIONS_OPS,
@@ -193,8 +194,8 @@ export function SettingsPanel({
 
       {/* Avatar & Outfit Switcher inside Settings */}
       <div className="border border-[#2C3542] bg-[#10141A] p-3.5" role="region" aria-label="Avatar Selection">
-        <p className="mb-2 font-mono uppercase tracking-wider text-[#D99B26]">Avatar &amp; Appearance</p>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <p className="mb-2 font-mono uppercase tracking-wider text-[#D99B26]">Avatar Studio Roster ({CHARACTER_ARCHETYPES.length} Characters)</p>
+        <div className="grid max-h-60 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
           {CHARACTER_ARCHETYPES.map((c) => (
             <button
               key={c.id}
@@ -203,16 +204,39 @@ export function SettingsPanel({
                 updateLoadout({ characterArchetype: c.id });
                 toast.success(`Avatar switched to ${c.name}`);
               }}
-              className={`border p-2.5 text-left transition-colors ${
+              className={`flex items-center gap-2 border p-2 text-left transition-colors ${
                 loadout.characterArchetype === c.id
                   ? "border-[#D99B26] bg-[#3F4A3C] text-white"
                   : "border-[#2B3440] bg-[#161C24] text-[#CBD5E1] hover:border-[#586754]"
               }`}
             >
-              <div className="font-bold text-white">{c.name} ({c.gender})</div>
-              <div className="text-[11px] text-[#94A3B8]">{c.role}</div>
+              {c.thumbUrl && (
+                <img src={c.thumbUrl} alt={c.name} className="h-9 w-9 shrink-0 rounded-xs border border-[#3B4656] object-cover" />
+              )}
+              <div className="min-w-0">
+                <div className="truncate font-bold text-white">{c.name} ({c.gender})</div>
+                <div className="truncate text-[11px] text-[#94A3B8]">{c.role}</div>
+              </div>
             </button>
           ))}
+        </div>
+
+        <div className="mt-3">
+          <p className="mb-1.5 font-mono uppercase text-[#8F9AA8]">Avatar Outfit Cut</p>
+          <div className="flex flex-wrap gap-1.5">
+            {AVATAR_OUTFIT_STYLES.map((st) => (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => updateLoadout({ avatarTop: st.id })}
+                className={`border px-2.5 py-1 ${
+                  (loadout.avatarTop || "original") === st.id ? "border-[#D99B26] bg-[#3F4A3C] text-white" : "border-[#2B3440] bg-[#161C24] text-[#CBD5E1]"
+                }`}
+              >
+                {st.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -440,21 +464,46 @@ export function LobbyModals() {
       <ModalFrame title="Character & Equipment" subtitle="Operator Loadout Configuration" onClose={close}>
         <div className="space-y-5 text-sm">
           <div>
-            <p className="mb-2 font-mono text-xs uppercase text-[#8F9AA8]">Playable Operator</p>
-            <div className="grid gap-2.5 sm:grid-cols-2">
+            <p className="mb-2 font-mono text-xs uppercase text-[#8F9AA8]">Avatar Studio Characters ({CHARACTER_ARCHETYPES.length})</p>
+            <div className="grid max-h-64 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
               {CHARACTER_ARCHETYPES.map((c) => (
                 <button
                   key={c.id}
                   type="button"
                   onClick={() => updateLoadout({ characterArchetype: c.id })}
-                  className={`border p-3 text-left ${
+                  className={`flex items-center gap-2.5 border p-2.5 text-left ${
                     loadout.characterArchetype === c.id
                       ? "border-[#D99B26] bg-[#3F4A3C]"
-                      : "border-[#2B3440] bg-[#161C24]"
+                      : "border-[#2B3440] bg-[#161C24] hover:border-[#586754]"
                   }`}
                 >
-                  <div className="font-bold text-white">{c.name} ({c.gender})</div>
-                  <div className="text-xs text-[#94A3B8]">{c.role}</div>
+                  {c.thumbUrl && (
+                    <img src={c.thumbUrl} alt={c.name} className="h-10 w-10 shrink-0 rounded-xs border border-[#3B4656] object-cover" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="truncate font-bold text-white">{c.name} ({c.gender})</div>
+                    <div className="truncate text-xs text-[#94A3B8]">{c.role}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-2 font-mono text-xs uppercase text-[#8F9AA8]">Avatar Outfit Style</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {AVATAR_OUTFIT_STYLES.map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => updateLoadout({ avatarTop: st.id })}
+                  className={`border px-3 py-2 text-xs font-semibold ${
+                    (loadout.avatarTop || "original") === st.id
+                      ? "border-[#D99B26] bg-[#3F4A3C] text-white"
+                      : "border-[#2B3440] bg-[#161C24] text-[#CBD5E1]"
+                  }`}
+                >
+                  {st.label}
                 </button>
               ))}
             </div>

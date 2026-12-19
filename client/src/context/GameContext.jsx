@@ -11,6 +11,7 @@ const DEFAULT_LOADOUT = {
   skinTone: "#D6A582",
   hairStyle: "tactical-short",
   outfitId: "outfit-olive-recon",
+  avatarTop: "original",
   primaryWeaponId: "weapon-mk18",
   secondaryWeaponId: "weapon-p226",
   armorId: "armor-kevlar-1",
