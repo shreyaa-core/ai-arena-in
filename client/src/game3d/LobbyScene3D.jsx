@@ -13,13 +13,6 @@ const HERO_PATROL_ROUTE = [
   { x: -1.15, z: -0.15, pauseRotY: 0.45, holdSec: 2.6, action: "idle", moveAnim: "run", moveSpeed: 2.15 },
 ];
 
-const WINGMAN_PATROL_ROUTE = [
-  { x: -2.45, z: -3.2, pauseRotY: 0.42, holdSec: 3.6, action: "inspect" },
-  { x: -1.95, z: -5.4, pauseRotY: 0.15, holdSec: 3.4, action: "idle", moveAnim: "run", moveSpeed: 2.05 },
-  { x: -2.85, z: -6.8, pauseRotY: 0.55, holdSec: 3.4, action: "reload" },
-  { x: -3.15, z: -4.4, pauseRotY: 0.25, holdSec: 3.6, action: "inspect" },
-];
-
 const _camFwd = new THREE.Vector3();
 const _camRight = new THREE.Vector3();
 const _upVec = new THREE.Vector3(0, 1, 0);
@@ -274,8 +267,6 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
   const asphaltTex = useMemo(() => getAsphaltTexture(2, 12), []);
   const blueDoorTex = useMemo(() => getCorrugatedDoorTexture("#3685BD"), []);
 
-  const wingmanArch = loadout.characterArchetype === "male-operator" ? "female-sentinel" : "male-operator";
-
   return (
     <>
       <color attach="background" args={["#74C6F7"]} />
@@ -377,7 +368,7 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
         </group>
       ))}
 
-      {/* Primary Hero Operator — User-Controlled (WASD/Arrows) + Autonomous Patrol & Gun Check */}
+      {/* Single Active Hero Operator — User-Controlled (WASD/Arrows) + Autonomous Patrol & Gun Check */}
       <LobbyPatrolOperator
         route={HERO_PATROL_ROUTE}
         initialPhaseTime={1.6}
@@ -394,18 +385,6 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
         accentHex={outfit.accentHex}
         weaponId={loadout.primaryWeaponId}
         scopeId={loadout.scopeId}
-      />
-
-      {/* Wingman Operator — Staggered Alley Patrol & Weapon Check */}
-      <LobbyPatrolOperator
-        route={WINGMAN_PATROL_ROUTE}
-        initialPhaseTime={3.1}
-        walkSpeed={1.15}
-        archetype={wingmanArch}
-        avatarTop="formal"
-        outfitHex="#202630"
-        accentHex="#FF9933"
-        weaponId="weapon-vector"
       />
     </>
   );

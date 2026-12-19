@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useRef, useState } from "react";
-import { Play, Settings, Shield, Sliders, Trophy, User, Briefcase, Target, Keyboard, Gamepad2, Users } from "lucide-react";
+import { Play, Settings, Shield, Sliders, Trophy, User, Briefcase, Target, Keyboard, Gamepad2, Users, ChevronLeft, ChevronRight } from "lucide-react";
 import { CHARACTER_ARCHETYPES, GAME_MODES, armorById, outfitById, scopeById, weaponById } from "../../data/armory.js";
 import { useGame } from "../../context/GameContext.jsx";
 import { playClick } from "../../utils/audio3d.js";
@@ -237,52 +237,69 @@ export function LobbyScreen() {
             <div className="hidden whitespace-nowrap border border-[#26303D] bg-[#0D1014]/80 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-[#94A3B8] md:block">
               WASD Move · Shift/Z Run · C Crouch · G Gun · R Reload
             </div>
-            <div className="grid grid-cols-2 gap-1.5 border border-[#2B3440] bg-[#10141A]/90 p-1.5 sm:flex sm:items-center" role="group" aria-label="Quick Operator Roster">
+            <div className="flex items-center gap-1.5 border border-[#2B3440] bg-[#10141A]/90 p-1.5" role="group" aria-label="Active Operator Selector">
               {(() => {
-                const quickOps = CHARACTER_ARCHETYPES.slice(0, 2);
-                const selectedOp = CHARACTER_ARCHETYPES.find((c) => c.id === loadout.characterArchetype);
-                const shown = selectedOp && !quickOps.some((q) => q.id === selectedOp.id) ? [selectedOp, ...quickOps] : quickOps;
-                return shown.map((op) => {
-                  const selected = loadout.characterArchetype === op.id;
-                  return (
+                const curIdx = Math.max(
+                  0,
+                  CHARACTER_ARCHETYPES.findIndex((c) => c.id === loadout.characterArchetype),
+                );
+                const activeOp = CHARACTER_ARCHETYPES[curIdx] || CHARACTER_ARCHETYPES[0];
+                const stepOperator = (delta) => {
+                  playClick();
+                  const nextIdx = (curIdx + delta + CHARACTER_ARCHETYPES.length) % CHARACTER_ARCHETYPES.length;
+                  updateLoadout({ characterArchetype: CHARACTER_ARCHETYPES[nextIdx].id });
+                };
+                return (
+                  <>
                     <button
-                      key={op.id}
+                      type="button"
+                      aria-label="Previous Character"
+                      onClick={() => stepOperator(-1)}
+                      className="flex h-10 w-8 shrink-0 items-center justify-center border border-[#2B3440] bg-[#161C24] text-[#CBD5E1] hover:border-[#D99B26] hover:text-white"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <button
                       type="button"
                       onClick={() => {
                         playClick();
-                        updateLoadout({ characterArchetype: op.id });
+                        setActiveMenu("customize");
                       }}
-                      className={`flex items-center gap-2 border px-2 py-1 text-left text-xs transition-colors sm:px-2.5 ${
-                        selected
-                          ? "border-[#D99B26] bg-[#3F4A3C] text-white"
-                          : "border-[#252D38] bg-[#161C24] text-[#94A3B8] hover:text-white"
-                      }`}
+                      className="flex items-center gap-2.5 border border-[#D99B26] bg-[#3F4A3C] px-3 py-1.5 text-left text-xs text-white transition-colors hover:bg-[#495745]"
                     >
-                      {op.thumbUrl && (
+                      {activeOp.thumbUrl && (
                         <img
-                          src={op.thumbUrl}
-                          alt={op.name}
-                          className="h-7 w-7 shrink-0 rounded-xs border border-[#3B4656] object-cover"
+                          src={activeOp.thumbUrl}
+                          alt={activeOp.name}
+                          className="h-8 w-8 shrink-0 rounded-xs border border-[#3B4656] object-cover"
                         />
                       )}
                       <div>
-                        <div className="font-bold uppercase tracking-wide">{op.name}</div>
-                        <div className="font-mono text-[10px] text-[#D99B26]">{op.gender} · {op.role}</div>
+                        <div className="font-bold uppercase tracking-wide">{activeOp.name}</div>
+                        <div className="font-mono text-[10px] text-[#FBBF24]">{activeOp.gender} · {activeOp.role}</div>
                       </div>
                     </button>
-                  );
-                });
+                    <button
+                      type="button"
+                      aria-label="Next Character"
+                      onClick={() => stepOperator(1)}
+                      className="flex h-10 w-8 shrink-0 items-center justify-center border border-[#2B3440] bg-[#161C24] text-[#CBD5E1] hover:border-[#D99B26] hover:text-white"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClick();
+                        setActiveMenu("customize");
+                      }}
+                      className="border border-[#2E3744] bg-[#151C24] px-2.5 py-2.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FBBF24] hover:border-[#D99B26]"
+                    >
+                      Change
+                    </button>
+                  </>
+                );
               })()}
-              <button
-                type="button"
-                onClick={() => {
-                  playClick();
-                  setActiveMenu("customize");
-                }}
-                className="border border-[#2E3744] bg-[#151C24] px-2.5 py-2 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FBBF24] hover:border-[#D99B26]"
-              >
-                All {CHARACTER_ARCHETYPES.length} Avatars
-              </button>
             </div>
           </div>
 
