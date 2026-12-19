@@ -227,25 +227,12 @@ function buildInPlaceClip(sourceClip, targetName, pinHorizontalHips = false) {
   return clip;
 }
 
-function CharacterStandIn({ isHostile = false, outfitHex = "#4A5842", scale = 1 }) {
-  const bodyColor = isHostile ? "#7F1D1D" : outfitHex || "#4A5842";
+function CharacterStandIn({ isHostile = false, scale = 1 }) {
   return (
     <group scale={scale}>
-      <mesh position={[0, 1.56, 0]}>
-        <sphereGeometry args={[0.13, 10, 10]} />
-        <meshStandardMaterial color="#D6A582" roughness={0.75} />
-      </mesh>
-      <mesh position={[0, 1.08, 0]}>
-        <capsuleGeometry args={[0.21, 0.56, 4, 8]} />
-        <meshStandardMaterial color={bodyColor} roughness={0.8} />
-      </mesh>
-      <mesh position={[-0.11, 0.42, 0]}>
-        <capsuleGeometry args={[0.08, 0.62, 4, 6]} />
-        <meshStandardMaterial color="#1E242C" roughness={0.85} />
-      </mesh>
-      <mesh position={[0.11, 0.42, 0]}>
-        <capsuleGeometry args={[0.08, 0.62, 4, 6]} />
-        <meshStandardMaterial color="#1E242C" roughness={0.85} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]}>
+        <ringGeometry args={[0.28, 0.36, 24]} />
+        <meshBasicMaterial color={isHostile ? "#EF4444" : "#FBBF24"} transparent opacity={0.7} side={THREE.DoubleSide} />
       </mesh>
     </group>
   );
@@ -327,7 +314,7 @@ const CharacterModelInner = memo(function CharacterModelInner({
   const isFemale = !isHostile && archInfo.gender === "Female";
   const modelUrl = isHostile ? HOSTILE_MODEL_URL : archInfo.modelUrl;
 
-  const gltf = useGLTF(modelUrl);
+  const gltf = useGLTF(modelUrl, "/draco/");
 
   const {
     clonedScene,
