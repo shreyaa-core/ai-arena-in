@@ -14,9 +14,18 @@ if (hasProdSecretsIssue()) {
 const app = createApp();
 const server = http.createServer(app);
 
+const allowedOrigins = new Set(
+  [env.clientOrigin, "http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:5174", "http://localhost:4173"].filter(Boolean),
+);
+
 const io = new SocketServer(server, {
   cors: {
-    origin: [env.clientOrigin, "http://localhost:5173", "http://127.0.0.1:5173"],
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.has(origin) || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, true);
+    },
     credentials: true,
   },
 });

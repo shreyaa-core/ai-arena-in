@@ -136,8 +136,22 @@ function ArenaSimulation({
   combatActionsRef,
   multiplayerRoom,
   remotePlayers,
+  serverZoneRadius = null,
+  serverPlayerVitals = null,
 }) {
   const { camera, gl } = useThree();
+  const remotePlayersRef = useRef(remotePlayers);
+  remotePlayersRef.current = remotePlayers;
+  const initialSpawn = useMemo(() => {
+    if (!multiplayerRoom?.players) return [0, 0.2, 20];
+    const me = multiplayerRoom.players.find((p) => p.socketId === getSocket().id);
+    if (me?.pos) return [me.pos.x, Math.max(0.2, me.pos.y || 0.2), me.pos.z];
+    return [0, 0.2, 20];
+  }, []);
+  const myTeam = useMemo(() => {
+    if (!multiplayerRoom?.players) return "ALPHA";
+    return multiplayerRoom.players.find((p) => p.socketId === getSocket().id)?.squadTeam || "ALPHA";
+  }, [multiplayerRoom?.players]);
   const rigidRef = useRef(null);
   const playerVisualRef = useRef(null);
 
@@ -603,17 +617,40 @@ function ArenaSimulation({
       const scopeDefNow = scopeById(activeScopeIdRef.current);
       const effectiveWeapon = isScopedNow ? { ...weapon, spread: weapon.spread * scopeDefNow.spreadFactor } : weapon;
       const muzzleOrigin = new THREE.Vector3(pos.x, pos.y + (isCrouch ? 1.0 : 1.42), pos.z);
+      const remoteTargets = (remotePlayersRef.current || [])
+        .filter((rp) => rp.alive !== false && (mode !== "squad" || rp.squadTeam !== myTeam))
+        .map((rp) => ({
+          id: `remote:${rp.socketId}`,
+          socketId: rp.socketId,
+          x: rp.pos?.x || 0,
+          y: rp.pos?.y || 0,
+          z: rp.pos?.z || 0,
+          alive: true,
+          isRemotePlayer: true,
+        }));
       const { tracers: shotTracers, hits } = evaluateWeaponShot({
         weapon: effectiveWeapon,
         origin: muzzleOrigin,
         yaw: yawRef.current,
         pitch: pitchRef.current,
-        enemies: enemiesRef.current,
+        enemies: [...enemiesRef.current, ...remoteTargets],
         damageMultiplier,
       });
 
       if (hits.length > 0) {
+        let localEnemyHit = false;
         for (const { enemy: struckEnemy, totalDamage } of hits) {
+          if (struckEnemy.isRemotePlayer) {
+            if (multiplayerRoom?.code) {
+              getSocket().emit("player:hit", {
+                code: multiplayerRoom.code,
+                targetSocketId: struckEnemy.socketId,
+                damage: Math.round(totalDamage),
+              });
+            }
+            continue;
+          }
+          localEnemyHit = true;
           struckEnemy.hp = Math.max(0, struckEnemy.hp - totalDamage);
           struckEnemy.hitFlashUntil = now + 220;
           struckEnemy.animState = struckEnemy.hp <= 0 ? "defeat" : "hit";
@@ -633,7 +670,7 @@ function ArenaSimulation({
         }
         playHitmarker();
         onHitEnemy?.();
-        setEnemyRenderList([...enemiesRef.current]);
+        if (localEnemyHit) setEnemyRenderList([...enemiesRef.current]);
       }
 
       setTracers((prev) => [
@@ -1108,9 +1145,23 @@ function ArenaSimulation({
       });
     }
 
-    // 3. Shrinking Containment Zone Perimeter (all combat modes outside Training Ground)
+    // 3. Shrinking Containment Zone Perimeter (server-synced in multiplayer rooms)
+    if (typeof serverZoneRadius === "number" && multiplayerRoom?.code) {
+      gs.zoneRadius = serverZoneRadius;
+    }
+    if (serverPlayerVitals && multiplayerRoom?.code && !gs.ended) {
+      gs.hp = Math.min(gs.hp, serverPlayerVitals.hp);
+      gs.shield = Math.min(gs.shield, serverPlayerVitals.shield);
+      if (serverPlayerVitals.alive === false) {
+        gs.hp = 0;
+        gs.ended = true;
+        onMatchEnd({ won: false, reason: "Eliminated by rival operator in multiplayer room", kills: gs.kills, hp: 0 });
+      }
+    }
     if (mode !== "training-ground") {
-      gs.zoneRadius = Math.max(16, gs.zoneRadius - 0.38 * dt);
+      if (!(multiplayerRoom?.code && typeof serverZoneRadius === "number")) {
+        gs.zoneRadius = Math.max(16, gs.zoneRadius - 0.38 * dt);
+      }
       if (zoneWallRef.current) {
         zoneWallRef.current.scale.set(gs.zoneRadius, 1, gs.zoneRadius);
       }
@@ -1237,13 +1288,17 @@ function ArenaSimulation({
     }
 
     // 5. Sync Multiplayer Position cleanly
-    if (multiplayerRoom?.code && now - gs.netTimer > 110) {
+    if (multiplayerRoom?.code && now - gs.netTimer > 100) {
       gs.netTimer = now;
       getSocket().emit("player:state", {
         code: multiplayerRoom.code,
         pos: { x: pos.x, y: pos.y, z: pos.z },
-        rotY: yawRef.current,
+        rotY: bodyYawRef.current,
         animState: animStateRef.current,
+        weaponId: gs.activeWeaponId,
+        avatarTop: loadout.avatarTop || "original",
+        isAiming: isScopedNow,
+        isShooting: isFiringNow,
       });
     }
 
@@ -1350,7 +1405,7 @@ function ArenaSimulation({
       {/* Physics Player Capsule (friction=0 for zero snagging on walls/ramps) */}
       <RigidBody
         ref={rigidRef}
-        position={[0, 0.2, 20]}
+        position={initialSpawn}
         colliders={false}
         enabledRotations={[false, false, false]}
         mass={1}
@@ -1360,7 +1415,7 @@ function ArenaSimulation({
       </RigidBody>
 
       {/* Player Real Rigged 3D Human Character */}
-      <group ref={playerVisualRef} position={[0, 0, 20]}>
+      <group ref={playerVisualRef} position={initialSpawn}>
         <CharacterModel
           archetype={loadout.characterArchetype}
           animState={playerAnim}
@@ -1398,15 +1453,26 @@ function ArenaSimulation({
       ))}
 
       {/* Remote Authoritative Multiplayer Operators */}
-      {remotePlayers.map((rp) => (
-        <group key={rp.socketId} position={[rp.pos?.x || 0, rp.pos?.y || 0, rp.pos?.z || 0]} rotation={[0, rp.rotY || 0, 0]}>
-          <CharacterModel
-            archetype={rp.archetype || "female-sentinel"}
-            animState={rp.animState || "idle"}
-            outfitHex="#38BDF8"
-          />
-        </group>
-      ))}
+      {remotePlayers.map((rp) => {
+        const isAlly = mode === "squad" && rp.squadTeam === myTeam;
+        return (
+          <group
+            key={rp.socketId}
+            position={[rp.pos?.x || 0, rp.pos?.y || 0, rp.pos?.z || 0]}
+            rotation={[0, rp.rotY ?? Math.PI, 0]}
+          >
+            <CharacterModel
+              archetype={rp.archetype || "female-sentinel"}
+              animState={rp.alive === false ? "defeat" : rp.animState || "idle"}
+              avatarTop={rp.avatarTop || "original"}
+              weaponId={rp.weaponId || "weapon-mk18"}
+              isAiming={Boolean(rp.isAiming)}
+              isShooting={Boolean(rp.isShooting)}
+              outfitHex={isAlly ? "#2563EB" : "#991B1B"}
+            />
+          </group>
+        );
+      })}
 
       {/* Ballistic Tracer Streaks & Melee Strike Arcs */}
       {tracers.map((t) => (

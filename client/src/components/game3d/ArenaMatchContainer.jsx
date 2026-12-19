@@ -35,7 +35,7 @@ export function ArenaMatchContainer() {
     settings,
     activeMission,
     multiplayerRoom,
-    setMultiplayerRoom,
+    leaveMultiplayerRoom,
     setScreen,
     recordMatchOutcome,
     applyRewardDelta,
@@ -75,7 +75,13 @@ export function ArenaMatchContainer() {
   const [challengeToast, setChallengeToast] = useState("");
   const [matchResult, setMatchResult] = useState(null);
   const [matchRunKey, setMatchRunKey] = useState(0);
-  const [remotePlayers, setRemotePlayers] = useState([]);
+  const [remotePlayers, setRemotePlayers] = useState(() => {
+    if (!multiplayerRoom?.players) return [];
+    const sock = getSocket();
+    return multiplayerRoom.players.filter((p) => p.socketId !== sock.id);
+  });
+  const [serverZoneRadius, setServerZoneRadius] = useState(null);
+  const [serverPlayerVitals, setServerPlayerVitals] = useState(null);
   const combatActionsRef = useRef(null);
 
   useEffect(() => {
@@ -141,25 +147,54 @@ export function ArenaMatchContainer() {
   useEffect(() => {
     if (!multiplayerRoom?.code) return;
     const sock = getSocket();
+    setRemotePlayers((multiplayerRoom.players || []).filter((p) => p.socketId !== sock.id));
+
     const onRoomUpdate = (room) => {
+      if (!room) return;
       setRemotePlayers((room.players || []).filter((p) => p.socketId !== sock.id));
+      const me = (room.players || []).find((p) => p.socketId === sock.id);
+      if (me) {
+        setServerPlayerVitals({ hp: me.hp, shield: me.shield, alive: me.alive, kills: me.kills });
+      }
     };
     const onPlayerMoved = (mv) => {
       setRemotePlayers((prev) =>
-        prev.map((p) => (p.socketId === mv.socketId ? { ...p, pos: mv.pos, rotY: mv.rotY, animState: mv.animState } : p)),
+        prev.map((p) =>
+          p.socketId === mv.socketId
+            ? {
+                ...p,
+                pos: mv.pos,
+                rotY: mv.rotY,
+                animState: mv.animState,
+                weaponId: mv.weaponId || p.weaponId,
+                avatarTop: mv.avatarTop || p.avatarTop,
+                isAiming: Boolean(mv.isAiming),
+                isShooting: Boolean(mv.isShooting),
+              }
+            : p,
+        ),
       );
+    };
+    const onRoomZone = (z) => {
+      if (typeof z?.zoneRadius === "number") setServerZoneRadius(z.zoneRadius);
     };
     const onRoomEvent = (ev) => {
       if (ev?.type === "task_unlocked") {
         setChallengeToast(`${ev.alias} authorized ${ev.taskType}`);
+        setTimeout(() => setChallengeToast(""), 3200);
+      } else if (ev?.type === "player_eliminated") {
+        setChallengeToast(`${ev.attackerAlias} eliminated ${ev.targetAlias}`);
+        setTimeout(() => setChallengeToast(""), 3200);
       }
     };
     sock.on("room:update", onRoomUpdate);
     sock.on("player:moved", onPlayerMoved);
+    sock.on("room:zone", onRoomZone);
     sock.on("room:event", onRoomEvent);
     return () => {
       sock.off("room:update", onRoomUpdate);
       sock.off("player:moved", onPlayerMoved);
+      sock.off("room:zone", onRoomZone);
       sock.off("room:event", onRoomEvent);
     };
   }, [multiplayerRoom?.code]);
@@ -258,6 +293,8 @@ export function ArenaMatchContainer() {
           combatActionsRef={combatActionsRef}
           multiplayerRoom={multiplayerRoom}
           remotePlayers={remotePlayers}
+          serverZoneRadius={serverZoneRadius}
+          serverPlayerVitals={serverPlayerVitals}
         />
       </MatchViewportGuard>
 
@@ -306,7 +343,7 @@ export function ArenaMatchContainer() {
             updateSettings({ touchControls: next });
           }}
           onExitMatch={() => {
-            setMultiplayerRoom(null);
+            leaveMultiplayerRoom();
             setScreen("lobby");
           }}
         />
@@ -359,7 +396,13 @@ export function ArenaMatchContainer() {
             </div>
 
             <div className="mt-5 flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setScreen("lobby")}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  leaveMultiplayerRoom();
+                  setScreen("lobby");
+                }}
+              >
                 Return to Lobby
               </Button>
               <Button

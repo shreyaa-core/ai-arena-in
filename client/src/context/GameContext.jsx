@@ -1,5 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { api } from "../services/apiClient.js";
+import { ensureSocketConnected, getSocket } from "../services/socketService.js";
 import { configureAudioSettings } from "../utils/audio3d.js";
 
 const GameContext = createContext(null);
@@ -97,7 +99,21 @@ export function GameProvider({ children }) {
   });
   const [activeMission, setActiveMission] = useState(null);
   const [multiplayerRoom, setMultiplayerRoom] = useState(null);
+  const [socketStatus, setSocketStatus] = useState("disconnected"); // disconnected | connecting | connected | offline
+  const [inviteRoomCode, setInviteRoomCode] = useState("");
   const [lastMatchSummary, setLastMatchSummary] = useState(null);
+  const screenRef = useRef(screen);
+  screenRef.current = screen;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const code = (params.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+    if (code) {
+      setInviteRoomCode(code);
+      setActiveMenu("multiplayer");
+    }
+  }, []);
 
   useEffect(() => {
     configureAudioSettings(settings);
@@ -173,6 +189,68 @@ export function GameProvider({ children }) {
     [selectedMode],
   );
 
+  const connectMultiplayer = useCallback(async () => {
+    setSocketStatus("connecting");
+    try {
+      const sock = await ensureSocketConnected(4000);
+      setSocketStatus(sock.connected ? "connected" : "offline");
+      return sock;
+    } catch {
+      setSocketStatus("offline");
+      return null;
+    }
+  }, []);
+
+  const leaveMultiplayerRoom = useCallback(() => {
+    const sock = getSocket();
+    if (sock.connected && multiplayerRoom?.code) {
+      sock.emit("room:leave", { code: multiplayerRoom.code });
+    }
+    setMultiplayerRoom(null);
+  }, [multiplayerRoom?.code]);
+
+  useEffect(() => {
+    const sock = getSocket();
+    const onConnect = () => setSocketStatus("connected");
+    const onDisconnect = () => {
+      setSocketStatus("disconnected");
+    };
+    const onRoomUpdate = (room) => {
+      if (!room) return;
+      setMultiplayerRoom(room);
+      if (room.status === "active" && screenRef.current !== "playing") {
+        launchMatch(room.mode);
+      }
+    };
+    const onRoomStarted = (room) => {
+      if (!room) return;
+      setMultiplayerRoom(room);
+      if (screenRef.current !== "playing") {
+        launchMatch(room.mode);
+      }
+    };
+    const onRoomKicked = (payload) => {
+      setMultiplayerRoom(null);
+      toast.error(payload?.reason || "Removed from room by host.");
+      if (screenRef.current === "playing") {
+        setScreen("lobby");
+      }
+    };
+
+    sock.on("connect", onConnect);
+    sock.on("disconnect", onDisconnect);
+    sock.on("room:update", onRoomUpdate);
+    sock.on("room:started", onRoomStarted);
+    sock.on("room:kicked", onRoomKicked);
+    return () => {
+      sock.off("connect", onConnect);
+      sock.off("disconnect", onDisconnect);
+      sock.off("room:update", onRoomUpdate);
+      sock.off("room:started", onRoomStarted);
+      sock.off("room:kicked", onRoomKicked);
+    };
+  }, [launchMatch]);
+
   const recordMatchOutcome = useCallback(
     async (summary) => {
       setLastMatchSummary(summary);
@@ -244,6 +322,11 @@ export function GameProvider({ children }) {
         activeMission,
         multiplayerRoom,
         setMultiplayerRoom,
+        socketStatus,
+        connectMultiplayer,
+        leaveMultiplayerRoom,
+        inviteRoomCode,
+        setInviteRoomCode,
         lastMatchSummary,
         setLastMatchSummary,
         launchMatch,

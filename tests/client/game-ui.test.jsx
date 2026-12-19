@@ -122,4 +122,16 @@ describe("AI Arena 3D Lobby, Customization & Match HUD", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Return to Lobby/i }));
     expect(await screen.findByRole("button", { name: /Play Solo Survival/i })).toBeInTheDocument();
   });
+
+  it("opens Multiplayer Rooms modal with Create, Join Code, and Open Public Rooms sections", async () => {
+    localStorage.clear();
+    render(<App />);
+
+    fireEvent.click(screen.getByRole("button", { name: /^Rooms$/i }));
+    expect(await screen.findByText(/Create Combat Room/i)).toBeInTheDocument();
+    expect(screen.getByText(/Join Existing Room/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Create Room/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Quick Matchmake/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Join Code/i })).toBeInTheDocument();
+  });
 });

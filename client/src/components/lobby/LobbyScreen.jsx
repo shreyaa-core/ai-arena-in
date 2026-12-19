@@ -1,8 +1,9 @@
 import React, { Suspense, lazy, useRef, useState } from "react";
-import { Play, Settings, Shield, Sliders, Trophy, User, Briefcase, Target, Keyboard, Gamepad2 } from "lucide-react";
+import { Play, Settings, Shield, Sliders, Trophy, User, Briefcase, Target, Keyboard, Gamepad2, Users } from "lucide-react";
 import { CHARACTER_ARCHETYPES, GAME_MODES, armorById, outfitById, scopeById, weaponById } from "../../data/armory.js";
 import { useGame } from "../../context/GameContext.jsx";
 import { playClick } from "../../utils/audio3d.js";
+import { getSocket } from "../../services/socketService.js";
 import { TouchLobbyOverlay, useIsTouchEnabled } from "../game3d/TouchNavControls.jsx";
 import { Button } from "../ui/button.jsx";
 import { LobbyModals } from "./LobbyModals.jsx";
@@ -62,7 +63,19 @@ export function LobbyScreen() {
 
   const handlePlay = () => {
     playClick();
-    if (["battle-royale", "squad", "ranked"].includes(selectedMode) && !multiplayerRoom) {
+    if (multiplayerRoom?.code) {
+      const sock = getSocket();
+      if (multiplayerRoom.hostSocketId === sock.id) {
+        sock.emit("room:start", { code: multiplayerRoom.code }, (res) => {
+          if (res?.ok) launchMatch(res.room.mode);
+          else setActiveMenu("multiplayer");
+        });
+      } else {
+        setActiveMenu("multiplayer");
+      }
+      return;
+    }
+    if (["battle-royale", "squad", "ranked"].includes(selectedMode)) {
       setActiveMenu("multiplayer");
       return;
     }
@@ -133,6 +146,17 @@ export function LobbyScreen() {
               </Button>
               <Button variant="ghost" size="sm" className="px-2.5 whitespace-nowrap" onClick={() => { playClick(); setActiveMenu("missions"); }}>
                 <Target className="h-3.5 w-3.5" /> Missions
+              </Button>
+              <Button
+                variant={multiplayerRoom ? "default" : "ghost"}
+                size="sm"
+                className="px-2.5 whitespace-nowrap"
+                onClick={() => { playClick(); setActiveMenu("multiplayer"); }}
+              >
+                <Users className="h-3.5 w-3.5" />
+                {multiplayerRoom
+                  ? `Room ${multiplayerRoom.code} (${multiplayerRoom.players?.length || 1}/${multiplayerRoom.maxPlayers || 6})`
+                  : "Rooms"}
               </Button>
               <Button variant="ghost" size="sm" className="px-2.5 whitespace-nowrap" onClick={() => { playClick(); setActiveMenu("inventory"); }}>
                 <Briefcase className="h-3.5 w-3.5" /> Inventory

@@ -17,6 +17,7 @@ import { api } from "../../services/apiClient.js";
 import { getSocket } from "../../services/socketService.js";
 import { Button } from "../ui/button.jsx";
 import { Input } from "../ui/input.jsx";
+import { MultiplayerRoomPanel } from "./MultiplayerRoomPanel.jsx";
 
 function ModalFrame({ title, subtitle, onClose, children }) {
   return (
@@ -738,67 +739,13 @@ export function LobbyModals() {
   }
 
   if (activeMenu === "multiplayer") {
-    const createRoom = (isPrivate = false) => {
-      const sock = getSocket();
-      sock.emit("room:create", { alias: profile.alias, userId: authUser?.id || null, mode: selectedMode, isPrivate, archetype: loadout.characterArchetype }, (res) => {
-        if (res?.ok) setMultiplayerRoom(res.room);
-      });
-    };
-    const joinRoom = () => {
-      const sock = getSocket();
-      sock.emit("room:join", { code: roomCodeInput, alias: profile.alias, userId: authUser?.id || null, archetype: loadout.characterArchetype }, (res) => {
-        if (!res?.ok) {
-          toast.error(res?.error || "Unable to join room");
-          return;
-        }
-        setMultiplayerRoom(res.room);
-      });
-    };
-    const matchmake = () => {
-      const sock = getSocket();
-      sock.emit("room:matchmake", { alias: profile.alias, userId: authUser?.id || null, mode: selectedMode, archetype: loadout.characterArchetype }, (res) => {
-        if (res?.ok) {
-          setMultiplayerRoom(res.room);
-        } else {
-          createRoom(false);
-        }
-      });
-    };
-
     return (
-      <ModalFrame title="Multiplayer Staging" subtitle={`Mode: ${selectedMode} · Authoritative Room Capacity: Up to 6 Players`} onClose={close}>
-        {!multiplayerRoom ? (
-          <div className="space-y-4">
-            <div className="flex flex-wrap gap-2">
-              <Button variant="hero" onClick={matchmake}><Users className="h-4 w-4" /> Quick Matchmake</Button>
-              <Button variant="outline" onClick={() => createRoom(true)}>Create Private Room</Button>
-            </div>
-            <div className="flex gap-2">
-              <Input value={roomCodeInput} onChange={(e) => setRoomCodeInput(e.target.value.toUpperCase())} placeholder="Enter 6-character Room Code" />
-              <Button variant="default" onClick={joinRoom}>Join</Button>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between border border-[#2C3542] bg-[#141A21] p-3">
-              <div>
-                <div className="font-mono text-xs text-[#8F9AA8]">ROOM CODE</div>
-                <div className="font-mono text-xl font-bold text-[#D99B26]">{multiplayerRoom.code}</div>
-              </div>
-              <Button variant="hero" onClick={() => { getSocket().emit("room:start", { code: multiplayerRoom.code }); launchMatch(selectedMode); }}>
-                Deploy Match
-              </Button>
-            </div>
-            <div className="space-y-1.5">
-              {multiplayerRoom.players.map((p) => (
-                <div key={p.socketId} className="flex justify-between border border-[#232B36] bg-[#161C24] px-3 py-2 text-xs">
-                  <span className="font-bold text-white">{p.alias}</span>
-                  <span className="font-mono text-[#94A3B8]">{p.squadTeam}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+      <ModalFrame
+        title="Multiplayer Rooms"
+        subtitle={`Create, Browse & Join Live Rooms · Up to 6 Players`}
+        onClose={close}
+      >
+        <MultiplayerRoomPanel />
       </ModalFrame>
     );
   }
