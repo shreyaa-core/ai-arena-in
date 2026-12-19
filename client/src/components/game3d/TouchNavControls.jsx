@@ -7,10 +7,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crosshair, Move, ShieldAlert
 export function useIsTouchEnabled(preference = "auto") {
   const [detectedTouch, setDetectedTouch] = useState(() => {
     if (typeof window === "undefined") return false;
-    return (
-      (navigator.maxTouchPoints || 0) > 0 ||
-      Boolean(window.matchMedia?.("(pointer: coarse)")?.matches)
-    );
+    return Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
   });
 
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef } from "react";
+import React, { Suspense, memo, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
@@ -213,11 +213,56 @@ function buildInPlaceClip(sourceClip, targetName, pinHorizontalHips = false) {
   return clip;
 }
 
+function CharacterStandIn({ isHostile = false, outfitHex = "#4A5842", scale = 1 }) {
+  const bodyColor = isHostile ? "#7F1D1D" : outfitHex || "#4A5842";
+  return (
+    <group scale={scale}>
+      <mesh position={[0, 1.56, 0]}>
+        <sphereGeometry args={[0.13, 10, 10]} />
+        <meshStandardMaterial color="#D6A582" roughness={0.75} />
+      </mesh>
+      <mesh position={[0, 1.08, 0]}>
+        <capsuleGeometry args={[0.21, 0.56, 4, 8]} />
+        <meshStandardMaterial color={bodyColor} roughness={0.8} />
+      </mesh>
+      <mesh position={[-0.11, 0.42, 0]}>
+        <capsuleGeometry args={[0.08, 0.62, 4, 6]} />
+        <meshStandardMaterial color="#1E242C" roughness={0.85} />
+      </mesh>
+      <mesh position={[0.11, 0.42, 0]}>
+        <capsuleGeometry args={[0.08, 0.62, 4, 6]} />
+        <meshStandardMaterial color="#1E242C" roughness={0.85} />
+      </mesh>
+    </group>
+  );
+}
+
+class CharacterErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidUpdate(prevProps) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.failed) {
+      this.setState({ failed: false });
+    }
+  }
+  render() {
+    if (this.state.failed) {
+      return this.props.fallback;
+    }
+    return this.props.children;
+  }
+}
+
 /**
  * Renders realistic Microsoft Rocketbox human avatars from Avatar Studio
  * with embedded mocap clips, modular outfits, ARKit expressions/blinking, and 2-bone weapon IK.
  */
-export const CharacterModel = memo(function CharacterModel({
+const CharacterModelInner = memo(function CharacterModelInner({
   archetype = "male-operator",
   animState = "idle",
   aimPitch = 0,
@@ -1045,5 +1090,16 @@ export const CharacterModel = memo(function CharacterModel({
         </group>
       </group>
     </group>
+  );
+});
+
+export const CharacterModel = memo(function CharacterModel(props) {
+  const standIn = <CharacterStandIn isHostile={props.isHostile} outfitHex={props.outfitHex} scale={props.scale} />;
+  return (
+    <CharacterErrorBoundary resetKey={`${props.archetype}-${props.isHostile}`} fallback={standIn}>
+      <Suspense fallback={standIn}>
+        <CharacterModelInner {...props} />
+      </Suspense>
+    </CharacterErrorBoundary>
   );
 });
