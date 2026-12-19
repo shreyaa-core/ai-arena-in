@@ -10,8 +10,10 @@ const PREFS_KEY = "ai_arena_ui_prefs_v3";
 
 const DEFAULT_LOADOUT = {
   characterArchetype: "male-operator",
-  skinTone: "#D6A582",
+  skinTone: "#FFFFFF",
   hairStyle: "tactical-short",
+  trouserColor: "#2E3138",
+  lobbyExpression: "confident",
   outfitId: "outfit-olive-recon",
   avatarTop: "original",
   primaryWeaponId: "weapon-mk18",

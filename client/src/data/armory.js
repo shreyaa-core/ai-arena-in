@@ -302,17 +302,34 @@ export const AVATAR_OUTFIT_STYLES = [
 ];
 
 export const SKIN_TONES = [
-  { id: "light", label: "Fair", hex: "#E4BDA3" },
-  { id: "warm", label: "Olive", hex: "#D6A582" },
-  { id: "tan", label: "Bronze", hex: "#AE7A58" },
-  { id: "deep", label: "Deep", hex: "#6F4832" },
+  { id: "natural", label: "Natural", hex: "#FFFFFF" },
+  { id: "light", label: "Fair", hex: "#FCE9DB" },
+  { id: "warm", label: "Olive", hex: "#F0CEB3" },
+  { id: "tan", label: "Bronze", hex: "#D2A07D" },
+  { id: "deep", label: "Deep", hex: "#9E6A4C" },
 ];
 
 export const HAIR_STYLES = [
-  { id: "tactical-short", label: "Tactical Cut", tint: "#1E242C" },
-  { id: "raven-tied", label: "Field Knot", tint: "#141619" },
-  { id: "ash-buzz", label: "Ash Crop", tint: "#64748B" },
-  { id: "copper-fade", label: "Russet Trim", tint: "#7C3F23" },
+  { id: "tactical-short", label: "Natural Hair", tint: "#FFFFFF" },
+  { id: "raven-tied", label: "Jet Black", tint: "#23272F" },
+  { id: "chestnut", label: "Chestnut", tint: "#7C4D30" },
+  { id: "ash-buzz", label: "Ash Grey", tint: "#9AA6B5" },
+  { id: "copper-fade", label: "Copper", tint: "#A8522E" },
+];
+
+export const TROUSER_COLORS = [
+  { id: "black", label: "Tactical Black", hex: "#2E3138" },
+  { id: "blue", label: "Navy Blue", hex: "#2C3E6B" },
+  { id: "olive", label: "Army Olive", hex: "#434E3C" },
+  { id: "khaki", label: "Desert Khaki", hex: "#7A6A53" },
+];
+
+export const LOBBY_EXPRESSIONS = [
+  { id: "confident", label: "Confident" },
+  { id: "neutral", label: "Neutral" },
+  { id: "smile", label: "Smile" },
+  { id: "serious", label: "Serious" },
+  { id: "victory", label: "Excited" },
 ];
 
 export const OUTFIT_CATALOG = [

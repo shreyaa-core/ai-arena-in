@@ -1420,6 +1420,9 @@ function ArenaSimulation({
           archetype={loadout.characterArchetype}
           animState={playerAnim}
           aimPitch={pitchRef.current}
+          skinTone={loadout.skinTone}
+          hairStyle={loadout.hairStyle}
+          trouserColor={loadout.trouserColor}
           avatarTop={loadout.avatarTop}
           outfitHex={outfit.primaryHex}
           accentHex={outfit.accentHex}

@@ -6,10 +6,12 @@ import {
   AVATAR_OUTFIT_STYLES,
   CHARACTER_ARCHETYPES,
   HAIR_STYLES,
+  LOBBY_EXPRESSIONS,
   MISSIONS_OPS,
   OUTFIT_CATALOG,
   SCOPE_CATALOG,
   SKIN_TONES,
+  TROUSER_COLORS,
   WEAPON_CATALOG,
 } from "../../data/armory.js";
 import { useGame } from "../../context/GameContext.jsx";
@@ -462,11 +464,11 @@ export function LobbyModals() {
 
   if (activeMenu === "customize") {
     return (
-      <ModalFrame title="Character & Equipment" subtitle="Operator Loadout Configuration" onClose={close}>
+      <ModalFrame title="Modify Your Character" subtitle={`Customizing ${profile.alias} · Live 3D Appearance & Loadout`} onClose={close}>
         <div className="space-y-5 text-sm">
           <div>
-            <p className="mb-2 font-mono text-xs uppercase text-[#8F9AA8]">Avatar Studio Characters ({CHARACTER_ARCHETYPES.length})</p>
-            <div className="grid max-h-64 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+            <p className="mb-2 font-mono text-xs uppercase text-[#8F9AA8]">Base Face &amp; Body Preset</p>
+            <div className="grid max-h-56 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
               {CHARACTER_ARCHETYPES.map((c) => (
                 <button
                   key={c.id}
@@ -490,23 +492,46 @@ export function LobbyModals() {
             </div>
           </div>
 
-          <div>
-            <p className="mb-2 font-mono text-xs uppercase text-[#8F9AA8]">Avatar Outfit Style</p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {AVATAR_OUTFIT_STYLES.map((st) => (
-                <button
-                  key={st.id}
-                  type="button"
-                  onClick={() => updateLoadout({ avatarTop: st.id })}
-                  className={`border px-3 py-2 text-xs font-semibold ${
-                    (loadout.avatarTop || "original") === st.id
-                      ? "border-[#D99B26] bg-[#3F4A3C] text-white"
-                      : "border-[#2B3440] bg-[#161C24] text-[#CBD5E1]"
-                  }`}
-                >
-                  {st.label}
-                </button>
-              ))}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <p className="mb-2 font-mono text-xs uppercase text-[#8F9AA8]">Outfit Style</p>
+              <div className="grid grid-cols-2 gap-2">
+                {AVATAR_OUTFIT_STYLES.map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => updateLoadout({ avatarTop: st.id })}
+                    className={`border px-3 py-2 text-xs font-semibold ${
+                      (loadout.avatarTop || "original") === st.id
+                        ? "border-[#D99B26] bg-[#3F4A3C] text-white"
+                        : "border-[#2B3440] bg-[#161C24] text-[#CBD5E1]"
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-2 font-mono text-xs uppercase text-[#8F9AA8]">Trouser Color</p>
+              <div className="grid grid-cols-2 gap-2">
+                {TROUSER_COLORS.map((tr) => (
+                  <button
+                    key={tr.id}
+                    type="button"
+                    onClick={() => updateLoadout({ trouserColor: tr.hex })}
+                    className={`flex items-center gap-2 border px-3 py-2 text-xs ${
+                      (loadout.trouserColor || "#2E3138") === tr.hex
+                        ? "border-[#D99B26] bg-[#242D38] text-white"
+                        : "border-[#2B3440] bg-[#161C24] text-[#CBD5E1]"
+                    }`}
+                  >
+                    <span className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/40" style={{ backgroundColor: tr.hex }} />
+                    {tr.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -531,21 +556,42 @@ export function LobbyModals() {
             </div>
 
             <div>
-              <p className="mb-2 font-mono text-xs uppercase text-[#8F9AA8]">Hair Style</p>
+              <p className="mb-2 font-mono text-xs uppercase text-[#8F9AA8]">Hair Color</p>
               <div className="flex flex-wrap gap-2">
                 {HAIR_STYLES.map((h) => (
                   <button
                     key={h.id}
                     type="button"
                     onClick={() => updateLoadout({ hairStyle: h.id })}
-                    className={`border px-3 py-1.5 text-xs ${
+                    className={`flex items-center gap-2 border px-3 py-1.5 text-xs ${
                       loadout.hairStyle === h.id ? "border-[#D99B26] bg-[#3F4A3C]" : "border-[#2B3440] bg-[#161C24]"
                     }`}
                   >
+                    <span className="h-3.5 w-3.5 rounded-full border border-white/40" style={{ backgroundColor: h.tint }} />
                     {h.label}
                   </button>
                 ))}
               </div>
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-2 font-mono text-xs uppercase text-[#8F9AA8]">Lobby Facial Expression</p>
+            <div className="flex flex-wrap gap-2">
+              {LOBBY_EXPRESSIONS.map((ex) => (
+                <button
+                  key={ex.id}
+                  type="button"
+                  onClick={() => updateLoadout({ lobbyExpression: ex.id })}
+                  className={`border px-3 py-1.5 text-xs ${
+                    (loadout.lobbyExpression || "confident") === ex.id
+                      ? "border-[#D99B26] bg-[#3F4A3C] text-white"
+                      : "border-[#2B3440] bg-[#161C24] text-[#CBD5E1]"
+                  }`}
+                >
+                  {ex.label}
+                </button>
+              ))}
             </div>
           </div>
 

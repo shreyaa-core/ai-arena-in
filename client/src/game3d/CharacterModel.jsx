@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
-import { HOSTILE_MODEL_URL, archetypeById, weaponById } from "../data/armory.js";
+import { HAIR_STYLES, HOSTILE_MODEL_URL, archetypeById, weaponById } from "../data/armory.js";
 
 const OUTFIT_PARTS = {
   original: ["Outfit_original", "Skin_original"],
@@ -23,6 +23,20 @@ const ARKIT_EXPRESSIONS = {
     browOuterUpRight: 0.28,
     eyeSquintLeft: 0.16,
     eyeSquintRight: 0.16,
+  },
+  smile: {
+    mouthSmileLeft: 0.65,
+    mouthSmileRight: 0.65,
+    cheekSquintLeft: 0.28,
+    cheekSquintRight: 0.28,
+    eyeSquintLeft: 0.14,
+    eyeSquintRight: 0.14,
+  },
+  serious: {
+    browDownLeft: 0.45,
+    browDownRight: 0.45,
+    mouthPressLeft: 0.35,
+    mouthPressRight: 0.35,
   },
   combat: {
     browDownLeft: 0.52,
@@ -266,6 +280,10 @@ const CharacterModelInner = memo(function CharacterModelInner({
   archetype = "male-operator",
   animState = "idle",
   aimPitch = 0,
+  skinTone = "#FFFFFF",
+  hairStyle = "tactical-short",
+  trouserColor = "#2E3138",
+  expression = "confident",
   outfitHex = "#4A5842",
   accentHex = "#D99B26",
   avatarTop = "original",
@@ -423,7 +441,7 @@ const CharacterModelInner = memo(function CharacterModelInner({
     };
   }, [gltf.scene, isHostile]);
 
-  // Apply modular outfit visibility & fabric-only tinting
+  // Apply modular outfit visibility & fabric / skin / hair / trouser tinting
   useEffect(() => {
     const hasFormal = Boolean(clonedScene.getObjectByName("Outfit_formal"));
     const hasShirt = Boolean(clonedScene.getObjectByName("Top_shirt"));
@@ -436,6 +454,11 @@ const CharacterModelInner = memo(function CharacterModelInner({
     const targetHex = isHostile ? "#7F1D1D" : outfitHex;
     _tintColor.set(targetHex || "#4A5842");
 
+    const hairObj = HAIR_STYLES.find((h) => h.id === hairStyle);
+    const hairTint = !isHostile && hairObj?.tint && hairObj.tint !== "#FFFFFF" ? new THREE.Color(hairObj.tint) : null;
+    const skinTint = !isHostile && skinTone && skinTone !== "#FFFFFF" ? new THREE.Color(skinTone) : null;
+    const trouserTint = new THREE.Color(isHostile ? "#2A2B30" : trouserColor || "#2E3138");
+
     clonedScene.traverse((child) => {
       if (!child.isMesh) return;
       const label = meshLabel(child);
@@ -445,8 +468,12 @@ const CharacterModelInner = memo(function CharacterModelInner({
       if (!child.userData.baseColor) return;
       child.material.color.copy(child.userData.baseColor);
 
-      if (label === "Trousers") {
-        child.material.color.multiply(new THREE.Color(isHostile ? "#2A2B30" : "#3A3B40"));
+      if (/^Hair/i.test(label)) {
+        if (hairTint) child.material.color.multiply(hairTint);
+      } else if (/^(Body|Skin)/i.test(label)) {
+        if (skinTint) child.material.color.multiply(skinTint);
+      } else if (label === "Trousers") {
+        child.material.color.multiply(trouserTint);
       } else if (!NOT_CLOTHES_RE.test(label)) {
         if (/^Top_/.test(label)) {
           child.material.color.multiply(_tintColor);
@@ -457,7 +484,7 @@ const CharacterModelInner = memo(function CharacterModelInner({
         }
       }
     });
-  }, [clonedScene, avatarTop, outfitHex, isHostile]);
+  }, [clonedScene, avatarTop, outfitHex, skinTone, hairStyle, trouserColor, isHostile]);
 
   // Bind embedded Rocketbox mocap clips directly (no FBX retargeting needed)
   useEffect(() => {
@@ -604,7 +631,7 @@ const CharacterModelInner = memo(function CharacterModelInner({
             ? "victory"
             : pw.aim > 0.3 || pw.sprint > 0.4 || isMelee
               ? "combat"
-              : "confident";
+              : expression || "confident";
       const exprTarget = ARKIT_EXPRESSIONS[exprKey] || ARKIT_EXPRESSIONS.neutral;
 
       let blink = 0;

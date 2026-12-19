@@ -37,6 +37,10 @@ function LobbyPatrolOperator({
   lobbyTouchRef = null,
   orbitRef = null,
   archetype,
+  skinTone,
+  hairStyle,
+  trouserColor,
+  expression,
   avatarTop,
   outfitHex,
   accentHex,
@@ -250,6 +254,10 @@ function LobbyPatrolOperator({
       <CharacterModel
         archetype={archetype}
         animState={animState}
+        skinTone={skinTone}
+        hairStyle={hairStyle}
+        trouserColor={trouserColor}
+        expression={expression}
         avatarTop={avatarTop}
         outfitHex={outfitHex}
         accentHex={accentHex}
@@ -380,6 +388,10 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
         lobbyTouchRef={lobbyTouchRef}
         orbitRef={orbitRef}
         archetype={loadout.characterArchetype}
+        skinTone={loadout.skinTone}
+        hairStyle={loadout.hairStyle}
+        trouserColor={loadout.trouserColor}
+        expression={loadout.lobbyExpression}
         avatarTop={loadout.avatarTop}
         outfitHex={outfit.primaryHex}
         accentHex={outfit.accentHex}
