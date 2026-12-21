@@ -502,7 +502,7 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
           <boxGeometry args={[2.4, 0.22, 34.2]} />
           <meshStandardMaterial color="#6D7A8A" roughness={0.75} />
         </mesh>
-        {[-8, 2, 10].map((dz, i) => (
+        {[-8, 1.5].map((dz, i) => (
           <mesh key={i} position={[-1.14, 1.35, dz]} castShadow>
             <boxGeometry args={[0.1, 2.5, 3.8]} />
             <meshStandardMaterial color="#FFFFFF" map={blueDoorTex} metalness={0.4} roughness={0.5} />
@@ -526,13 +526,13 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
         </mesh>
       </group>
 
-      {/* Right-Side AI ARENA Wall Sign + Left Watchtower Red 'A' Banner */}
-      <mesh position={[4.85, 2.35, -3.2]} rotation={[0, -Math.PI / 2, 0]}>
-        <planeGeometry args={[5.2, 2.4]} />
+      {/* Right-Side AI ARENA Wall Sign + Left Watchtower Red 'A' Banner (on clean brick bays) */}
+      <mesh position={[4.85, 2.35, -3.8]} rotation={[0, -Math.PI / 2, 0]}>
+        <planeGeometry args={[5.0, 2.3]} />
         <meshStandardMaterial map={billboardTex} emissive="#EF4444" emissiveMap={billboardTex} emissiveIntensity={0.35} roughness={0.32} />
       </mesh>
-      <mesh position={[-4.82, 2.8, -5.5]} rotation={[0, Math.PI / 2, 0]}>
-        <planeGeometry args={[1.45, 2.8]} />
+      <mesh position={[-4.82, 2.55, -2.5]} rotation={[0, Math.PI / 2, 0]}>
+        <planeGeometry args={[1.45, 2.7]} />
         <meshStandardMaterial map={bannerTex} side={2} roughness={0.6} />
       </mesh>
 
@@ -610,18 +610,18 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
       <ModKitProp name="SM_Barrel_Dented" position={[-4.25, 0, -4.9]} tintHex="#3B4656" />
       <ModKitProp name="SM_Pallet" position={[-4.15, 0, 0.4]} rotation={[0, 0.25, 0]} />
       <ModKitProp name="SM_Crate_Small" position={[-4.15, 0.12, 0.4]} rotation={[0, -0.3, 0]} tintHex="#4A5842" />
-      <ModKitProp name="SM_Crate_Large" position={[4.15, 0, -2.2]} rotation={[0, -0.2, 0]} tintHex="#4B5563" />
-      <ModKitProp name="SM_Barrel_Open" position={[4.3, 0, -3.5]} tintHex="#7F1D1D" />
-      <ModKitProp name="SM_Rubble_Pile" position={[4.2, 0, -5.2]} />
+      <ModKitProp name="SM_Crate_Large" position={[4.15, 0, 1.6]} rotation={[0, -0.2, 0]} tintHex="#4B5563" />
+      <ModKitProp name="SM_Barrel_Open" position={[4.3, 0, 0.35]} tintHex="#7F1D1D" />
+      <ModKitProp name="SM_Rubble_Pile" position={[4.2, 0, -5.8]} />
       <ModKitProp name="SM_Debris_Scatter" position={[-3.4, 0.01, -6.5]} />
       <ModKitProp name="SM_Floor_Hatch" position={[-2.2, 0.04, -4.5]} />
       <ModKitProp name="SM_Support_Column_3m" position={[-4.75, 0, -6.2]} />
-      <ModKitProp name="SM_Support_Column_3m" position={[4.75, 0, -4.2]} />
+      <ModKitProp name="SM_Support_Column_3m" position={[4.75, 0, -7.2]} />
       <ModKitProp name="SM_Vent_Wall" position={[-4.88, 2.35, -6.2]} rotation={[0, Math.PI / 2, 0]} />
       <ModKitProp name="SM_Sign_Wall" position={[-4.88, 2.25, 1.4]} rotation={[0, Math.PI / 2, 0]} tintHex="#D99B26" />
       <ModKitProp name="SM_Pipe_2m" position={[-4.82, 3.1, -6.2]} rotation={[0, Math.PI / 2, 0]} />
-      <ModKitProp name="SM_Vent_Wall" position={[4.88, 2.35, -3.0]} rotation={[0, -Math.PI / 2, 0]} />
-      <ModKitProp name="SM_Sign_Wall" position={[4.88, 2.25, -0.2]} rotation={[0, -Math.PI / 2, 0]} tintHex="#D99B26" />
+      <ModKitProp name="SM_Vent_Wall" position={[4.88, 2.35, -13.5]} rotation={[0, -Math.PI / 2, 0]} />
+      <ModKitProp name="SM_Sign_Wall" position={[4.88, 2.25, -15.2]} rotation={[0, -Math.PI / 2, 0]} tintHex="#D99B26" />
 
       {/* Single Active Hero Operator — User-Controlled (WASD/Arrows) + Autonomous Patrol & Gun Check */}
       <LobbyPatrolOperator
