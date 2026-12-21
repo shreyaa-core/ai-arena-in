@@ -20,6 +20,7 @@ import { getSocket } from "../../services/socketService.js";
 import { Button } from "../ui/button.jsx";
 import { Input } from "../ui/input.jsx";
 import { MultiplayerRoomPanel } from "./MultiplayerRoomPanel.jsx";
+import { HouseBuilderPanel } from "./HouseBuilderModal.jsx";
 
 function ModalFrame({ title, subtitle, onClose, children }) {
   return (
@@ -780,6 +781,18 @@ export function LobbyModals() {
     return (
       <ModalFrame title="Settings" subtitle="Navigations, Avatars, Audio, Graphics & Controls" onClose={close}>
         <SettingsPanel inMatch={false} onNavigate={(menu) => setActiveMenu(menu)} onClose={close} />
+      </ModalFrame>
+    );
+  }
+
+  if (activeMenu === "house") {
+    return (
+      <ModalFrame
+        title="My House & Coin Vault"
+        subtitle="Store your coins safely and build or upgrade your custom 3D house"
+        onClose={close}
+      >
+        <HouseBuilderPanel />
       </ModalFrame>
     );
   }

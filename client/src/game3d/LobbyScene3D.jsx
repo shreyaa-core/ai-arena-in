@@ -6,6 +6,7 @@ import { outfitById } from "../data/armory.js";
 import { CharacterModel } from "./CharacterModel.jsx";
 import { ModKitProp } from "./ModKitAssets.jsx";
 import { ShooterAssetProp } from "./ShooterLibAssets.jsx";
+import { HouseModel3D } from "./HouseModel3D.jsx";
 import {
   getArenaBillboardTexture,
   getAsphaltTexture,
@@ -425,7 +426,7 @@ function LobbyGrassField() {
   return <instancedMesh ref={meshRef} args={[bladeGeo, bladeMat, count]} receiveShadow />;
 }
 
-function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobbyTouchRef, orbitRef }) {
+function AlleyLandingStage({ loadout, houseState, keysRef, triggerRef, sprintToggleRef, lobbyTouchRef, orbitRef }) {
   const outfit = outfitById(loadout.outfitId);
 
   const brickTex = useMemo(() => getBrickTexture(6, 2), []);
@@ -594,7 +595,7 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
       <ShooterAssetProp name="k-city-industrial-building-a" position={[-15.5, 0, -28]} rotation={[0, 0.25, 0]} fitSize={10.5} tintHex="#6E7B8B" />
       <ShooterAssetProp name="k-city-commercial-building-a" position={[14.5, 0, -30]} rotation={[0, -0.3, 0]} fitSize={11.5} tintHex="#7B6B5A" />
       <ShooterAssetProp name="k-city-commercial-building-e" position={[2.5, 0, -38]} fitSize={12.0} tintHex="#5B6777" />
-      {[[-10, -24], [-8, -16], [9, -22], [11, -14], [4, -30], [-6, -34], [-9, 25], [-2.5, 29], [4.5, 27], [10.5, 24]].map(([tx, tz], i) => (
+      {[[-10, -24], [-8, -16], [9, -22], [11, -14], [4, -30], [-6, -34], [-9, 25], [10.5, 24]].map(([tx, tz], i) => (
         <ShooterAssetProp
           key={i}
           name={i % 3 === 0 ? "q-nature150-birchtree-1" : i % 2 === 0 ? "q-nature150-pinetree-2" : "q-nature150-pinetree-1"}
@@ -603,6 +604,11 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
           fitSize={8.4 + (i % 3) * 1.0}
         />
       ))}
+
+      {/* Player's Own Custom-Built 3D House in the Rear Grass Meadow */}
+      {houseState && (
+        <HouseModel3D houseState={houseState} position={[0, -0.02, 26.8]} rotation={[0, Math.PI, 0]} scale={0.95} />
+      )}
 
       {/* ModKit Industrial Outpost Props & Cover in Lobby Hangar Courtyard */}
       <ModKitProp name="SM_Crate_Stack" position={[-4.1, 0, -2.5]} rotation={[0, Math.PI / 2, 0]} />
@@ -651,6 +657,7 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
 
 export const LobbyScene3D = memo(function LobbyScene3D({
   loadout,
+  houseState = null,
   graphicsPreset = "high",
   controlsEnabled = true,
   lobbyActionsRef = null,
@@ -743,6 +750,7 @@ export const LobbyScene3D = memo(function LobbyScene3D({
         <Suspense fallback={null}>
           <AlleyLandingStage
             loadout={loadout}
+            houseState={houseState}
             keysRef={keysRef}
             triggerRef={triggerRef}
             sprintToggleRef={sprintToggleRef}

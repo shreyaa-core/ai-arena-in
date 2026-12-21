@@ -74,6 +74,8 @@ class ViewportErrorBoundary extends React.Component {
 export function LobbyScreen() {
   const {
     profile,
+    bankedCoins,
+    houseState,
     loadout,
     settings,
     updateSettings,
@@ -132,6 +134,7 @@ export function LobbyScreen() {
         >
           <LobbyScene3D
             loadout={loadout}
+            houseState={houseState}
             graphicsPreset={settings.graphicsPreset}
             controlsEnabled={!activeMenu}
             lobbyActionsRef={lobbyActionsRef}
@@ -219,13 +222,19 @@ export function LobbyScreen() {
 
           {/* Right Currency, Alerts & Avatar */}
           <div className="relative flex shrink-0 items-center gap-2">
-            <div className="flex items-center gap-1.5 border border-[#F2A900]/45 bg-[#121720]/85 px-2.5 py-1 font-mono text-xs font-bold text-white whitespace-nowrap">
+            <button
+              type="button"
+              onClick={() => { playClick(); setShowAlerts(false); setActiveMenu("house"); }}
+              title="Open Coin Vault & Build My House"
+              aria-label="Open Coin Vault and Build House"
+              className="flex items-center gap-1.5 border border-[#F2A900]/55 bg-[#121720]/85 px-2.5 py-1 font-mono text-xs font-bold text-white transition-colors hover:border-[#F2A900] hover:bg-[#1E2532] whitespace-nowrap"
+            >
               <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#F2A900] text-[10px] font-black text-[#0A0D12]">
                 ★
               </span>
-              <span>{profile.credits.toLocaleString()}</span>
+              <span>{(profile.credits + bankedCoins).toLocaleString()}</span>
               <Plus className="h-3 w-3 text-[#F2A900]" />
-            </div>
+            </button>
 
             <button
               type="button"
@@ -448,6 +457,13 @@ export function LobbyScreen() {
                 className="mt-2.5 flex w-full items-center justify-center gap-1.5 bg-[#F2A900] py-2 font-display text-xs font-black uppercase tracking-[0.12em] text-[#0B0E14] transition-colors hover:bg-[#FFC233]"
               >
                 <Settings className="h-3.5 w-3.5" /> Modify Loadout
+              </button>
+              <button
+                type="button"
+                onClick={() => { playClick(); setActiveMenu("house"); }}
+                className="mt-1.5 flex w-full items-center justify-center gap-1.5 border border-[#F2A900]/55 bg-[#121926]/90 py-1.5 font-display text-[11px] font-black uppercase tracking-[0.12em] text-[#FDE68A] transition-colors hover:border-[#F2A900] hover:bg-[#1E293B]"
+              >
+                <Home className="h-3.5 w-3.5 text-[#F2A900]" /> My House &amp; Vault
               </button>
             </div>
           </div>

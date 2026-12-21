@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { api } from "../services/apiClient.js";
 import { ensureSocketConnected, getSocket } from "../services/socketService.js";
 import { configureAudioSettings } from "../utils/audio3d.js";
+import { DEFAULT_HOUSE_STATE, YARD_SLOTS, getHousePart, getYardProp } from "../data/houseCatalog.js";
 
 const GameContext = createContext(null);
 
@@ -70,12 +71,25 @@ export function GameProvider({ children }) {
   const [authUser, setAuthUser] = useState(null);
   const [profile, setProfile] = useState({
     alias: saved.alias && saved.alias !== "Operator-01" ? saved.alias : "Veer-01",
-    level: 1,
-    xp: 0,
-    credits: 250,
+    level: Number.isFinite(saved.level) ? saved.level : 1,
+    xp: Number.isFinite(saved.xp) ? saved.xp : 0,
+    credits: Number.isFinite(saved.credits) ? saved.credits : 250,
     aeiScore: 0,
     aeiBand: "Recruit",
   });
+  const [bankedCoins, setBankedCoins] = useState(
+    Number.isFinite(saved.bankedCoins) ? saved.bankedCoins : 0,
+  );
+  const [lastDailyClaim, setLastDailyClaim] = useState(saved.lastDailyClaim || "");
+  const [houseState, setHouseState] = useState(() => ({
+    equipped: { ...DEFAULT_HOUSE_STATE.equipped, ...(saved.houseState?.equipped || {}) },
+    ownedPartIds: Array.isArray(saved.houseState?.ownedPartIds)
+      ? Array.from(new Set([...DEFAULT_HOUSE_STATE.ownedPartIds, ...saved.houseState.ownedPartIds]))
+      : [...DEFAULT_HOUSE_STATE.ownedPartIds],
+    yardProps: Array.isArray(saved.houseState?.yardProps)
+      ? saved.houseState.yardProps
+      : [...DEFAULT_HOUSE_STATE.yardProps],
+  }));
   const [loadout, setLoadout] = useState({ ...DEFAULT_LOADOUT, ...(saved.loadout || {}) });
   const [unlockedItemIds, setUnlockedItemIds] = useState(
     saved.unlockedItemIds || [
@@ -125,6 +139,12 @@ export function GameProvider({ children }) {
         PREFS_KEY,
         JSON.stringify({
           alias: profile.alias,
+          level: profile.level,
+          xp: profile.xp,
+          credits: profile.credits,
+          bankedCoins,
+          lastDailyClaim,
+          houseState,
           selectedMode,
           loadout,
           unlockedItemIds,
@@ -134,7 +154,7 @@ export function GameProvider({ children }) {
     } catch {
       // Ignore storage quota errors
     }
-  }, [settings, loadout, unlockedItemIds, profile.alias, selectedMode]);
+  }, [settings, loadout, unlockedItemIds, profile.alias, profile.level, profile.xp, profile.credits, bankedCoins, lastDailyClaim, houseState, selectedMode]);
 
   const refreshAccount = useCallback(async () => {
     try {
@@ -301,6 +321,138 @@ export function GameProvider({ children }) {
     });
   }, []);
 
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const dailyClaimedToday = lastDailyClaim === todayKey;
+
+  const depositCoins = useCallback((amount) => {
+    const req = Math.max(0, Math.floor(Number(amount) || 0));
+    if (req <= 0) return false;
+    let deposited = 0;
+    setProfile((prev) => {
+      deposited = Math.min(prev.credits, req);
+      if (deposited <= 0) return prev;
+      return { ...prev, credits: prev.credits - deposited };
+    });
+    if (deposited <= 0) {
+      toast.error("Not enough wallet coins to deposit.");
+      return false;
+    }
+    setBankedCoins((prev) => prev + deposited);
+    toast.success(`Stored ${deposited.toLocaleString()} coins in your Vault.`);
+    return true;
+  }, []);
+
+  const withdrawCoins = useCallback((amount) => {
+    const req = Math.max(0, Math.floor(Number(amount) || 0));
+    if (req <= 0) return false;
+    let withdrawn = 0;
+    setBankedCoins((prev) => {
+      withdrawn = Math.min(prev, req);
+      if (withdrawn <= 0) return prev;
+      return prev - withdrawn;
+    });
+    if (withdrawn <= 0) {
+      toast.error("No coins available in your Vault to withdraw.");
+      return false;
+    }
+    setProfile((prev) => ({ ...prev, credits: prev.credits + withdrawn }));
+    toast.success(`Withdrew ${withdrawn.toLocaleString()} coins to your wallet.`);
+    return true;
+  }, []);
+
+  const claimDailyCoins = useCallback(() => {
+    const day = new Date().toISOString().slice(0, 10);
+    if (lastDailyClaim === day) {
+      toast.info("Daily coins already claimed today. Come back tomorrow!");
+      return false;
+    }
+    const bonus = 150;
+    setLastDailyClaim(day);
+    setBankedCoins((prev) => prev + bonus);
+    toast.success(`+${bonus} Daily Coins stored in your Vault!`);
+    return true;
+  }, [lastDailyClaim]);
+
+  const buyOrEquipHousePart = useCallback(
+    (slot, partId) => {
+      const part = getHousePart(slot, partId);
+      if (!part) return false;
+      const alreadyOwned = houseState.ownedPartIds.includes(part.id);
+      if (alreadyOwned) {
+        setHouseState((prev) => ({
+          ...prev,
+          equipped: { ...prev.equipped, [slot]: part.id },
+        }));
+        toast.success(`Equipped ${part.name} on your house.`);
+        return true;
+      }
+      const totalAvailable = profile.credits + bankedCoins;
+      if (totalAvailable < part.cost) {
+        toast.error(`Need ${part.cost} coins (you have ${totalAvailable}).`);
+        return false;
+      }
+      const fromWallet = Math.min(profile.credits, part.cost);
+      const fromVault = part.cost - fromWallet;
+      if (fromWallet > 0) {
+        setProfile((prev) => ({ ...prev, credits: prev.credits - fromWallet }));
+      }
+      if (fromVault > 0) {
+        setBankedCoins((prev) => Math.max(0, prev - fromVault));
+      }
+      setHouseState((prev) => ({
+        ...prev,
+        ownedPartIds: Array.from(new Set([...prev.ownedPartIds, part.id])),
+        equipped: { ...prev.equipped, [slot]: part.id },
+      }));
+      toast.success(`Built ${part.name} for ${part.cost} coins!`);
+      return true;
+    },
+    [houseState.ownedPartIds, profile.credits, bankedCoins],
+  );
+
+  const buyYardProp = useCallback(
+    (propId) => {
+      const prop = getYardProp(propId);
+      if (!prop) return false;
+      if (houseState.yardProps.length >= YARD_SLOTS.length) {
+        toast.error("Yard is full! Remove an item first to place another.");
+        return false;
+      }
+      const totalAvailable = profile.credits + bankedCoins;
+      if (totalAvailable < prop.cost) {
+        toast.error(`Need ${prop.cost} coins (you have ${totalAvailable}).`);
+        return false;
+      }
+      const occupied = new Set(houseState.yardProps.map((p) => `${p.x}:${p.z}`));
+      const freeSlot = YARD_SLOTS.find((s) => !occupied.has(`${s.x}:${s.z}`)) || YARD_SLOTS[0];
+      const fromWallet = Math.min(profile.credits, prop.cost);
+      const fromVault = prop.cost - fromWallet;
+      if (fromWallet > 0) {
+        setProfile((prev) => ({ ...prev, credits: prev.credits - fromWallet }));
+      }
+      if (fromVault > 0) {
+        setBankedCoins((prev) => Math.max(0, prev - fromVault));
+      }
+      setHouseState((prev) => ({
+        ...prev,
+        yardProps: [
+          ...prev.yardProps,
+          { instanceId: `${propId}-${Date.now()}`, propId, x: freeSlot.x, z: freeSlot.z },
+        ],
+      }));
+      toast.success(`Placed ${prop.name} in your yard!`);
+      return true;
+    },
+    [houseState.yardProps, profile.credits, bankedCoins],
+  );
+
+  const removeYardProp = useCallback((instanceId) => {
+    setHouseState((prev) => ({
+      ...prev,
+      yardProps: prev.yardProps.filter((p) => p.instanceId !== instanceId),
+    }));
+  }, []);
+
   return (
     <GameContext.Provider
       value={{
@@ -315,6 +467,15 @@ export function GameProvider({ children }) {
         refreshAccount,
         profile,
         setProfile,
+        bankedCoins,
+        dailyClaimedToday,
+        depositCoins,
+        withdrawCoins,
+        claimDailyCoins,
+        houseState,
+        buyOrEquipHousePart,
+        buyYardProp,
+        removeYardProp,
         loadout,
         updateLoadout,
         unlockedItemIds,
