@@ -6,7 +6,15 @@ import { outfitById } from "../data/armory.js";
 import { CharacterModel } from "./CharacterModel.jsx";
 import { ModKitProp } from "./ModKitAssets.jsx";
 import { ShooterAssetProp } from "./ShooterLibAssets.jsx";
-import { getArenaBillboardTexture, getAsphaltTexture, getBannerTexture, getBrickTexture, getCorrugatedDoorTexture } from "./textures3d.js";
+import {
+  getArenaBillboardTexture,
+  getAsphaltTexture,
+  getBannerTexture,
+  getBrickTexture,
+  getCorrugatedDoorTexture,
+  getGrassMeadowTexture,
+  getTerrainBumpTexture,
+} from "./textures3d.js";
 
 const HERO_PATROL_ROUTE = [
   { x: -0.45, z: 0.2, pauseRotY: 0.28, holdSec: 1.8, action: "inspect", moveAnim: "run", moveSpeed: 2.25 },
@@ -270,11 +278,160 @@ function LobbyPatrolOperator({
   );
 }
 
+/**
+ * Lightweight single-draw-call GPU-instanced 3D grass clumps (splayed 3-blade
+ * clusters merged into one BufferGeometry) densely framing the courtyard curb
+ * and surrounding meadow so no flat green plane or spiky cones are visible.
+ */
+function buildGrassClumpGeometry() {
+  const blades = [
+    { rotY: 0.0, tiltZ: 0.32, tiltX: 0.14, h: 0.2, w: 0.08, x: -0.02, z: 0.0 },
+    { rotY: 2.1, tiltZ: 0.36, tiltX: -0.1, h: 0.17, w: 0.075, x: 0.025, z: 0.02 },
+    { rotY: 4.2, tiltZ: 0.28, tiltX: 0.18, h: 0.15, w: 0.07, x: 0.01, z: -0.025 },
+  ];
+  const positions = [];
+  const normals = [];
+  const vA = new THREE.Vector3();
+  const vB = new THREE.Vector3();
+  const vC = new THREE.Vector3();
+  const e1 = new THREE.Vector3();
+  const e2 = new THREE.Vector3();
+  const norm = new THREE.Vector3();
+  const mat = new THREE.Matrix4();
+  const euler = new THREE.Euler();
+  const quat = new THREE.Quaternion();
+  const pos = new THREE.Vector3();
+  const one = new THREE.Vector3(1, 1, 1);
+
+  for (const b of blades) {
+    euler.set(b.tiltX, b.rotY, b.tiltZ);
+    quat.setFromEuler(euler);
+    pos.set(b.x, 0, b.z);
+    mat.compose(pos, quat, one);
+
+    // Tapered triangular grass blade (wider base, soft pointed tip)
+    vA.set(-b.w * 0.5, 0, 0).applyMatrix4(mat);
+    vB.set(b.w * 0.5, 0, 0).applyMatrix4(mat);
+    vC.set(0, b.h, 0.03).applyMatrix4(mat);
+
+    e1.subVectors(vB, vA);
+    e2.subVectors(vC, vA);
+    norm.crossVectors(e1, e2).normalize();
+
+    positions.push(vA.x, vA.y, vA.z, vB.x, vB.y, vB.z, vC.x, vC.y, vC.z);
+    normals.push(norm.x, norm.y, norm.z, norm.x, norm.y, norm.z, norm.x, norm.y, norm.z);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+  return geo;
+}
+
+function LobbyGrassField() {
+  const meshRef = useRef(null);
+  const count = 2200;
+
+  const bladeGeo = useMemo(() => buildGrassClumpGeometry(), []);
+
+  const bladeMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: "#FFFFFF",
+        roughness: 0.9,
+        metalness: 0.0,
+        side: THREE.DoubleSide,
+      }),
+    [],
+  );
+
+  const tufts = useMemo(() => {
+    const palette = [
+      new THREE.Color("#3A6326"),
+      new THREE.Color("#48752E"),
+      new THREE.Color("#568436"),
+      new THREE.Color("#325621"),
+      new THREE.Color("#638E3A"),
+    ];
+    const seeded = (n) => {
+      const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+      return s - Math.floor(s);
+    };
+
+    const items = [];
+    for (let i = 0; i < count; i++) {
+      let x = 0;
+      let z = 0;
+      let scaleY = 1.0;
+
+      if (i < 1100) {
+        // Dense lush meadow carpet immediately behind the rear concrete curb
+        const spread = seeded(i * 3 + 2);
+        x = (seeded(i * 3 + 1) - 0.5) * 32;
+        z = 18.08 + spread * spread * 14;
+        scaleY = 0.65 + seeded(i * 3 + 3) * 0.85;
+      } else if (i < 1650) {
+        // Flanking grass strips outside the left & right brick walls
+        const side = i % 2 === 0 ? -1 : 1;
+        x = side * (7.1 + seeded(i * 3 + 4) * 14);
+        z = -34 + seeded(i * 3 + 5) * 56;
+        scaleY = 0.65 + seeded(i * 3 + 6) * 0.85;
+      } else if (i < 1950) {
+        // Curb-hugging dense low tufts right along the rear concrete seam
+        x = (seeded(i * 3 + 7) - 0.5) * 15.2;
+        z = 18.12 + seeded(i * 3 + 8) * 1.6;
+        scaleY = 0.5 + seeded(i * 3 + 9) * 0.7;
+      } else {
+        // Rear lawn edge behind the distant outpost compound
+        x = (seeded(i * 3 + 10) - 0.5) * 46;
+        z = -38 - seeded(i * 3 + 11) * 12;
+        scaleY = 0.7 + seeded(i * 3 + 12) * 0.9;
+      }
+
+      const scaleXZ = 0.85 + seeded(i * 7 + 2) * 1.35;
+      const rotY = seeded(i * 5 + 3) * Math.PI * 2;
+      const tiltX = (seeded(i * 5 + 4) - 0.5) * 0.18;
+      const tiltZ = (seeded(i * 5 + 5) - 0.5) * 0.18;
+      const color = palette[Math.floor(seeded(i * 11 + 1) * palette.length)];
+      items.push({ x, z, scaleXZ, scaleY, rotY, tiltX, tiltZ, color });
+    }
+    return items;
+  }, []);
+
+  useEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < tufts.length; i++) {
+      const t = tufts[i];
+      dummy.position.set(t.x, -0.02, t.z);
+      dummy.rotation.set(t.tiltX, t.rotY, t.tiltZ);
+      dummy.scale.set(t.scaleXZ, t.scaleY, t.scaleXZ);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      mesh.setColorAt(i, t.color);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [tufts]);
+
+  useEffect(() => {
+    return () => {
+      bladeGeo.dispose();
+      bladeMat.dispose();
+    };
+  }, [bladeGeo, bladeMat]);
+
+  return <instancedMesh ref={meshRef} args={[bladeGeo, bladeMat, count]} receiveShadow />;
+}
+
 function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobbyTouchRef, orbitRef }) {
   const outfit = outfitById(loadout.outfitId);
 
   const brickTex = useMemo(() => getBrickTexture(6, 2), []);
   const asphaltTex = useMemo(() => getAsphaltTexture(2, 12), []);
+  const meadowTex = useMemo(() => getGrassMeadowTexture(22, 22), []);
+  const terrainBump = useMemo(() => getTerrainBumpTexture(22, 22), []);
   const blueDoorTex = useMemo(() => getCorrugatedDoorTexture("#3685BD"), []);
   const bannerTex = useMemo(() => getBannerTexture(), []);
   const billboardTex = useMemo(() => getArenaBillboardTexture(), []);
@@ -300,10 +457,22 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
         <planeGeometry args={[14, 56]} />
         <meshStandardMaterial color={asphaltTex ? "#FFFFFF" : "#2E333B"} map={asphaltTex} roughness={0.92} />
       </mesh>
+      {/* Textured Meadow Grass Ground Plane + Instanced 3D Grass Tufts + Concrete Curb */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, -10]} receiveShadow>
-        <planeGeometry args={[80, 80]} />
-        <meshStandardMaterial color="#55803F" roughness={0.92} />
+        <planeGeometry args={[120, 120]} />
+        <meshStandardMaterial
+          color={meadowTex ? "#FFFFFF" : "#4A7334"}
+          map={meadowTex}
+          bumpMap={terrainBump}
+          bumpScale={0.14}
+          roughness={0.94}
+        />
       </mesh>
+      <mesh position={[0, 0.04, 18.0]} receiveShadow>
+        <boxGeometry args={[14.3, 0.12, 0.28]} />
+        <meshStandardMaterial color="#68727E" roughness={0.86} />
+      </mesh>
+      <LobbyGrassField />
 
       {/* Left Brick Garage Row with Concrete Parapet & Blue Doors */}
       <group position={[-6.0, 0, -12]}>
@@ -425,7 +594,7 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
       <ShooterAssetProp name="k-city-industrial-building-a" position={[-15.5, 0, -28]} rotation={[0, 0.25, 0]} fitSize={10.5} tintHex="#6E7B8B" />
       <ShooterAssetProp name="k-city-commercial-building-a" position={[14.5, 0, -30]} rotation={[0, -0.3, 0]} fitSize={11.5} tintHex="#7B6B5A" />
       <ShooterAssetProp name="k-city-commercial-building-e" position={[2.5, 0, -38]} fitSize={12.0} tintHex="#5B6777" />
-      {[[-10, -24], [-8, -16], [9, -22], [11, -14], [4, -30], [-6, -34]].map(([tx, tz], i) => (
+      {[[-10, -24], [-8, -16], [9, -22], [11, -14], [4, -30], [-6, -34], [-9, 25], [-2.5, 29], [4.5, 27], [10.5, 24]].map(([tx, tz], i) => (
         <ShooterAssetProp
           key={i}
           name={i % 3 === 0 ? "q-nature150-birchtree-1" : i % 2 === 0 ? "q-nature150-pinetree-2" : "q-nature150-pinetree-1"}

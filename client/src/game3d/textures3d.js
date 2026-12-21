@@ -74,29 +74,59 @@ export function getAsphaltTexture(repeatX = 2, repeatY = 18) {
 }
 
 export function getGrassMeadowTexture(repeatX = 36, repeatY = 36) {
-  const key = `meadow-sunlit-v4:${repeatX}:${repeatY}`;
+  const key = `meadow-sunlit-v5:${repeatX}:${repeatY}`;
   if (textureCache.has(key)) return textureCache.get(key);
   const tex = makeCanvas(512, (c, s) => {
-    // Lush sunlit meadow grass with rich olive shadow patches & tiny wildflower flecks
-    c.fillStyle = "#466B31";
+    // Base rich natural turf tone
+    c.fillStyle = "#3E622A";
     c.fillRect(0, 0, s, s);
-    for (let i = 0; i < 240; i++) {
-      c.fillStyle =
-        i % 3 === 0
-          ? "rgba(104, 146, 62, 0.34)"
-          : i % 3 === 1
-            ? "rgba(52, 82, 34, 0.38)"
-            : "rgba(92, 84, 52, 0.22)";
-      c.fillRect(Math.random() * s, Math.random() * s, 16 + Math.random() * 40, 12 + Math.random() * 28);
+
+    // Soft layered sunlight / shadow / dry-earth organic patches
+    for (let i = 0; i < 160; i++) {
+      const px = Math.random() * s;
+      const py = Math.random() * s;
+      const rad = 18 + Math.random() * 44;
+      const grad = c.createRadialGradient(px, py, 2, px, py, rad);
+      if (i % 3 === 0) {
+        grad.addColorStop(0, "rgba(108, 152, 62, 0.34)");
+        grad.addColorStop(1, "rgba(108, 152, 62, 0)");
+      } else if (i % 3 === 1) {
+        grad.addColorStop(0, "rgba(38, 66, 24, 0.42)");
+        grad.addColorStop(1, "rgba(38, 66, 24, 0)");
+      } else {
+        grad.addColorStop(0, "rgba(104, 88, 52, 0.22)");
+        grad.addColorStop(1, "rgba(104, 88, 52, 0)");
+      }
+      c.fillStyle = grad;
+      c.beginPath();
+      c.arc(px, py, rad, 0, Math.PI * 2);
+      c.fill();
     }
-    for (let i = 0; i < 4200; i++) {
-      const g = 74 + Math.floor(Math.random() * 58);
-      c.fillStyle = `rgb(${Math.floor(g * 0.72)},${g},${Math.floor(g * 0.42)})`;
-      c.fillRect(Math.random() * s, Math.random() * s, 3, 3);
+
+    // Crisp individual directional grass blade strokes for realistic turf grain
+    c.lineCap = "round";
+    for (let i = 0; i < 5200; i++) {
+      const x = Math.random() * s;
+      const y = Math.random() * s;
+      const len = 5 + Math.random() * 11;
+      const tilt = (Math.random() - 0.5) * 6;
+      const r = 56 + Math.floor(Math.random() * 58);
+      const g = 88 + Math.floor(Math.random() * 76);
+      const b = 32 + Math.floor(Math.random() * 34);
+      c.strokeStyle = `rgba(${r},${g},${b},${(0.45 + Math.random() * 0.45).toFixed(2)})`;
+      c.lineWidth = 1 + Math.random() * 1.4;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.quadraticCurveTo(x + tilt * 0.5, y - len * 0.55, x + tilt, y - len);
+      c.stroke();
     }
-    for (let i = 0; i < 220; i++) {
-      c.fillStyle = "rgba(235, 240, 210, 0.38)";
-      c.fillRect(Math.random() * s, Math.random() * s, 2, 2);
+
+    // Subtle sunlit grass tips & tiny wildflower flecks
+    for (let i = 0; i < 180; i++) {
+      c.fillStyle = i % 4 === 0 ? "rgba(232, 238, 200, 0.42)" : "rgba(164, 198, 92, 0.36)";
+      c.beginPath();
+      c.arc(Math.random() * s, Math.random() * s, 1 + Math.random() * 1.4, 0, Math.PI * 2);
+      c.fill();
     }
   });
   if (tex) {
