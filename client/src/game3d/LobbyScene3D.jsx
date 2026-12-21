@@ -6,7 +6,7 @@ import { outfitById } from "../data/armory.js";
 import { CharacterModel } from "./CharacterModel.jsx";
 import { ModKitProp } from "./ModKitAssets.jsx";
 import { ShooterAssetProp } from "./ShooterLibAssets.jsx";
-import { getAsphaltTexture, getBrickTexture, getCorrugatedDoorTexture } from "./textures3d.js";
+import { getArenaBillboardTexture, getAsphaltTexture, getBannerTexture, getBrickTexture, getCorrugatedDoorTexture } from "./textures3d.js";
 
 const HERO_PATROL_ROUTE = [
   { x: -0.45, z: 0.2, pauseRotY: 0.28, holdSec: 1.8, action: "inspect", moveAnim: "run", moveSpeed: 2.25 },
@@ -276,6 +276,8 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
   const brickTex = useMemo(() => getBrickTexture(6, 2), []);
   const asphaltTex = useMemo(() => getAsphaltTexture(2, 12), []);
   const blueDoorTex = useMemo(() => getCorrugatedDoorTexture("#3685BD"), []);
+  const bannerTex = useMemo(() => getBannerTexture(), []);
+  const billboardTex = useMemo(() => getArenaBillboardTexture(), []);
 
   return (
     <>
@@ -337,6 +339,52 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
             <meshStandardMaterial color="#FFFFFF" map={blueDoorTex} metalness={0.4} roughness={0.5} />
           </mesh>
         ))}
+      </group>
+
+      {/* Glowing Gold Circular Hero Launchpad beneath Operator */}
+      <group position={[0, 0.02, -0.3]}>
+        <mesh receiveShadow>
+          <cylinderGeometry args={[2.1, 2.25, 0.04, 36]} />
+          <meshStandardMaterial color="#1E2633" metalness={0.55} roughness={0.42} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.028, 0]}>
+          <ringGeometry args={[1.65, 1.82, 36]} />
+          <meshStandardMaterial color="#F2A900" emissive="#D97706" emissiveIntensity={1.25} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
+          <ringGeometry args={[1.1, 1.18, 36]} />
+          <meshStandardMaterial color="#F2A900" emissive="#D97706" emissiveIntensity={0.85} />
+        </mesh>
+      </group>
+
+      {/* Right-Side AI ARENA Wall Sign + Left Watchtower Red 'A' Banner */}
+      <mesh position={[4.85, 2.35, -3.2]} rotation={[0, -Math.PI / 2, 0]}>
+        <planeGeometry args={[5.2, 2.4]} />
+        <meshStandardMaterial map={billboardTex} emissive="#EF4444" emissiveMap={billboardTex} emissiveIntensity={0.35} roughness={0.32} />
+      </mesh>
+      <mesh position={[-4.82, 2.8, -5.5]} rotation={[0, Math.PI / 2, 0]}>
+        <planeGeometry args={[1.45, 2.8]} />
+        <meshStandardMaterial map={bannerTex} side={2} roughness={0.6} />
+      </mesh>
+
+      {/* Distant Airship / Dropship Silhouette High in Golden-Hour Sky */}
+      <group position={[6.5, 9.2, -32]} rotation={[0, -0.45, 0.05]} scale={0.7}>
+        <mesh>
+          <boxGeometry args={[2.6, 1.1, 6.2]} />
+          <meshStandardMaterial color="#3B495C" metalness={0.6} roughness={0.35} />
+        </mesh>
+        <mesh position={[0, 0, -0.4]}>
+          <boxGeometry args={[7.8, 0.25, 2.2]} />
+          <meshStandardMaterial color="#4B5B70" metalness={0.65} roughness={0.35} />
+        </mesh>
+        <mesh position={[-2.8, -0.1, -1.8]}>
+          <sphereGeometry args={[0.35, 8, 8]} />
+          <meshStandardMaterial color="#7DD3FC" emissive="#0EA5E9" emissiveIntensity={1.8} />
+        </mesh>
+        <mesh position={[2.8, -0.1, -1.8]}>
+          <sphereGeometry args={[0.35, 8, 8]} />
+          <meshStandardMaterial color="#7DD3FC" emissive="#0EA5E9" emissiveIntensity={1.8} />
+        </mesh>
       </group>
 
       {/* Parked Tactical SUV & Sector Patrol Vehicles */}

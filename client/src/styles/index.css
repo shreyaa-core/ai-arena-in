@@ -108,3 +108,26 @@
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
 }
+
+.lobby-glass {
+  background: linear-gradient(155deg, rgba(16, 22, 32, 0.86) 0%, rgba(10, 14, 21, 0.82) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.lobby-skew-cta {
+  clip-path: polygon(0 0, 100% 0, 91% 100%, 0% 100%);
+}
+
+.lobby-skew-btn {
+  clip-path: polygon(9% 0, 100% 0, 91% 100%, 0% 100%);
+}
+
+.lobby-skew-home {
+  clip-path: polygon(10% 0, 100% 0, 90% 100%, 0% 100%);
+}
+
+.lobby-cta-shadow {
+  filter: drop-shadow(0 0 18px rgba(242, 169, 0, 0.45));
+}
