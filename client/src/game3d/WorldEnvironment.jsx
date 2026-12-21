@@ -1,10 +1,9 @@
 import { memo, useMemo } from "react";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { ModKitProp } from "./ModKitAssets.jsx";
-import { ModKitColliderProp } from "./ModKitColliderProp.jsx";
+import { ModKitColliderProp, ModKitStairsRun, ModKitWallSegment } from "./ModKitColliderProp.jsx";
 import {
   getAsphaltTexture,
-  getBrickTexture,
   getCorrugatedDoorTexture,
   getGrassMeadowTexture,
 } from "./textures3d.js";
@@ -38,7 +37,7 @@ export const WORLD_TASKS = [
     id: "bunker-door",
     taskType: "enter_restricted_building",
     label: "Ladakh Bunker Gate",
-    pos: [24, 0.48, -21],
+    pos: [24, 0.48, -20.5],
     rewardHint: "Open Restricted Intel Vault",
     color: "#C43C3C",
   },
@@ -62,7 +61,7 @@ export const WORLD_TASKS = [
     id: "intel-vault",
     taskType: "access_intel",
     label: "Classified Dossier Terminal",
-    pos: [24, 0.48, -30],
+    pos: [24, 0.48, -28],
     rewardHint: "Intel Dossier (+80 Credits)",
     color: "#38BDF8",
   },
@@ -70,7 +69,7 @@ export const WORLD_TASKS = [
     id: "upgrade-console",
     taskType: "upgrade_equipment",
     label: "Pokhran Range Console",
-    pos: [-26, 0.48, -28],
+    pos: [-26, 0.48, -24],
     rewardHint: "+35% Weapon Precision Boost",
     color: "#D99B26",
   },
@@ -96,14 +95,12 @@ function StaticBox({ pos, size, color = "#5A473E", roughness = 0.85, metalness =
 }
 
 /**
- * Sector Zero: Daylight Open-World Outpost, Brick Compound Hall, Garage Alley,
- * Disabled Tactical 4x4 Vehicle, Creek Bridge, Forest Perimeter & Training Range.
+ * Sector Zero: Daylight Open-World Outpost built with CC0 ModKit modular architecture,
+ * climbable roof terraces, reinforced doorways, Creek Bridge, Helipad, and tactical cover.
  */
 export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds = [], graphicsPreset = "high" }) {
   const bunkerOpen = unlockedTaskIds.includes("bunker-door");
 
-  const brickTex = useMemo(() => getBrickTexture(4, 2), []);
-  const brickSmallTex = useMemo(() => getBrickTexture(2, 1.5), []);
   const asphaltTex = useMemo(() => getAsphaltTexture(2, 18), []);
   const meadowTex = useMemo(() => getGrassMeadowTexture(28, 28), []);
   const blueGarageTex = useMemo(() => getCorrugatedDoorTexture("#3685BD"), []);
@@ -146,7 +143,7 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
         <meshStandardMaterial color={asphaltTex ? "#FFFFFF" : "#2E333B"} map={asphaltTex} roughness={0.92} />
       </mesh>
 
-      {/* Creek Ravine + Walkable Concrete Bridge with Smooth Entry/Exit Ramps */}
+      {/* Creek Ravine + Walkable Concrete Bridge with ModKit Parapets */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 34]} receiveShadow>
         <planeGeometry args={[160, 7]} />
         <meshStandardMaterial color="#2579B0" roughness={0.18} metalness={0.35} />
@@ -164,14 +161,12 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
           <meshStandardMaterial color="#768394" roughness={0.82} />
         </mesh>
       </RigidBody>
-      <StaticBox pos={[-5.2, 0.85, 34]} size={[0.5, 0.8, 9]} color="#8E9BAB" />
-      <StaticBox pos={[5.2, 0.85, 34]} size={[0.5, 0.8, 9]} color="#8E9BAB" />
-      <ModKitProp name="SM_Railing_4m" position={[-5.2, 1.25, 30]} rotation={[0, Math.PI / 2, 0]} />
-      <ModKitProp name="SM_Railing_4m" position={[-5.2, 1.25, 34]} rotation={[0, Math.PI / 2, 0]} />
-      <ModKitProp name="SM_Railing_4m" position={[5.2, 1.25, 30]} rotation={[0, Math.PI / 2, 0]} />
-      <ModKitProp name="SM_Railing_4m" position={[5.2, 1.25, 34]} rotation={[0, Math.PI / 2, 0]} />
+      <ModKitColliderProp name="SM_Parapet_4m" position={[-5.1, 0.5, 38]} rotation={[0, Math.PI / 2, 0]} halfExtents={[0.15, 0.45, 2.0]} colliderOffset={[0.12, 0.45, -2.0]} />
+      <ModKitColliderProp name="SM_Parapet_4m" position={[-5.1, 0.5, 34]} rotation={[0, Math.PI / 2, 0]} halfExtents={[0.15, 0.45, 2.0]} colliderOffset={[0.12, 0.45, -2.0]} />
+      <ModKitColliderProp name="SM_Parapet_4m" position={[5.1, 0.5, 38]} rotation={[0, Math.PI / 2, 0]} halfExtents={[0.15, 0.45, 2.0]} colliderOffset={[0.12, 0.45, -2.0]} />
+      <ModKitColliderProp name="SM_Parapet_4m" position={[5.1, 0.5, 34]} rotation={[0, Math.PI / 2, 0]} halfExtents={[0.15, 0.45, 2.0]} colliderOffset={[0.12, 0.45, -2.0]} />
 
-      {/* Extraction Helipad (South Courtyard — flat cylinder lying flush on ground) */}
+      {/* Extraction Helipad Framed with ModKit Parapets & Supply Props (South Courtyard) */}
       <mesh position={[0, 0.03, 48]} receiveShadow>
         <cylinderGeometry args={[8.5, 8.5, 0.06, 32]} />
         <meshStandardMaterial color="#515D6E" roughness={0.75} />
@@ -180,55 +175,108 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
         <ringGeometry args={[6.4, 7.0, 32]} />
         <meshStandardMaterial color="#F59E0B" emissive="#D97706" emissiveIntensity={0.25} roughness={0.4} />
       </mesh>
+      <ModKitColliderProp name="SM_Parapet_4m" position={[-8.8, 0, 52]} rotation={[0, Math.PI / 2, 0]} halfExtents={[0.15, 0.45, 2.0]} colliderOffset={[0.12, 0.45, -2.0]} />
+      <ModKitColliderProp name="SM_Parapet_4m" position={[8.8, 0, 52]} rotation={[0, Math.PI / 2, 0]} halfExtents={[0.15, 0.45, 2.0]} colliderOffset={[0.12, 0.45, -2.0]} />
+      <ModKitProp name="SM_Support_Column_3m" position={[-8.8, 0, 44]} />
+      <ModKitProp name="SM_Support_Column_3m" position={[8.8, 0, 44]} />
+      <ModKitColliderProp name="SM_Crate_Large" position={[7.2, 0, 46]} halfExtents={[0.52, 0.51, 0.52]} colliderOffset={[0, 0.51, 0]} tintHex="#4A5842" />
+      <ModKitProp name="SM_Pallet" position={[-7.2, 0, 46]} />
 
-      {/* Brick Garage Alleyway (West Sector — Reference Panel 3 Visual Style!) */}
-      <group position={[-20, 0, -4]}>
-        <StaticBox pos={[-5.5, 2.2, 0]} size={[0.6, 4.4, 14]} map={brickTex} />
-        <StaticBox pos={[5.5, 2.2, -4.2]} size={[0.6, 4.4, 5.6]} map={brickTex} />
-        <StaticBox pos={[5.5, 2.2, 4.2]} size={[0.6, 4.4, 5.6]} map={brickTex} />
-        <StaticBox pos={[0, 2.2, -7]} size={[11.6, 4.4, 0.6]} map={brickTex} />
-        <StaticBox pos={[0, 2.2, 7]} size={[11.6, 4.4, 0.6]} map={brickTex} />
-        <StaticBox pos={[0, 4.5, 0]} size={[12.2, 0.45, 14.6]} color="#353A42" />
-        {/* Signature Blue Corrugated Garage Roll-Up Doors */}
-        <StaticBox pos={[5.75, 1.5, -4.2]} size={[0.25, 2.8, 3.6]} map={blueGarageTex} metalness={0.45} />
-        <StaticBox pos={[5.75, 1.5, 4.2]} size={[0.25, 2.8, 3.6]} map={blueGarageTex} metalness={0.45} />
-        {/* Climbable Ramp to Roof Sniper Vantage */}
-        <RigidBody type="fixed" position={[0, 2.25, 11.2]} rotation={[0.46, 0, 0]} colliders="cuboid">
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={[3.4, 0.35, 10]} />
-            <meshStandardMaterial color="#4B525C" roughness={0.85} />
-          </mesh>
+      {/* West Sector: ModKit Armory & Garage Compound (12m x 12m with Walkable Roof Vantage) */}
+      <group position={[-26, 0, 2]}>
+        {/* Front East-Facing Bays (x = +12 -> local x=12, running z=0..-12) */}
+        <ModKitWallSegment name="SM_Wall_Arch_4m" position={[12, 0, 0]} rotation={[0, Math.PI / 2, 0]} isDoorway doorOpen />
+        <ModKitWallSegment name="SM_Wall_Reinforced_4m" position={[12, 0, -4]} rotation={[0, Math.PI / 2, 0]} />
+        <ModKitWallSegment name="SM_Wall_Window_4m" position={[12, 0, -8]} rotation={[0, Math.PI / 2, 0]} />
+        {/* Back West Bays (x = 0) */}
+        <ModKitWallSegment name="SM_Wall_Reinforced_4m" position={[0, 0, 0]} rotation={[0, Math.PI / 2, 0]} />
+        <ModKitWallSegment name="SM_Wall_Damaged_4m" position={[0, 0, -4]} rotation={[0, Math.PI / 2, 0]} />
+        <ModKitWallSegment name="SM_Wall_Reinforced_4m" position={[0, 0, -8]} rotation={[0, Math.PI / 2, 0]} />
+        {/* South & North Bays */}
+        <ModKitWallSegment name="SM_Wall_Doorway_4m" position={[0, 0, 0]} isDoorway doorOpen />
+        <ModKitWallSegment name="SM_Wall_Window_4m" position={[4, 0, 0]} />
+        <ModKitWallSegment name="SM_Wall_Straight_4m" position={[8, 0, 0]} />
+        <ModKitWallSegment name="SM_Wall_Straight_4m" position={[0, 0, -12]} />
+        <ModKitWallSegment name="SM_Wall_Reinforced_4m" position={[4, 0, -12]} />
+        <ModKitWallSegment name="SM_Wall_Window_4m" position={[8, 0, -12]} />
+
+        {/* Blue Corrugated Garage Shutters mounted onto East side */}
+        <mesh position={[12.15, 1.45, -6]} castShadow>
+          <boxGeometry args={[0.14, 2.7, 3.6]} />
+          <meshStandardMaterial color="#FFFFFF" map={blueGarageTex} metalness={0.45} roughness={0.5} />
+        </mesh>
+
+        {/* Walkable ModKit Roof Deck + Parapets + Exterior Stairs */}
+        <RigidBody type="fixed" colliders={false}>
+          <CuboidCollider args={[6.0, 0.12, 6.0]} position={[6, 2.9, -6]} />
+          {[0, 4, 8].map((rx) =>
+            [0, -4, -8].map((rz) => (
+              <ModKitProp key={`${rx}-${rz}`} name="SM_Floor_4m" position={[rx, 3.0, rz]} />
+            )),
+          )}
         </RigidBody>
-      </group>
-
-      {/* Open-World Red Brick Outpost Manor / Restricted Hall (East Sector — Reference Panel 2 Style!) */}
-      <group position={[24, 0, -28]}>
-        <StaticBox pos={[-7, 3.1, 0]} size={[0.8, 6.2, 13]} map={brickTex} />
-        <StaticBox pos={[7, 3.1, 0]} size={[0.8, 6.2, 13]} map={brickTex} />
-        <StaticBox pos={[0, 3.1, -6.5]} size={[14.8, 6.2, 0.8]} map={brickTex} />
-        <StaticBox pos={[-4.6, 3.1, 6.5]} size={[5.2, 6.2, 0.8]} map={brickTex} />
-        <StaticBox pos={[4.6, 3.1, 6.5]} size={[5.2, 6.2, 0.8]} map={brickTex} />
-        <StaticBox pos={[0, 5.2, 6.5]} size={[4.2, 2.0, 0.8]} map={brickSmallTex} />
-        <StaticBox pos={[0, 6.3, 0]} size={[15.4, 0.5, 13.8]} color="#3A2D28" />
-        {/* Decorative Upper Story Window Recesses */}
-        {[-4.5, 4.5].map((wx) => (
-          <mesh key={wx} position={[wx, 4.3, 6.95]}>
-            <boxGeometry args={[1.8, 1.7, 0.12]} />
-            <meshStandardMaterial color="#181F28" roughness={0.3} metalness={0.4} />
-          </mesh>
+        {[0, 4, 8].map((rx) => (
+          <ModKitProp key={`p-n-${rx}`} name="SM_Parapet_4m" position={[rx, 3.0, -12]} />
         ))}
-        {/* Restricted Steel Door — Physically Unlocks Upon Challenge Clearance */}
-        {!bunkerOpen && (
-          <StaticBox pos={[0, 2.1, 6.5]} size={[4.0, 4.2, 0.5]} color="#7D2929" metalness={0.55} />
-        )}
-        <ModKitProp name="SM_Support_Column_3m" position={[-7.5, 0, 6.5]} />
-        <ModKitProp name="SM_Support_Column_3m" position={[7.5, 0, 6.5]} />
-        <ModKitProp name="SM_Vent_Wall" position={[-2.2, 4.8, 6.92]} />
-        <ModKitProp name="SM_Sign_Wall" position={[2.2, 4.8, 6.92]} tintHex="#C43C3C" />
-        <ModKitProp name="SM_Pipe_2m" position={[7.55, 2.5, 0]} rotation={[0, Math.PI / 2, 0]} />
+        {[0, -4, -8].map((rz) => (
+          <ModKitProp key={`p-e-${rz}`} name="SM_Parapet_4m" position={[12, 3.0, rz]} rotation={[0, Math.PI / 2, 0]} />
+        ))}
+        <ModKitProp name="SM_Railing_4m" position={[4, 3.0, 0]} />
+        <ModKitProp name="SM_Railing_4m" position={[8, 3.0, 0]} />
+        <ModKitStairsRun position={[2, 0, 4]} />
+        <ModKitProp name="SM_Vent_Wall" position={[12.06, 2.2, -10]} rotation={[0, Math.PI / 2, 0]} />
+        <ModKitProp name="SM_Sign_Wall" position={[6, 2.2, 0.08]} tintHex="#D99B26" />
+        <ModKitProp name="SM_Pipe_2m" position={[12.08, 2.6, -2]} rotation={[0, Math.PI / 2, 0]} />
+        <ModKitProp name="SM_Support_Column_3m" position={[6, 0, -6]} />
       </group>
 
-      {/* Disabled Tactical 4x4 Vehicle Prop (Cover & Task Interactable — Reference Panel 2 Style!) */}
+      {/* East Sector: ModKit Restricted Bunker Hall & Observation Roof (12m x 12m at [18..30, -22..-34]) */}
+      <group position={[18, 0, -22]}>
+        {/* South Front Wall with Lockable Steel Gate Door */}
+        <ModKitWallSegment name="SM_Wall_Window_4m" position={[0, 0, 0]} />
+        <ModKitWallSegment name="SM_Wall_Doorway_4m" position={[4, 0, 0]} isDoorway doorOpen={bunkerOpen} />
+        <ModKitWallSegment name="SM_Wall_Reinforced_4m" position={[8, 0, 0]} />
+        {/* North Back Wall */}
+        <ModKitWallSegment name="SM_Wall_Reinforced_4m" position={[0, 0, -12]} />
+        <ModKitWallSegment name="SM_Wall_Straight_4m" position={[4, 0, -12]} />
+        <ModKitWallSegment name="SM_Wall_Damaged_4m" position={[8, 0, -12]} />
+        {/* West & East Side Walls */}
+        <ModKitWallSegment name="SM_Wall_Reinforced_4m" position={[0, 0, 0]} rotation={[0, Math.PI / 2, 0]} />
+        <ModKitWallSegment name="SM_Wall_Window_4m" position={[0, 0, -4]} rotation={[0, Math.PI / 2, 0]} />
+        <ModKitWallSegment name="SM_Wall_Straight_4m" position={[0, 0, -8]} rotation={[0, Math.PI / 2, 0]} />
+        <ModKitWallSegment name="SM_Wall_Window_4m" position={[12, 0, 0]} rotation={[0, Math.PI / 2, 0]} />
+        <ModKitWallSegment name="SM_Wall_Reinforced_4m" position={[12, 0, -4]} rotation={[0, Math.PI / 2, 0]} />
+        <ModKitWallSegment name="SM_Wall_Straight_4m" position={[12, 0, -8]} rotation={[0, Math.PI / 2, 0]} />
+
+        {/* Walkable Roof + Pitched Watchtower + Interior Columns */}
+        <RigidBody type="fixed" colliders={false}>
+          <CuboidCollider args={[6.0, 0.12, 6.0]} position={[6, 2.9, -6]} />
+          {[0, 4, 8].map((rx) =>
+            [0, -4, -8].map((rz) => (
+              <ModKitProp key={`eb-${rx}-${rz}`} name="SM_Floor_4m" position={[rx, 3.0, rz]} />
+            )),
+          )}
+        </RigidBody>
+        {[0, 4, 8].map((rx) => (
+          <ModKitProp key={`er-${rx}`} name="SM_Roof_Pitched_4m" position={[rx, 3.0, -8]} tintHex="#475569" />
+        ))}
+        {[0, 4, 8].map((rx) => (
+          <ModKitProp key={`erid-${rx}`} name="SM_Roof_Ridge_4m" position={[rx, 4.45, -10]} />
+        ))}
+        <ModKitProp name="SM_Parapet_4m" position={[0, 3.0, 0]} />
+        <ModKitProp name="SM_Parapet_4m" position={[4, 3.0, 0]} />
+        <ModKitProp name="SM_Parapet_4m" position={[8, 3.0, 0]} />
+        <ModKitStairsRun position={[13.2, 0, -2]} />
+        <ModKitProp name="SM_Support_Column_3m" position={[3, 0, -6]} />
+        <ModKitProp name="SM_Support_Column_3m" position={[9, 0, -6]} />
+        <ModKitProp name="SM_Beam_4m" position={[4, 2.9, -6]} />
+        <ModKitProp name="SM_Floor_Hatch" position={[6, 0.04, -6]} />
+        <ModKitProp name="SM_Vent_Wall" position={[2.2, 2.2, 0.06]} />
+        <ModKitProp name="SM_Sign_Wall" position={[9.8, 2.2, 0.06]} tintHex="#C43C3C" />
+        <ModKitProp name="SM_Pipe_2m" position={[12.06, 2.5, -6]} rotation={[0, Math.PI / 2, 0]} />
+      </group>
+
+      {/* Disabled Tactical 4x4 Vehicle Prop (Cover & Task Interactable) */}
       <RigidBody type="fixed" position={[11.5, 0, 6]} rotation={[0, -0.35, 0]} colliders="cuboid">
         <group>
           <mesh position={[0, 0.72, 0]} castShadow receiveShadow>
@@ -254,18 +302,25 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
         </group>
       </RigidBody>
 
-      {/* Military Training Ground Compound (North-West Sector) */}
+      {/* Military Training Ground Compound (North-West Sector with ModKit Firing Bays) */}
       <group position={[-26, 0, -28]}>
-        <StaticBox pos={[-10, 1.4, 0]} size={[0.6, 2.8, 16]} color="#5C6C54" />
-        <StaticBox pos={[10, 1.4, 0]} size={[0.6, 2.8, 16]} color="#5C6C54" />
-        <StaticBox pos={[0, 0.65, -4]} size={[4, 1.3, 0.8]} color="#B0956E" />
-        <StaticBox pos={[-5, 0.65, -1]} size={[3.2, 1.3, 0.8]} color="#B0956E" />
-        {[-6, 0, 6].map((tx, i) => (
-          <StaticBox key={i} pos={[tx, 1.1, -9]} size={[0.9, 1.8, 0.25]} color="#F59E0B" metalness={0.5} />
-        ))}
+        <ModKitWallSegment name="SM_Wall_Reinforced_4m" position={[-8, 0, -8]} />
+        <ModKitWallSegment name="SM_Wall_Damaged_4m" position={[-4, 0, -8]} />
+        <ModKitWallSegment name="SM_Wall_Reinforced_4m" position={[0, 0, -8]} />
+        <ModKitWallSegment name="SM_Wall_Window_4m" position={[4, 0, -8]} />
+        <ModKitColliderProp name="SM_Wall_Half_2m" position={[-6, 0, -2]} halfExtents={[1.0, 1.5, 0.12]} colliderOffset={[1.0, 1.5, -0.1]} />
+        <ModKitColliderProp name="SM_Wall_Half_2m" position={[2, 0, -2]} halfExtents={[1.0, 1.5, 0.12]} colliderOffset={[1.0, 1.5, -0.1]} />
+        <ModKitColliderProp name="SM_Crate_Stack" position={[-3, 0, 2]} halfExtents={[0.62, 0.6, 0.36]} colliderOffset={[0, 0.6, 0.25]} tintHex="#6B5A46" />
+        <ModKitColliderProp name="SM_Barrel" position={[4, 0, -5]} halfExtents={[0.32, 0.47, 0.32]} colliderOffset={[0, 0.47, 0]} tintHex="#D97706" />
+        <ModKitColliderProp name="SM_Barrel_Dented" position={[-4, 0, -5]} halfExtents={[0.32, 0.47, 0.32]} colliderOffset={[0, 0.47, 0]} tintHex="#D97706" />
+        <ModKitProp name="SM_Rubble_Pile" position={[-1, 0, -6.5]} />
+        <ModKitProp name="SM_Support_Column_3m" position={[-8, 0, 0]} />
+        <ModKitProp name="SM_Support_Column_3m" position={[8, 0, 0]} />
+        <ModKitProp name="SM_Roof_Flat_4m" position={[-4, 3.0, -4]} tintHex="#475569" />
+        <ModKitProp name="SM_Roof_Flat_4m" position={[0, 3.0, -4]} tintHex="#475569" />
       </group>
 
-      {/* Industrial Fuel Tanks & Shipping Containers (South-East Sector) */}
+      {/* Industrial Fuel Tanks, Shipping Containers & ModKit Supply Yard (South-East Sector) */}
       <StaticBox pos={[24, 1.4, 12]} size={[6.2, 2.8, 2.6]} map={blueGarageTex} />
       <StaticBox pos={[31, 1.4, 21]} size={[2.6, 2.8, 6.2]} color="#B86228" />
       <RigidBody type="fixed" position={[16, 2.4, 14]} colliders="hull">
@@ -274,6 +329,11 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
           <meshStandardMaterial color="#7C8A9C" metalness={0.5} roughness={0.5} />
         </mesh>
       </RigidBody>
+      <ModKitProp name="SM_Pipe_2m" position={[19, 0.25, 14]} />
+      <ModKitProp name="SM_Pipe_2m" position={[21, 0.25, 14]} />
+      <ModKitColliderProp name="SM_Crate_Stack" position={[18.5, 0, 17]} halfExtents={[0.62, 0.6, 0.36]} colliderOffset={[0, 0.6, 0.25]} tintHex="#4A5842" />
+      <ModKitProp name="SM_Pallet" position={[20, 0, 16.5]} />
+      <ModKitColliderProp name="SM_Barrel" position={[20, 0.12, 16.5]} halfExtents={[0.32, 0.47, 0.32]} colliderOffset={[0, 0.47, 0]} tintHex="#B86228" />
 
       {/* ModKit Tactical Cover Crates, Barrels, Modular Walls & Outpost Debris */}
       <ModKitColliderProp name="SM_Crate_Stack" position={[-6, 0, -8]} halfExtents={[0.62, 0.6, 0.36]} colliderOffset={[0, 0.6, 0.25]} tintHex="#5B6B52" />
@@ -282,9 +342,10 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
       <ModKitColliderProp name="SM_Barrel_Dented" position={[8.2, 0, -5.4]} halfExtents={[0.32, 0.47, 0.32]} colliderOffset={[0, 0.47, 0]} tintHex="#3B4656" />
       <ModKitColliderProp name="SM_Crate_Stack" position={[-8, 0, 12]} rotation={[0, 0.4, 0]} halfExtents={[0.62, 0.6, 0.36]} colliderOffset={[0, 0.6, 0.25]} tintHex="#7A6A53" />
       <ModKitColliderProp name="SM_Crate_Large" position={[9, 0, 12]} scale={1.45} halfExtents={[0.75, 0.74, 0.75]} colliderOffset={[0, 0.74, 0]} tintHex="#475569" />
-      <ModKitColliderProp name="SM_Wall_Reinforced_4m" position={[-12, 0, -18]} halfExtents={[2.0, 1.5, 0.18]} colliderOffset={[2.0, 1.5, -0.05]} />
-      <ModKitColliderProp name="SM_Wall_Damaged_4m" position={[10, 0, -16]} rotation={[0, -0.35, 0]} halfExtents={[2.0, 1.5, 0.18]} colliderOffset={[2.0, 1.5, -0.1]} />
-      <ModKitColliderProp name="SM_Wall_Window_4m" position={[-15, 0, 2]} rotation={[0, Math.PI / 2, 0]} halfExtents={[2.0, 1.5, 0.18]} colliderOffset={[2.0, 1.5, -0.1]} />
+      <ModKitWallSegment name="SM_Wall_Reinforced_4m" position={[-12, 0, -18]} />
+      <ModKitWallSegment name="SM_Wall_Damaged_4m" position={[8, 0, -16]} rotation={[0, -0.35, 0]} />
+      <ModKitWallSegment name="SM_Wall_Window_4m" position={[-12, 0, 18]} />
+      <ModKitWallSegment name="SM_Wall_Corner_4m" position={[12, 0, 22]} />
       <ModKitColliderProp name="SM_Barrel_Open" position={[-13.5, 0, -10.5]} halfExtents={[0.32, 0.5, 0.32]} colliderOffset={[0, 0.5, 0]} tintHex="#991B1B" />
       <ModKitProp name="SM_Pallet" position={[-7.2, 0, -8.5]} />
       <ModKitProp name="SM_Rubble_Pile" position={[10.5, 0, -16.8]} />

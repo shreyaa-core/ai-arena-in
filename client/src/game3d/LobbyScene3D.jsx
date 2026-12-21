@@ -359,11 +359,24 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
         ))}
       </group>
 
-      {/* Distant Outpost Brick Building & Pine Trees */}
-      <mesh position={[-1.5, 4.8, -30]} castShadow>
-        <boxGeometry args={[8.5, 9.6, 6.0]} />
-        <meshStandardMaterial color="#FFFFFF" map={brickTex} roughness={0.85} />
-      </mesh>
+      {/* Distant Outpost ModKit Architectural Compound & Pine Trees */}
+      <group position={[-6.5, 0, -24]}>
+        <ModKitProp name="SM_Wall_Window_4m" position={[0, 0, 0]} />
+        <ModKitProp name="SM_Wall_Arch_4m" position={[4, 0, 0]} />
+        <ModKitProp name="SM_Wall_Reinforced_4m" position={[8, 0, 0]} />
+        <ModKitProp name="SM_Wall_Doorway_4m" position={[4, 3, 0]} />
+        <ModKitProp name="SM_Wall_Window_4m" position={[0, 3, 0]} />
+        <ModKitProp name="SM_Wall_Window_4m" position={[8, 3, 0]} />
+        <ModKitProp name="SM_Roof_Pitched_4m" position={[0, 6, 0]} tintHex="#475569" />
+        <ModKitProp name="SM_Roof_Pitched_4m" position={[4, 6, 0]} tintHex="#475569" />
+        <ModKitProp name="SM_Roof_Pitched_4m" position={[8, 6, 0]} tintHex="#475569" />
+        <ModKitProp name="SM_Roof_Ridge_4m" position={[0, 7.45, -2]} />
+        <ModKitProp name="SM_Roof_Ridge_4m" position={[4, 7.45, -2]} />
+        <ModKitProp name="SM_Roof_Ridge_4m" position={[8, 7.45, -2]} />
+        <ModKitProp name="SM_Support_Column_3m" position={[0, 0, 0.2]} />
+        <ModKitProp name="SM_Support_Column_3m" position={[12, 0, 0.2]} />
+        <ModKitProp name="SM_Sign_Wall" position={[6, 2.2, 0.08]} tintHex="#D99B26" />
+      </group>
       {[[-10, -24], [-8, -16], [9, -22], [11, -14], [4, -30], [-6, -34]].map(([tx, tz], i) => (
         <group key={i} position={[tx, 0, tz]}>
           <mesh position={[0, 3.5, 0]} castShadow>
