@@ -279,16 +279,19 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
 
   return (
     <>
-      <color attach="background" args={["#74C6F7"]} />
-      <fog attach="fog" args={["#AEDBF6", 28, 92]} />
-      <Sky sunPosition={[35, 44, 42]} turbidity={2.4} rayleigh={0.8} />
+      {/* PUBG-Style Golden-Hour Dusk Tactical Courtyard Lighting */}
+      <color attach="background" args={["#363330"]} />
+      <fog attach="fog" args={["#6E5B49", 18, 72]} />
+      <Sky sunPosition={[-42, 8.5, -56]} turbidity={6.2} rayleigh={1.85} mieCoefficient={0.014} mieDirectionalG={0.86} />
 
-      {/* Crisp 3-Point Daylight Hero Lighting + Cool Sky Back Fill */}
-      <ambientLight intensity={0.85} color="#F1F5F9" />
-      <hemisphereLight args={["#E0F2FE", "#6E8E52", 0.92]} />
-      <directionalLight position={[18, 28, 22]} intensity={2.35} castShadow shadow-mapSize={[1024, 1024]} color="#FFF9EB" />
-      <directionalLight position={[-14, 16, -12]} intensity={0.9} color="#BAE6FD" />
-      <spotLight position={[-3.5, 4.2, 4.5]} intensity={2.1} angle={0.62} penumbra={0.65} color="#FEF08A" />
+      {/* Dramatic Rim-Lit Hero Lighting (Warm Golden Key + Cool Steel Fill) */}
+      <ambientLight intensity={0.44} color="#D8C9B8" />
+      <hemisphereLight args={["#A8C4E0", "#2C261F", 0.65]} />
+      <directionalLight position={[-18, 16, -18]} intensity={2.4} castShadow shadow-mapSize={[1024, 1024]} color="#FFC987" />
+      <directionalLight position={[14, 18, 16]} intensity={1.35} color="#B8D4F2" />
+      <spotLight position={[1.8, 5.2, 5.2]} intensity={3.2} angle={0.55} penumbra={0.68} color="#FFF1D0" />
+      <pointLight position={[-4.5, 4.5, -7.8]} intensity={6} distance={14} decay={2} color="#FBBF24" />
+      <pointLight position={[4.5, 4.5, -7.8]} intensity={6} distance={14} decay={2} color="#FBBF24" />
 
       {/* Cracked Asphalt Street Alley */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -10]} receiveShadow>

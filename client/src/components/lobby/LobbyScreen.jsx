@@ -114,13 +114,13 @@ export function LobbyScreen() {
         />
       )}
 
-      {/* Landing Overlay UI Shell */}
+      {/* Landing Overlay UI Shell — PUBG-Style Minimal Tactical Layout */}
       <div className="pointer-events-none relative z-10 flex min-h-dvh flex-col justify-between gap-4 p-3 sm:p-4 md:p-5 lg:h-full">
-        {/* Top Bar: Logo, Navigation, Profile & Currency */}
-        <header className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 border-b border-[#2A3340] bg-[#0D1014]/88 px-2.5 py-2 sm:px-3.5 2xl:flex-nowrap">
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5 2xl:flex-nowrap 2xl:gap-4">
-            <div className="flex shrink-0 items-center gap-2">
-              <div className="flex h-7 w-1.5 flex-col overflow-hidden rounded-xs" aria-hidden="true">
+        {/* Top Bar: Clean Translucent PUBG Navigation Strip */}
+        <header className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 bg-gradient-to-b from-[#0A0D12]/92 via-[#0A0D12]/65 to-transparent px-3 py-2.5 sm:px-4 2xl:flex-nowrap">
+          <div className="flex min-w-0 flex-wrap items-center gap-3 2xl:flex-nowrap 2xl:gap-5">
+            <div className="flex shrink-0 items-center gap-2.5">
+              <div className="flex h-7 w-1 flex-col overflow-hidden rounded-xs" aria-hidden="true">
                 <span className="flex-1 bg-[#FF9933]" />
                 <span className="flex-1 bg-white" />
                 <span className="flex-1 bg-[#138808]" />
@@ -128,29 +128,29 @@ export function LobbyScreen() {
               <img
                 src="/assets/logo.jpg"
                 alt="AI Arena Logo"
-                className="h-9 w-9 shrink-0 rounded border border-[#D99B26]/70 bg-[#0D1014] object-cover"
+                className="h-9 w-9 shrink-0 rounded-xs border border-[#F2A900]/80 bg-[#0D1014] object-cover shadow-[0_0_12px_rgba(242,169,0,0.28)]"
               />
-              <div className="leading-tight">
-                <h1 className="font-display text-lg font-bold uppercase tracking-[0.1em] text-white whitespace-nowrap">
+              <div className="leading-none">
+                <h1 className="font-display text-xl font-black uppercase tracking-[0.14em] text-white whitespace-nowrap drop-shadow">
                   AI ARENA
                 </h1>
-                <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-[#FF9933] whitespace-nowrap">
+                <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.16em] text-[#F2A900] whitespace-nowrap">
                   Bharat Sector Ops · Jai Hind
                 </p>
               </div>
             </div>
 
-            <nav className="flex flex-wrap items-center gap-0.5 2xl:flex-nowrap" aria-label="Lobby Navigation">
-              <Button variant="ghost" size="sm" className="px-2 text-[11px] whitespace-nowrap" onClick={() => { playClick(); setActiveMenu("customize"); }}>
-                <Sliders className="h-3.5 w-3.5" /> Customize
+            <nav className="flex flex-wrap items-center gap-0.5 border-l border-white/15 pl-2 2xl:flex-nowrap 2xl:gap-1" aria-label="Lobby Navigation">
+              <Button variant="ghost" size="sm" className="rounded-none border-b-2 border-transparent px-2.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[#E2E8F0] hover:border-[#F2A900] hover:bg-white/5 hover:text-white whitespace-nowrap" onClick={() => { playClick(); setActiveMenu("customize"); }}>
+                <Sliders className="h-3.5 w-3.5 text-[#F2A900]" /> Customize
               </Button>
-              <Button variant="ghost" size="sm" className="px-2 text-[11px] whitespace-nowrap" onClick={() => { playClick(); setActiveMenu("missions"); }}>
+              <Button variant="ghost" size="sm" className="rounded-none border-b-2 border-transparent px-2.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[#E2E8F0] hover:border-[#F2A900] hover:bg-white/5 hover:text-white whitespace-nowrap" onClick={() => { playClick(); setActiveMenu("missions"); }}>
                 <Target className="h-3.5 w-3.5" /> Missions
               </Button>
               <Button
                 variant={multiplayerRoom ? "default" : "ghost"}
                 size="sm"
-                className="px-2 text-[11px] whitespace-nowrap"
+                className="rounded-none border-b-2 border-transparent px-2.5 text-[11px] font-bold uppercase tracking-[0.1em] hover:border-[#F2A900] whitespace-nowrap"
                 onClick={() => { playClick(); setActiveMenu("multiplayer"); }}
               >
                 <Users className="h-3.5 w-3.5" />
@@ -158,22 +158,22 @@ export function LobbyScreen() {
                   ? `Room ${multiplayerRoom.code} (${multiplayerRoom.players?.length || 1}/${multiplayerRoom.maxPlayers || 6})`
                   : "Rooms"}
               </Button>
-              <Button variant="ghost" size="sm" className="px-2 text-[11px] whitespace-nowrap" onClick={() => { playClick(); setActiveMenu("inventory"); }}>
+              <Button variant="ghost" size="sm" className="rounded-none border-b-2 border-transparent px-2.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[#E2E8F0] hover:border-[#F2A900] hover:bg-white/5 hover:text-white whitespace-nowrap" onClick={() => { playClick(); setActiveMenu("inventory"); }}>
                 <Briefcase className="h-3.5 w-3.5" /> Inventory
               </Button>
-              <Button variant="ghost" size="sm" className="px-2 text-[11px] whitespace-nowrap" onClick={() => { playClick(); setActiveMenu("leaderboard"); }}>
+              <Button variant="ghost" size="sm" className="rounded-none border-b-2 border-transparent px-2.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[#E2E8F0] hover:border-[#F2A900] hover:bg-white/5 hover:text-white whitespace-nowrap" onClick={() => { playClick(); setActiveMenu("leaderboard"); }}>
                 <Trophy className="h-3.5 w-3.5" /> Leaderboard
               </Button>
-              <Button variant="ghost" size="sm" className="px-2 text-[11px] whitespace-nowrap" onClick={() => { playClick(); setActiveMenu("controls"); }}>
+              <Button variant="ghost" size="sm" className="rounded-none border-b-2 border-transparent px-2.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[#E2E8F0] hover:border-[#F2A900] hover:bg-white/5 hover:text-white whitespace-nowrap" onClick={() => { playClick(); setActiveMenu("controls"); }}>
                 <Keyboard className="h-3.5 w-3.5" /> Controls
               </Button>
-              <Button variant="ghost" size="sm" className="px-2 text-[11px] whitespace-nowrap" onClick={() => { playClick(); setActiveMenu("settings"); }}>
+              <Button variant="ghost" size="sm" className="rounded-none border-b-2 border-transparent px-2.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[#E2E8F0] hover:border-[#F2A900] hover:bg-white/5 hover:text-white whitespace-nowrap" onClick={() => { playClick(); setActiveMenu("settings"); }}>
                 <Settings className="h-3.5 w-3.5" /> Settings
               </Button>
               <Button
                 variant={touchEnabled ? "default" : "ghost"}
                 size="sm"
-                className="px-2 text-[11px] whitespace-nowrap"
+                className="rounded-none border-b-2 border-transparent px-2.5 text-[11px] font-bold uppercase tracking-[0.1em] hover:border-[#F2A900] whitespace-nowrap"
                 aria-label="Toggle Touch Navigation"
                 onClick={() => {
                   playClick();
@@ -186,136 +186,152 @@ export function LobbyScreen() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <div className="border border-[#2C3542] bg-[#151B22] px-2.5 py-1.5 font-mono text-xs uppercase tracking-wider text-[#D99B26] whitespace-nowrap">
+            <div className="border-l-2 border-[#F2A900] bg-[#0D1014]/75 px-3 py-1.5 font-mono text-xs uppercase tracking-wider text-[#F2A900] backdrop-blur-xs whitespace-nowrap">
               Credits: <strong className="text-white">{profile.credits}</strong>
             </div>
 
             <button
               type="button"
               onClick={() => { playClick(); setActiveMenu("auth"); }}
-              className="flex items-center gap-2 border border-[#2C3542] bg-[#151B22] px-3 py-1 text-left whitespace-nowrap hover:border-[#D99B26]"
+              className="flex items-center gap-2 border border-white/15 bg-[#0D1014]/75 px-3 py-1 text-left backdrop-blur-xs whitespace-nowrap transition-colors hover:border-[#F2A900]"
             >
-              <User className="h-4 w-4 text-[#D99B26]" />
+              <User className="h-4 w-4 text-[#F2A900]" />
               <div className="leading-tight">
-                <div className="text-xs font-bold uppercase tracking-wide text-white">{profile.alias}</div>
-                <div className="font-mono text-[11px] text-[#8F9AA8]">Lv.{profile.level}</div>
+                <div className="text-xs font-bold uppercase tracking-wider text-white">{profile.alias}</div>
+                <div className="font-mono text-[10px] text-[#F2A900]">Lv.{profile.level}</div>
               </div>
             </button>
           </div>
         </header>
 
-        {/* Lower Left Loadout Readout, Center Roster Strip & Lower Right Mode Selector + Play */}
+        {/* Bottom PUBG Command Layout: Left START/PLAY Stack, Center Hint, Right Operator & Loadout */}
         <div className="mt-auto flex flex-col items-stretch justify-between gap-4 lg:flex-row lg:items-end">
-          {/* Compact Equipped Operator Readout */}
-          <div className="pointer-events-auto w-full border border-[#2B3440] bg-[#12171D]/90 p-2.5 text-xs sm:p-3.5 lg:max-w-xs">
-            <div className="mb-2 flex items-center justify-between border-b border-[#252E39] pb-1.5 font-mono text-[11px] uppercase tracking-wider text-[#8F9AA8]">
-              <span>Active Loadout</span>
-              <span className="text-[#D99B26]">{outfit.name}</span>
+          {/* Bottom-Left: Signature PUBG Mode Tabs + Gold PLAY Button */}
+          <div className="pointer-events-auto w-full space-y-2.5 lg:max-w-[360px]">
+            <div className="border border-white/12 bg-[#0B0F14]/78 p-2.5 backdrop-blur-xs">
+              <div className="mb-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.14em] text-[#94A3B8]">
+                <span>Select Mode</span>
+                <span className="font-mono text-[#F2A900]">{currentMode.capacity}</span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1 sm:grid-cols-3" role="radiogroup" aria-label="Game Mode Selector">
+                {GAME_MODES.map((m) => {
+                  const active = m.id === selectedMode;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        playClick();
+                        setSelectedMode(m.id);
+                      }}
+                      className={`border px-2 py-1.5 text-left text-[10px] font-bold uppercase tracking-wider transition-all ${
+                        active
+                          ? "border-[#F2A900] bg-[#F2A900]/20 text-white shadow-[inset_2px_0_0_#F2A900]"
+                          : "border-white/10 bg-[#141A22]/75 text-[#9AA5B4] hover:border-white/30 hover:text-white"
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <p className="mt-2 line-clamp-2 text-[11px] leading-snug text-[#CBD5E1]/85">{currentMode.description}</p>
             </div>
-            <div className="space-y-1 text-[#CBD5E1]">
-              <div className="flex justify-between">
-                <span className="text-[#8F9AA8]">Primary</span>
-                <span className="font-semibold text-white">{weapon.name}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#8F9AA8]">Armor</span>
-                <span className="font-semibold text-white">{armor.name}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#8F9AA8]">Scope Optic</span>
-                <span className="font-semibold text-[#7DD3FC]">{scope.name}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#8F9AA8]">Sector Rank</span>
-                <span className="font-mono text-[#D99B26]">Lv. {profile.level} · Bharat Ops</span>
-              </div>
+
+            <div className="flex items-center gap-2">
+              <Button
+                variant="hero"
+                size="lg"
+                className="h-12 w-full rounded-none border-b-2 border-[#B47A00] bg-[#F2A900] font-display text-base font-black uppercase tracking-[0.14em] text-[#0A0D12] shadow-[0_6px_28px_rgba(242,169,0,0.38)] hover:bg-[#FFC233]"
+                onClick={handlePlay}
+              >
+                <Play className="h-4 w-4 fill-current" /> Play {currentMode.label}
+              </Button>
+              {["battle-royale", "squad", "ranked"].includes(selectedMode) && (
+                <Button
+                  variant="outline"
+                  size="lg"
+                  className="h-12 rounded-none border-white/25 bg-[#0B0F14]/80 font-bold uppercase tracking-wider text-white hover:border-[#F2A900] hover:text-[#F2A900]"
+                  onClick={() => setActiveMenu("multiplayer")}
+                >
+                  <Shield className="h-4 w-4" /> Room
+                </Button>
+              )}
             </div>
           </div>
 
-          {/* Single User Character Card + Modify Button */}
-          <div className="pointer-events-auto flex flex-col items-stretch gap-1.5 sm:items-center">
-            <div className="hidden whitespace-nowrap border border-[#26303D] bg-[#0D1014]/80 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-[#94A3B8] md:block">
+          {/* Center Minimal Floating Control Hint */}
+          <div className="pointer-events-none hidden flex-col items-center pb-1 lg:flex">
+            <div className="whitespace-nowrap bg-[#0A0D12]/55 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[#E2E8F0]/80 backdrop-blur-xs">
               WASD Move · Shift/Z Run · C Crouch · G Gun · R Reload
             </div>
-            <div className="flex items-center gap-2 border border-[#2B3440] bg-[#10141A]/90 p-1.5" role="group" aria-label="User Character">
+          </div>
+
+          {/* Bottom-Right: Compact PUBG Operator Card + Active Loadout */}
+          <div className="pointer-events-auto flex w-full flex-col gap-2 lg:max-w-[300px]">
+            <div className="flex items-center justify-between gap-2 border border-white/12 bg-[#0B0F14]/78 p-2 backdrop-blur-xs" role="group" aria-label="User Character">
               {(() => {
                 const activeOp =
                   CHARACTER_ARCHETYPES.find((c) => c.id === loadout.characterArchetype) || CHARACTER_ARCHETYPES[0];
                 return (
                   <>
-                    <div className="flex items-center gap-2.5 border border-[#D99B26]/70 bg-[#1B231D] px-3 py-1.5 text-left text-xs text-white">
+                    <div className="flex min-w-0 items-center gap-2.5 text-left text-xs text-white">
                       {activeOp.thumbUrl && (
                         <img
                           src={activeOp.thumbUrl}
                           alt={profile.alias}
-                          className="h-8 w-8 shrink-0 rounded-xs border border-[#3B4656] object-cover"
+                          className="h-10 w-10 shrink-0 rounded-xs border border-[#F2A900]/70 object-cover"
                         />
                       )}
-                      <div>
-                        <div className="font-bold uppercase tracking-wide">{profile.alias}</div>
-                        <div className="font-mono text-[10px] text-[#FBBF24]">
+                      <div className="min-w-0">
+                        <div className="truncate font-bold uppercase tracking-wider">{profile.alias}</div>
+                        <div className="truncate font-mono text-[10px] text-[#F2A900]">
                           {activeOp.name} · {activeOp.gender}
                         </div>
                       </div>
                     </div>
                     <Button
                       type="button"
-                      variant="hero"
+                      variant="outline"
                       size="sm"
+                      className="shrink-0 rounded-none border-[#F2A900]/70 bg-[#F2A900]/12 text-[10px] font-bold uppercase tracking-wider text-[#F2A900] hover:bg-[#F2A900] hover:text-[#0A0D12]"
                       onClick={() => {
                         playClick();
                         setActiveMenu("customize");
                       }}
                     >
-                      <Sliders className="h-3.5 w-3.5" /> Modify Character
+                      <Sliders className="h-3 w-3" /> Modify
                     </Button>
                   </>
                 );
               })()}
             </div>
-          </div>
 
-          {/* Right Tactical Launch Panel */}
-          <div className="pointer-events-auto w-full border border-[#2E3744] bg-[#12171D]/92 p-3 sm:p-4 lg:max-w-md">
-            <div className="mb-2 flex items-center justify-between text-xs uppercase tracking-wider text-[#8F9AA8]">
-              <span>Deployment Mode</span>
-              <span className="font-mono text-[#D99B26]">{currentMode.capacity}</span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" role="radiogroup" aria-label="Game Mode Selector">
-              {GAME_MODES.map((m) => {
-                const active = m.id === selectedMode;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => {
-                      playClick();
-                      setSelectedMode(m.id);
-                    }}
-                    className={`border px-2.5 py-2 text-left text-xs font-semibold uppercase tracking-wide transition-colors ${
-                      active
-                        ? "border-[#D99B26] bg-[#3F4A3C] text-white"
-                        : "border-[#28313D] bg-[#161C24] text-[#9AA5B4] hover:border-[#4B5842] hover:text-white"
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <p className="mt-2.5 text-xs text-[#94A3B8]">{currentMode.description}</p>
-
-            <div className="mt-3.5 flex items-center gap-2">
-              <Button variant="hero" size="lg" className="w-full" onClick={handlePlay}>
-                <Play className="h-4 w-4 fill-current" /> Play {currentMode.label}
-              </Button>
-              {["battle-royale", "squad", "ranked"].includes(selectedMode) && (
-                <Button variant="outline" size="lg" onClick={() => setActiveMenu("multiplayer")}>
-                  <Shield className="h-4 w-4" /> Room
-                </Button>
-              )}
+            <div className="border border-white/12 bg-[#0B0F14]/75 p-2.5 text-[11px] backdrop-blur-xs">
+              <div className="mb-1.5 flex items-center justify-between border-b border-white/10 pb-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[#94A3B8]">
+                <span>Active Loadout</span>
+                <span className="text-[#F2A900]">{outfit.name}</span>
+              </div>
+              <div className="space-y-0.5 text-[#CBD5E1]">
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#8F9AA8]">Primary</span>
+                  <span className="truncate font-semibold text-white">{weapon.name}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#8F9AA8]">Armor</span>
+                  <span className="truncate font-semibold text-white">{armor.name}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#8F9AA8]">Scope Optic</span>
+                  <span className="truncate font-semibold text-[#7DD3FC]">{scope.name}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#8F9AA8]">Sector Rank</span>
+                  <span className="font-mono text-[#F2A900]">Lv. {profile.level} · Bharat Ops</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
