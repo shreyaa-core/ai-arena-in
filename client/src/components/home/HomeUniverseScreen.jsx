@@ -1,0 +1,682 @@
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { OrbitControls, PerspectiveCamera, Sky } from "@react-three/drei";
+import * as THREE from "three";
+import {
+  ArrowDownToLine,
+  ArrowLeft,
+  ArrowUpFromLine,
+  Coins,
+  Eraser,
+  Gift,
+  Hammer,
+  Layers,
+  Trash2,
+  Vault,
+  X,
+} from "lucide-react";
+import {
+  BUILD_CATEGORIES,
+  BUILD_COLORS,
+  BUILD_GRID_SIZE,
+  BUILD_HALF,
+  BUILD_MAX_LEVELS,
+  BUILD_PIECES,
+  getBuildPiece,
+} from "../../data/houseCatalog.js";
+import { outfitById } from "../../data/armory.js";
+import { useGame } from "../../context/GameContext.jsx";
+import { CharacterModel } from "../../game3d/CharacterModel.jsx";
+import { BuildBlockMesh, HouseModel3D } from "../../game3d/HouseModel3D.jsx";
+import { getGrassMeadowTexture, getTerrainBumpTexture } from "../../game3d/textures3d.js";
+
+const _camFwd = new THREE.Vector3();
+const _camRight = new THREE.Vector3();
+const _up = new THREE.Vector3(0, 1, 0);
+
+function lerpAngle(current, target, alpha) {
+  const diff = Math.atan2(Math.sin(target - current), Math.cos(target - current));
+  return current + diff * Math.min(1, alpha);
+}
+
+/**
+ * Player avatar that walks, runs, jumps, and crouches freely inside the Home Universe.
+ */
+function HomePlayerAvatar({ loadout, orbitRef, keysRef }) {
+  const { camera } = useThree();
+  const groupRef = useRef(null);
+  const outfit = outfitById(loadout.outfitId);
+  const stateRef = useRef({
+    x: 0,
+    z: 6.8,
+    rotY: Math.PI,
+    speed: 0,
+    jumpUntil: 0,
+  });
+  const [animState, setAnimState] = useState("idle");
+  const lastAnimRef = useRef("idle");
+
+  const syncAnim = (next) => {
+    if (lastAnimRef.current !== next) {
+      lastAnimRef.current = next;
+      setAnimState(next);
+    }
+  };
+
+  useFrame((root, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const now = root.clock.elapsedTime;
+    const keys = keysRef.current || {};
+    const s = stateRef.current;
+
+    const fwd = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+    const strafe = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+    const isCrouching = Boolean(keys.KeyC) && now >= s.jumpUntil;
+    const isSprinting = Boolean(keys.ShiftLeft || keys.ShiftRight) && !isCrouching;
+
+    if (keys.Space && now >= s.jumpUntil) {
+      s.jumpUntil = now + 0.56;
+    }
+    const isJumping = now < s.jumpUntil;
+    const jumpY = isJumping ? Math.sin(((0.56 - (s.jumpUntil - now)) / 0.56) * Math.PI) * 0.72 : 0;
+
+    if (Math.abs(fwd) > 0 || Math.abs(strafe) > 0) {
+      camera.getWorldDirection(_camFwd);
+      _camFwd.y = 0;
+      if (_camFwd.lengthSq() < 0.0001) _camFwd.set(0, 0, -1);
+      _camFwd.normalize();
+      _camRight.crossVectors(_camFwd, _up).normalize();
+
+      const mx = _camFwd.x * fwd + _camRight.x * strafe;
+      const mz = _camFwd.z * fwd + _camRight.z * strafe;
+      const mag = Math.hypot(mx, mz) || 1;
+      const nx = mx / mag;
+      const nz = mz / mag;
+
+      const targetSpeed = isCrouching ? 1.8 : isSprinting ? 5.6 : 3.2;
+      s.speed += (targetSpeed - s.speed) * (1 - Math.exp(-10 * dt));
+      s.x = THREE.MathUtils.clamp(s.x + nx * s.speed * dt, -26, 26);
+      s.z = THREE.MathUtils.clamp(s.z + nz * s.speed * dt, -26, 26);
+      s.rotY = lerpAngle(s.rotY, Math.atan2(nx, nz), 1 - Math.exp(-12 * dt));
+      syncAnim(isJumping ? "jump" : isCrouching ? "crouch_walk" : isSprinting ? "sprint" : "walk");
+    } else {
+      s.speed *= Math.exp(-10 * dt);
+      syncAnim(isJumping ? "jump" : isCrouching ? "crouch" : "idle");
+    }
+
+    if (groupRef.current) {
+      groupRef.current.position.set(s.x, jumpY, s.z);
+      groupRef.current.rotation.y = s.rotY;
+    }
+    if (orbitRef.current) {
+      orbitRef.current.target.lerp(_camFwd.set(s.x, 1.05 + jumpY * 0.3, s.z), 1 - Math.exp(-5 * dt));
+      orbitRef.current.update();
+    }
+  });
+
+  return (
+    <group ref={groupRef} position={[0, 0, 6.8]} rotation={[0, Math.PI, 0]}>
+      <CharacterModel
+        archetype={loadout.characterArchetype}
+        animState={animState}
+        skinTone={loadout.skinTone}
+        hairStyle={loadout.hairStyle}
+        trouserColor={loadout.trouserColor}
+        expression={loadout.lobbyExpression}
+        avatarTop={loadout.avatarTop}
+        outfitHex={outfit.primaryHex}
+        accentHex={outfit.accentHex}
+        weaponId={null}
+        scopeId={null}
+      />
+    </group>
+  );
+}
+
+/**
+ * Peaceful sunlit valley surrounding the player's build plot.
+ */
+function HomeWorldTerrain() {
+  const meadowTex = useMemo(() => getGrassMeadowTexture(28, 28), []);
+  const bumpTex = useMemo(() => getTerrainBumpTexture(28, 28), []);
+
+  const trees = useMemo(
+    () => [
+      [-14, -10, 1.15], [-18, 4, 1.3], [-12, 16, 1.1], [15, -12, 1.25],
+      [19, 6, 1.35], [14, 17, 1.05], [-6, -18, 1.2], [7, -19, 1.15],
+      [-22, -16, 1.5], [22, -17, 1.45], [0, -24, 1.4], [-24, 14, 1.35],
+    ],
+    [],
+  );
+
+  const hills = useMemo(
+    () => [
+      [-34, -38, 16, 11], [0, -46, 22, 14], [34, -36, 17, 10],
+      [-42, 4, 15, 9], [44, 6, 16, 10], [0, 46, 20, 11],
+    ],
+    [],
+  );
+
+  return (
+    <>
+      <color attach="background" args={["#93C5FD"]} />
+      <fog attach="fog" args={["#C7DCF2", 26, 86]} />
+      <Sky sunPosition={[32, 18, -28]} turbidity={4.2} rayleigh={1.1} mieCoefficient={0.008} />
+
+      <ambientLight intensity={0.58} color="#F8FAFC" />
+      <hemisphereLight args={["#BAE6FD", "#3B5E2A", 0.72]} />
+      <directionalLight position={[22, 26, 16]} intensity={2.2} castShadow shadow-mapSize={[1024, 1024]} color="#FFF3D6" />
+      <directionalLight position={[-18, 14, -14]} intensity={0.75} color="#BFDBFE" />
+
+      {/* Main Grass Valley */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
+        <planeGeometry args={[140, 140]} />
+        <meshStandardMaterial
+          color={meadowTex ? "#FFFFFF" : "#4A7A34"}
+          map={meadowTex}
+          bumpMap={bumpTex}
+          bumpScale={0.14}
+          roughness={0.94}
+        />
+      </mesh>
+
+      {/* Subtle Build Plot Border */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.0, 0]} receiveShadow>
+        <ringGeometry args={[6.4, 6.62, 4]} />
+        <meshStandardMaterial color="#D99B26" emissive="#B45309" emissiveIntensity={0.2} roughness={0.6} />
+      </mesh>
+
+      {/* Stone Stepping Pathway leading to the front of the house */}
+      {[5.8, 7.3, 8.8, 10.3, 11.8].map((pz, i) => (
+        <mesh key={i} position={[i % 2 === 0 ? 0.15 : -0.15, 0.015, pz]} receiveShadow>
+          <boxGeometry args={[1.3, 0.05, 0.9]} />
+          <meshStandardMaterial color="#94A3B8" roughness={0.9} />
+        </mesh>
+      ))}
+
+      {/* Peaceful Blue Pond */}
+      <group position={[10.5, 0.01, 4.5]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[3.6, 28]} />
+          <meshStandardMaterial color="#0284C7" emissive="#0369A1" emissiveIntensity={0.15} roughness={0.12} metalness={0.4} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]}>
+          <ringGeometry args={[3.45, 4.05, 28]} />
+          <meshStandardMaterial color="#78716C" roughness={0.95} />
+        </mesh>
+      </group>
+
+      {/* Ambient Pine Trees */}
+      {trees.map(([tx, tz, sc], i) => (
+        <group key={i} position={[tx, 0, tz]} scale={sc}>
+          <mesh position={[0, 0.9, 0]} castShadow>
+            <cylinderGeometry args={[0.18, 0.28, 1.8, 7]} />
+            <meshStandardMaterial color="#5C3D28" roughness={0.95} />
+          </mesh>
+          <mesh position={[0, 2.3, 0]} castShadow>
+            <coneGeometry args={[1.3, 2.2, 7]} />
+            <meshStandardMaterial color="#2D5A27" roughness={0.86} />
+          </mesh>
+          <mesh position={[0, 3.45, 0]} castShadow>
+            <coneGeometry args={[0.92, 1.8, 7]} />
+            <meshStandardMaterial color="#3A7032" roughness={0.86} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Distant Rolling Valley Hills */}
+      {hills.map(([hx, hz, rad, h], i) => (
+        <mesh key={i} position={[hx, h * 0.25, hz]}>
+          <coneGeometry args={[rad, h, 8]} />
+          <meshStandardMaterial color={i % 2 === 0 ? "#4D7444" : "#3E623C"} roughness={0.98} />
+        </mesh>
+      ))}
+    </>
+  );
+}
+
+function LiveBuildGrid({ level, onHoverCell, onPlaceCell }) {
+  const cells = useMemo(() => {
+    const arr = [];
+    for (let x = -BUILD_HALF; x <= BUILD_HALF; x++) {
+      for (let z = -BUILD_HALF; z <= BUILD_HALF; z++) {
+        arr.push([x, z]);
+      }
+    }
+    return arr;
+  }, []);
+
+  return (
+    <group position={[0, level + 0.025, 0]}>
+      <gridHelper args={[BUILD_GRID_SIZE, BUILD_GRID_SIZE, "#F2A900", "#FFFFFF"]} />
+      {cells.map(([cx, cz]) => (
+        <mesh
+          key={`${cx}:${cz}`}
+          position={[cx, 0.005, cz]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          onPointerMove={(e) => {
+            e.stopPropagation();
+            onHoverCell?.(cx, cz);
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (e.delta > 6) return;
+            onPlaceCell?.(cx, cz);
+          }}
+        >
+          <planeGeometry args={[0.98, 0.98]} />
+          <meshBasicMaterial transparent opacity={0.0} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+export function HomeUniverseScreen() {
+  const {
+    setScreen,
+    profile,
+    bankedCoins,
+    dailyClaimedToday,
+    depositCoins,
+    withdrawCoins,
+    claimDailyCoins,
+    loadout,
+    houseState,
+    placeBuildBlock,
+    removeBuildBlock,
+    clearCustomHouse,
+  } = useGame();
+
+  const keysRef = useRef({});
+  const orbitRef = useRef(null);
+
+  const [buildMode, setBuildMode] = useState(false);
+  const [vaultOpen, setVaultOpen] = useState(false);
+  const [tool, setTool] = useState("place"); // place | erase
+  const [category, setCategory] = useState("structure");
+  const [selectedPieceId, setSelectedPieceId] = useState("wall");
+  const [selectedColor, setSelectedColor] = useState("#B4533A");
+  const [level, setLevel] = useState(0);
+  const [hoverCell, setHoverCell] = useState(null);
+
+  const totalCoins = profile.credits + bankedCoins;
+  const activePiece = getBuildPiece(selectedPieceId);
+  const blocks = houseState?.customBlocks || [];
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (document.activeElement?.tagName === "INPUT") return;
+      if (e.code === "Escape") {
+        if (vaultOpen) setVaultOpen(false);
+        else if (buildMode) setBuildMode(false);
+        else setScreen("lobby");
+        return;
+      }
+      if (e.code === "KeyB" && !e.repeat) {
+        setBuildMode((v) => !v);
+        setVaultOpen(false);
+        return;
+      }
+      if (e.code === "KeyV" && !e.repeat) {
+        setVaultOpen((v) => !v);
+        return;
+      }
+      if (e.code.startsWith("Arrow") || e.code === "Space") e.preventDefault();
+      keysRef.current[e.code] = true;
+    };
+    const onKeyUp = (e) => {
+      keysRef.current[e.code] = false;
+    };
+    const onBlur = () => {
+      keysRef.current = {};
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [buildMode, vaultOpen, setScreen]);
+
+  const handlePieceSelect = (piece) => {
+    setSelectedPieceId(piece.id);
+    setSelectedColor(piece.defaultColor);
+    setTool("place");
+  };
+
+  const handlePlaceCell = (cx, cz) => {
+    if (!buildMode || tool !== "place") return;
+    placeBuildBlock(selectedPieceId, cx, level, cz, selectedColor);
+  };
+
+  const handleBlockClick = (block, e) => {
+    if (!buildMode || e.delta > 6) return;
+    if (tool === "erase") {
+      removeBuildBlock(block.id);
+      return;
+    }
+    if (block.type === "floor" && selectedPieceId !== "floor") {
+      placeBuildBlock(selectedPieceId, block.x, block.y, block.z, selectedColor);
+    } else if (block.y + 1 < BUILD_MAX_LEVELS) {
+      placeBuildBlock(selectedPieceId, block.x, block.y + 1, block.z, selectedColor);
+    } else {
+      placeBuildBlock(selectedPieceId, block.x, block.y, block.z, selectedColor);
+    }
+  };
+
+  return (
+    <div className="relative h-dvh w-screen overflow-hidden bg-[#1A2738] text-white" role="main" aria-label="Home Universe">
+      {/* FULL-SCREEN LIVE 3D HOME UNIVERSE */}
+      <Canvas shadows dpr={[1, 1.5]}>
+        <PerspectiveCamera makeDefault position={[8.5, 6.2, 14.5]} fov={46} />
+        <Suspense fallback={null}>
+          <HomeWorldTerrain />
+          <HouseModel3D
+            houseState={houseState}
+            onBlockClick={buildMode ? handleBlockClick : undefined}
+          />
+          {buildMode && (
+            <>
+              <LiveBuildGrid
+                level={level}
+                onHoverCell={(cx, cz) => setHoverCell({ x: cx, z: cz })}
+                onPlaceCell={handlePlaceCell}
+              />
+              {tool === "place" && hoverCell && (
+                <BuildBlockMesh
+                  ghost
+                  block={{
+                    type: selectedPieceId,
+                    x: hoverCell.x,
+                    y: level,
+                    z: hoverCell.z,
+                    color: selectedColor,
+                  }}
+                />
+              )}
+            </>
+          )}
+          <HomePlayerAvatar loadout={loadout} orbitRef={orbitRef} keysRef={keysRef} />
+        </Suspense>
+        <OrbitControls
+          ref={orbitRef}
+          enablePan={false}
+          minDistance={4.5}
+          maxDistance={26}
+          maxPolarAngle={Math.PI * 0.48}
+          target={[0, 1.2, 2.5]}
+        />
+      </Canvas>
+
+      {/* TOP BAR HUD */}
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-b from-[#0A0E16]/85 via-[#0A0E16]/45 to-transparent px-3 py-2.5 sm:px-5">
+        <div className="pointer-events-auto flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setScreen("lobby")}
+            className="flex items-center gap-1.5 border border-white/25 bg-[#0E141E]/85 px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-white backdrop-blur-md transition-colors hover:border-[#F2A900] hover:text-[#F2A900]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Arena Lobby
+          </button>
+          <div className="hidden border-l border-white/20 pl-2.5 sm:block">
+            <div className="font-display text-sm font-black uppercase tracking-[0.14em] text-[#F2A900]">
+              Home Universe
+            </div>
+            <div className="font-mono text-[9px] uppercase tracking-wider text-[#CBD5E1]">
+              {blocks.length} Blocks Built · Free Roam
+            </div>
+          </div>
+        </div>
+
+        <div className="pointer-events-auto flex items-center gap-2">
+          {/* Coin Balance */}
+          <button
+            type="button"
+            onClick={() => setVaultOpen((v) => !v)}
+            className="flex items-center gap-2 border border-[#F2A900]/55 bg-[#0E141E]/88 px-2.5 py-1.5 font-mono text-[11px] font-bold text-white backdrop-blur-md hover:border-[#F2A900]"
+          >
+            <Coins className="h-3.5 w-3.5 text-[#F2A900]" />
+            <span>{totalCoins.toLocaleString()}</span>
+            <span className="hidden text-[9px] text-emerald-400 sm:inline">
+              (Vault: {bankedCoins.toLocaleString()})
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setVaultOpen((v) => !v);
+            }}
+            className={`flex items-center gap-1.5 border px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase backdrop-blur-md ${
+              vaultOpen
+                ? "border-emerald-400 bg-emerald-500 text-[#0B0E14]"
+                : "border-white/25 bg-[#0E141E]/88 text-white hover:border-emerald-400"
+            }`}
+          >
+            <Vault className="h-3.5 w-3.5" /> Vault
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setBuildMode((v) => !v);
+              setVaultOpen(false);
+            }}
+            className={`flex items-center gap-1.5 border px-3 py-1.5 font-mono text-[11px] font-black uppercase tracking-wider backdrop-blur-md ${
+              buildMode
+                ? "border-[#F2A900] bg-[#F2A900] text-[#0B0E14]"
+                : "border-[#F2A900]/65 bg-[#0E141E]/88 text-[#FDE68A] hover:bg-[#F2A900]/20"
+            }`}
+          >
+            <Hammer className="h-3.5 w-3.5" /> {buildMode ? "Building ON" : "Build Mode [B]"}
+          </button>
+        </div>
+      </div>
+
+      {/* LIVE BUILD PALETTE (Right Drawer when Build Mode is ON) */}
+      {buildMode && (
+        <aside className="fixed right-3 top-16 z-30 flex max-h-[calc(100dvh-120px)] w-[278px] flex-col gap-2.5 overflow-y-auto border border-[#F2A900]/45 bg-[#0D131D]/92 p-3 backdrop-blur-md shadow-2xl">
+          <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+            <span className="font-display text-xs font-black uppercase tracking-wider text-[#F2A900]">
+              Live Build Tools
+            </span>
+            <button type="button" onClick={() => setBuildMode(false)} className="text-[#94A3B8] hover:text-white" aria-label="Close Build Tools">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setTool("place")}
+              className={`flex items-center justify-center gap-1 border py-1.5 font-mono text-[10px] font-bold uppercase ${
+                tool === "place" ? "border-[#F2A900] bg-[#F2A900] text-[#0B0E14]" : "border-white/15 text-[#CBD5E1]"
+              }`}
+            >
+              <Hammer className="h-3 w-3" /> Place
+            </button>
+            <button
+              type="button"
+              onClick={() => setTool("erase")}
+              className={`flex items-center justify-center gap-1 border py-1.5 font-mono text-[10px] font-bold uppercase ${
+                tool === "erase" ? "border-red-400 bg-red-500 text-white" : "border-white/15 text-[#CBD5E1]"
+              }`}
+            >
+              <Eraser className="h-3 w-3" /> Erase
+            </button>
+          </div>
+
+          {/* Floor Level */}
+          <div className="flex items-center justify-between border border-white/10 bg-black/30 px-2 py-1.5 font-mono text-[10px]">
+            <span className="flex items-center gap-1 text-[#CBD5E1]">
+              <Layers className="h-3 w-3 text-[#F2A900]" /> Floor Level
+            </span>
+            <div className="flex gap-1">
+              {[0, 1, 2, 3].map((lv) => (
+                <button
+                  key={lv}
+                  type="button"
+                  onClick={() => setLevel(lv)}
+                  className={`h-6 w-6 border font-bold ${
+                    level === lv ? "border-[#F2A900] bg-[#F2A900]/25 text-[#FDE68A]" : "border-white/15 text-[#94A3B8]"
+                  }`}
+                >
+                  {lv + 1}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Categories */}
+          <div className="flex flex-wrap gap-1">
+            {BUILD_CATEGORIES.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setCategory(c.id)}
+                className={`border px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                  category === c.id ? "border-[#F2A900] bg-[#F2A900]/20 text-[#FDE68A]" : "border-white/15 text-[#94A3B8]"
+                }`}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Piece Grid */}
+          <div className="grid grid-cols-2 gap-1.5">
+            {BUILD_PIECES.filter((p) => p.category === category).map((piece) => {
+              const selected = selectedPieceId === piece.id && tool === "place";
+              return (
+                <button
+                  key={piece.id}
+                  type="button"
+                  onClick={() => handlePieceSelect(piece)}
+                  className={`flex flex-col items-start border p-1.5 text-left ${
+                    selected ? "border-[#F2A900] bg-[#F2A900]/18" : "border-white/12 bg-black/25 hover:border-white/35"
+                  }`}
+                >
+                  <span className="w-full truncate font-display text-[11px] font-bold uppercase text-white">
+                    {piece.name}
+                  </span>
+                  <span className={`font-mono text-[9px] font-bold ${totalCoins >= piece.cost ? "text-[#F2A900]" : "text-red-400"}`}>
+                    ★ {piece.cost}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Paint Swatches */}
+          <div className="border-t border-white/10 pt-2">
+            <div className="mb-1.5 flex items-center justify-between font-mono text-[9px] uppercase text-[#94A3B8]">
+              <span>Paint Color</span>
+              <span className="text-white">{BUILD_COLORS.find((c) => c.hex === selectedColor)?.name}</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {BUILD_COLORS.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-label={`Color ${c.name}`}
+                  onClick={() => setSelectedColor(c.hex)}
+                  className={`h-5 w-5 rounded-sm border-2 ${selectedColor === c.hex ? "scale-110 border-[#F2A900]" : "border-white/25"}`}
+                  style={{ backgroundColor: c.hex }}
+                />
+              ))}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={blocks.length === 0}
+            onClick={clearCustomHouse}
+            className="flex items-center justify-center gap-1 border border-red-500/40 bg-red-500/12 py-1.5 font-mono text-[10px] font-bold uppercase text-red-300 hover:bg-red-500/25 disabled:opacity-35"
+          >
+            <Trash2 className="h-3 w-3" /> Clear Plot (Refund All)
+          </button>
+        </aside>
+      )}
+
+      {/* COIN VAULT POPOVER */}
+      {vaultOpen && (
+        <aside className="fixed left-3 top-16 z-30 w-[280px] space-y-2.5 border border-emerald-500/45 bg-[#0D131D]/94 p-3 backdrop-blur-md shadow-2xl">
+          <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+            <span className="font-display text-xs font-black uppercase tracking-wider text-emerald-400">
+              Coin Vault Storage
+            </span>
+            <button type="button" onClick={() => setVaultOpen(false)} className="text-[#94A3B8] hover:text-white" aria-label="Close Coin Vault">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-center font-mono">
+            <div className="border border-white/10 bg-black/30 p-1.5">
+              <div className="text-[9px] uppercase text-[#94A3B8]">Wallet</div>
+              <div className="text-sm font-black text-[#F2A900]">{profile.credits.toLocaleString()}</div>
+            </div>
+            <div className="border border-white/10 bg-black/30 p-1.5">
+              <div className="text-[9px] uppercase text-[#94A3B8]">Vault</div>
+              <div className="text-sm font-black text-emerald-400">{bankedCoins.toLocaleString()}</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={dailyClaimedToday}
+            onClick={claimDailyCoins}
+            className="flex w-full items-center justify-center gap-1.5 border border-[#F2A900] bg-[#F2A900] py-1.5 font-mono text-[10px] font-bold uppercase text-[#0B0E14] disabled:cursor-not-allowed disabled:border-white/10 disabled:bg-white/5 disabled:text-[#64748B]"
+          >
+            <Gift className="h-3.5 w-3.5" /> {dailyClaimedToday ? "Daily Stash Claimed" : "Claim +150 Daily Coins"}
+          </button>
+          <div className="space-y-1">
+            <div className="flex items-center gap-1 font-mono text-[9px] uppercase text-emerald-400">
+              <ArrowDownToLine className="h-3 w-3" /> Store in Vault
+            </div>
+            <div className="grid grid-cols-3 gap-1">
+              {[50, 100, profile.credits].map((amt, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  disabled={profile.credits <= 0}
+                  onClick={() => depositCoins(i === 2 ? profile.credits : amt)}
+                  className="border border-emerald-500/40 bg-emerald-500/15 py-1 font-mono text-[10px] font-bold text-emerald-200 disabled:opacity-35"
+                >
+                  {i === 2 ? "All" : `+${amt}`}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-1">
+            <div className="flex items-center gap-1 font-mono text-[9px] uppercase text-sky-300">
+              <ArrowUpFromLine className="h-3 w-3" /> Withdraw to Wallet
+            </div>
+            <div className="grid grid-cols-3 gap-1">
+              {[50, 100, bankedCoins].map((amt, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  disabled={bankedCoins <= 0}
+                  onClick={() => withdrawCoins(i === 2 ? bankedCoins : amt)}
+                  className="border border-sky-400/40 bg-sky-500/15 py-1 font-mono text-[10px] font-bold text-sky-200 disabled:opacity-35"
+                >
+                  {i === 2 ? "All" : `-${amt}`}
+                </button>
+              ))}
+            </div>
+          </div>
+        </aside>
+      )}
+
+      {/* BOTTOM CONTROL HINT */}
+      <div className="pointer-events-none fixed bottom-3 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap border border-white/15 bg-[#0A0E16]/80 px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-wider text-[#E2E8F0] backdrop-blur-md">
+        {buildMode
+          ? tool === "place"
+            ? `Click Grid to Place ${activePiece.name} (★ ${activePiece.cost}) · Drag to Rotate · [B] Exit Build`
+            : "Click Any Block to Erase & Refund 100% Coins · [B] Exit Build"
+          : "WASD Move · Shift Run · Space Jump · C Crouch · [B] Live Build · [V] Vault · [Esc] Lobby"}
+      </div>
+    </div>
+  );
+}

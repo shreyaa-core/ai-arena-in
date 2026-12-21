@@ -73,6 +73,7 @@ class ViewportErrorBoundary extends React.Component {
 
 export function LobbyScreen() {
   const {
+    setScreen,
     profile,
     bankedCoins,
     houseState,
@@ -224,9 +225,9 @@ export function LobbyScreen() {
           <div className="relative flex shrink-0 items-center gap-2">
             <button
               type="button"
-              onClick={() => { playClick(); setShowAlerts(false); setActiveMenu("house"); }}
-              title="Open Coin Vault & Build My House"
-              aria-label="Open Coin Vault and Build House"
+              onClick={() => { playClick(); setShowAlerts(false); setActiveMenu(null); setScreen("home"); }}
+              title="Enter Live Home Universe & Coin Vault"
+              aria-label="Enter Live Home Universe and Coin Vault"
               className="flex items-center gap-1.5 border border-[#F2A900]/55 bg-[#121720]/85 px-2.5 py-1 font-mono text-xs font-bold text-white transition-colors hover:border-[#F2A900] hover:bg-[#1E2532] whitespace-nowrap"
             >
               <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#F2A900] text-[10px] font-black text-[#0A0D12]">
@@ -460,10 +461,10 @@ export function LobbyScreen() {
               </button>
               <button
                 type="button"
-                onClick={() => { playClick(); setActiveMenu("house"); }}
+                onClick={() => { playClick(); setActiveMenu(null); setScreen("home"); }}
                 className="mt-1.5 flex w-full items-center justify-center gap-1.5 border border-[#F2A900]/55 bg-[#121926]/90 py-1.5 font-display text-[11px] font-black uppercase tracking-[0.12em] text-[#FDE68A] transition-colors hover:border-[#F2A900] hover:bg-[#1E293B]"
               >
-                <Home className="h-3.5 w-3.5 text-[#F2A900]" /> My House &amp; Vault
+                <Home className="h-3.5 w-3.5 text-[#F2A900]" /> Enter Home Universe
               </button>
             </div>
           </div>

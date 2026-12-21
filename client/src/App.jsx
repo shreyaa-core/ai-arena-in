@@ -10,6 +10,12 @@ const ArenaMatchContainer = lazy(() =>
   })),
 );
 
+const HomeUniverseScreen = lazy(() =>
+  import("./components/home/HomeUniverseScreen.jsx").then((m) => ({
+    default: m.HomeUniverseScreen,
+  })),
+);
+
 function MatchLoadingFallback() {
   return (
     <div className="flex h-screen w-screen flex-col items-center justify-center gap-3 bg-[#0D1014] text-[#E6EBF2]">
@@ -29,6 +35,13 @@ function GameViewportRouter() {
     return (
       <Suspense fallback={<MatchLoadingFallback />}>
         <ArenaMatchContainer />
+      </Suspense>
+    );
+  }
+  if (screen === "home") {
+    return (
+      <Suspense fallback={<MatchLoadingFallback />}>
+        <HomeUniverseScreen />
       </Suspense>
     );
   }
