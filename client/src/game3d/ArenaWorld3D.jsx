@@ -1383,9 +1383,9 @@ function ArenaSimulation({
 
   return (
     <>
-      <color attach="background" args={["#6CA4D8"]} />
-      <fog attach="fog" args={["#7FA5C8", 92, 245]} />
-      <Sky sunPosition={[68, 56, 36]} turbidity={1.8} rayleigh={0.55} mieCoefficient={0.004} mieDirectionalG={0.78} />
+      <color attach="background" args={["#5C9DE2"]} />
+      <fog attach="fog" args={["#8DB9E5", 98, 255]} />
+      <Sky sunPosition={[62, 54, 42]} turbidity={1.4} rayleigh={0.48} mieCoefficient={0.004} mieDirectionalG={0.78} />
 
       {/* Local Procedural IBL Reflections (zero remote HDRI fetches) for Water, Steel & Weapons */}
       <Environment resolution={128} frames={1}>

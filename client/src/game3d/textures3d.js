@@ -74,34 +74,34 @@ export function getAsphaltTexture(repeatX = 2, repeatY = 18) {
 }
 
 export function getGrassMeadowTexture(repeatX = 36, repeatY = 36) {
-  const key = `forest-floor-v3:${repeatX}:${repeatY}`;
+  const key = `meadow-sunlit-v4:${repeatX}:${repeatY}`;
   if (textureCache.has(key)) return textureCache.get(key);
   const tex = makeCanvas(512, (c, s) => {
-    // Realistic dark woodland earth, pine needle litter, and moss patches
-    c.fillStyle = "#252D1F";
+    // Lush sunlit meadow grass with rich olive shadow patches & tiny wildflower flecks
+    c.fillStyle = "#466B31";
     c.fillRect(0, 0, s, s);
-    for (let i = 0; i < 220; i++) {
+    for (let i = 0; i < 240; i++) {
       c.fillStyle =
         i % 3 === 0
-          ? "rgba(56, 46, 34, 0.38)"
+          ? "rgba(104, 146, 62, 0.34)"
           : i % 3 === 1
-            ? "rgba(38, 52, 28, 0.42)"
-            : "rgba(22, 28, 18, 0.45)";
-      c.fillRect(Math.random() * s, Math.random() * s, 16 + Math.random() * 36, 12 + Math.random() * 28);
+            ? "rgba(52, 82, 34, 0.38)"
+            : "rgba(92, 84, 52, 0.22)";
+      c.fillRect(Math.random() * s, Math.random() * s, 16 + Math.random() * 40, 12 + Math.random() * 28);
     }
     for (let i = 0; i < 4200; i++) {
-      const g = 34 + Math.floor(Math.random() * 36);
-      c.fillStyle = `rgb(${Math.floor(g * 0.82)},${g},${Math.floor(g * 0.56)})`;
+      const g = 74 + Math.floor(Math.random() * 58);
+      c.fillStyle = `rgb(${Math.floor(g * 0.72)},${g},${Math.floor(g * 0.42)})`;
       c.fillRect(Math.random() * s, Math.random() * s, 3, 3);
     }
-    for (let i = 0; i < 600; i++) {
-      const pebble = 56 + Math.floor(Math.random() * 34);
-      c.fillStyle = `rgba(${pebble},${pebble - 6},${pebble - 12},0.55)`;
+    for (let i = 0; i < 220; i++) {
+      c.fillStyle = "rgba(235, 240, 210, 0.38)";
       c.fillRect(Math.random() * s, Math.random() * s, 2, 2);
     }
   });
   if (tex) {
     tex.repeat.set(repeatX, repeatY);
+    tex.anisotropy = 8;
     textureCache.set(key, tex);
   }
   return tex;
@@ -337,6 +337,137 @@ export function getFortressWallTextures(repeatX = 16, repeatY = 1) {
   const bundle = { map, bumpMap, roughnessMap };
   textureCache.set(key, bundle);
   return bundle;
+}
+
+export function getArenaBillboardTexture() {
+  const key = "ai-arena-billboard";
+  if (textureCache.has(key)) return textureCache.get(key);
+  const tex = makeCanvas(1024, (c, s) => {
+    // Sleek dark obsidian tech panel with subtle red ambient glow
+    c.fillStyle = "#11161F";
+    c.fillRect(0, 0, s, s);
+    const glow = c.createRadialGradient(s * 0.5, s * 0.46, 30, s * 0.5, s * 0.46, s * 0.48);
+    glow.addColorStop(0, "rgba(239, 68, 68, 0.34)");
+    glow.addColorStop(0.55, "rgba(185, 28, 28, 0.12)");
+    glow.addColorStop(1, "rgba(17, 22, 31, 0)");
+    c.fillStyle = glow;
+    c.fillRect(0, 0, s, s);
+
+    // Subtle horizontal scanlines
+    c.fillStyle = "rgba(255,255,255,0.03)";
+    for (let y = 0; y < s; y += 10) c.fillRect(0, y, s, 2);
+
+    // Angled neon-red frame accents
+    c.strokeStyle = "#EF4444";
+    c.lineWidth = 14;
+    c.beginPath();
+    c.moveTo(40, 180);
+    c.lineTo(140, 40);
+    c.lineTo(s - 140, 40);
+    c.lineTo(s - 40, 180);
+    c.lineTo(s - 40, s - 180);
+    c.lineTo(s - 140, s - 40);
+    c.lineTo(140, s - 40);
+    c.lineTo(40, s - 180);
+    c.closePath();
+    c.stroke();
+
+    // Stylized geometric red 'A' emblem
+    const cx = s * 0.5;
+    c.fillStyle = "#EF4444";
+    c.beginPath();
+    c.moveTo(cx, 130);
+    c.lineTo(cx + 185, 535);
+    c.lineTo(cx + 95, 535);
+    c.lineTo(cx, 305);
+    c.lineTo(cx - 95, 535);
+    c.lineTo(cx - 185, 535);
+    c.closePath();
+    c.fill();
+
+    c.fillStyle = "#FCA5A5";
+    c.beginPath();
+    c.moveTo(cx, 375);
+    c.lineTo(cx + 68, 520);
+    c.lineTo(cx - 68, 520);
+    c.closePath();
+    c.fill();
+
+    // Crisp bold 'AI ARENA' typography
+    c.fillStyle = "#F8FAFC";
+    c.font = "900 132px 'Chakra Petch', sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText("AI ARENA", cx, 710);
+  });
+  if (tex) {
+    tex.anisotropy = 8;
+    textureCache.set(key, tex);
+  }
+  return tex;
+}
+
+export function getBannerTexture() {
+  const key = "ai-arena-banner";
+  if (textureCache.has(key)) return textureCache.get(key);
+  const tex = makeCanvas(256, (c, s) => {
+    c.fillStyle = "#B91C1C";
+    c.fillRect(0, 0, s, s);
+    c.fillStyle = "#DC2626";
+    c.fillRect(14, 0, s - 28, s - 28);
+    // White geometric 'A' emblem
+    const cx = s * 0.5;
+    c.fillStyle = "#F8FAFC";
+    c.beginPath();
+    c.moveTo(cx, 54);
+    c.lineTo(cx + 66, 174);
+    c.lineTo(cx + 34, 174);
+    c.lineTo(cx, 108);
+    c.lineTo(cx - 34, 174);
+    c.lineTo(cx - 66, 174);
+    c.closePath();
+    c.fill();
+    c.fillStyle = "#F8FAFC";
+    c.beginPath();
+    c.moveTo(cx, 136);
+    c.lineTo(cx + 22, 176);
+    c.lineTo(cx - 22, 176);
+    c.closePath();
+    c.fill();
+    // Bottom chevron notch accent
+    c.fillStyle = "#1E293B";
+    c.fillRect(0, s - 20, s, 20);
+  });
+  if (tex) {
+    tex.anisotropy = 4;
+    textureCache.set(key, tex);
+  }
+  return tex;
+}
+
+export function getHazardStripeTexture(repeatX = 4) {
+  const key = `hazard:${repeatX}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+  const tex = makeCanvas(256, (c, s) => {
+    c.fillStyle = "#F59E0B";
+    c.fillRect(0, 0, s, s);
+    c.fillStyle = "#1E293B";
+    for (let x = -s; x < s * 2; x += 64) {
+      c.beginPath();
+      c.moveTo(x, s);
+      c.lineTo(x + 32, 0);
+      c.lineTo(x + 64, 0);
+      c.lineTo(x + 32, s);
+      c.closePath();
+      c.fill();
+    }
+  });
+  if (tex) {
+    tex.repeat.set(repeatX, 1);
+    tex.anisotropy = 4;
+    textureCache.set(key, tex);
+  }
+  return tex;
 }
 
 export function getWoodPlankTexture(repeatX = 3, repeatY = 4) {

@@ -11,6 +11,14 @@ import {
   InstancedTacticalCrates,
 } from "./InstancedEnvProps.jsx";
 import {
+  ArenaBillboardWall,
+  BannerMonolith,
+  HexBridgeGate,
+  OrbitalCitadelSpire,
+  PatrollingDropship,
+  YellowTrimCrate,
+} from "./ArenaLandmarks.jsx";
+import {
   getAsphaltTexture,
   getBrickTexture,
   getConcretePanelTexture,
@@ -508,35 +516,23 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
           ))}
         </group>
       ))}
-      {/* Twin Futuristic Steel Gantry Portals Framing the Bridge with Subtle Neon Blue/Red Lighting */}
-      {[29.6, 38.4].map((gz, gi) => (
-        <group key={`gantry-${gi}`} position={[0, 0, gz]}>
-          {[-5.15, 5.15].map((gx) => (
-            <group key={`gcol-${gx}`} position={[gx, 0, 0]}>
-              <mesh position={[0, 3.1, 0]} castShadow>
-                <boxGeometry args={[0.45, 4.4, 0.55]} />
-                <meshStandardMaterial color="#1F2937" metalness={0.72} roughness={0.3} />
-              </mesh>
-              <mesh position={[0, 3.1, gi === 0 ? -0.29 : 0.29]}>
-                <boxGeometry args={[0.14, 3.4, 0.05]} />
-                <meshStandardMaterial color="#38BDF8" emissive="#0284C7" emissiveIntensity={1.35} roughness={0.25} />
-              </mesh>
-              <mesh position={[0, 5.38, 0]}>
-                <boxGeometry args={[0.52, 0.18, 0.62]} />
-                <meshStandardMaterial color="#F87171" emissive="#DC2626" emissiveIntensity={1.4} roughness={0.25} />
-              </mesh>
-            </group>
-          ))}
-          <mesh position={[0, 5.1, 0]} castShadow>
-            <boxGeometry args={[10.8, 0.42, 0.6]} />
-            <meshStandardMaterial color="#273240" metalness={0.68} roughness={0.34} />
-          </mesh>
-          <mesh position={[0, 4.86, 0]}>
-            <boxGeometry args={[7.4, 0.08, 0.64]} />
-            <meshStandardMaterial color="#38BDF8" emissive="#0EA5E9" emissiveIntensity={1.2} roughness={0.25} />
-          </mesh>
-        </group>
-      ))}
+      {/* Red Tactical Leading Line Painted Down Approach Apron Toward the Bridge */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.028, 45.5]}>
+        <planeGeometry args={[0.26, 13.5]} />
+        <meshStandardMaterial color="#EF4444" emissive="#B91C1C" emissiveIntensity={0.45} roughness={0.45} />
+      </mesh>
+      {/* Twin Hexagonal Armored Sci-Fi Bridge Gate Portals */}
+      <HexBridgeGate z={29.6} />
+      <HexBridgeGate z={38.4} />
+
+      {/* Monumental AI ARENA Billboard, Red-Banner Monoliths & Yellow-Trim Tactical Crates */}
+      <ArenaBillboardWall position={[-21.5, 0, 12.5]} rotation={[0, 0.55, 0]} />
+      <BannerMonolith position={[14.5, 0, 26]} rotation={[0, -0.35, 0]} />
+      <BannerMonolith position={[-14.5, 0, 42]} rotation={[0, 0.35, 0]} />
+      <YellowTrimCrate position={[-7.8, 0, 43.2]} rotation={[0, 0.18, 0]} scale={1.15} />
+      <YellowTrimCrate position={[7.8, 0, 43.2]} rotation={[0, -0.22, 0]} scale={1.15} />
+      <YellowTrimCrate position={[11.2, 0, 28.5]} rotation={[0, 0.4, 0]} scale={1.1} />
+      <YellowTrimCrate position={[-11.8, 0, 27.5]} rotation={[0, -0.3, 0]} scale={1.1} />
 
       {/* Extraction Helipad (South Courtyard) with Concrete Panel Deck & Neon-Blue/Red Perimeter Strips */}
       <mesh position={[0, 0.03, 48]} receiveShadow>
@@ -987,9 +983,13 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
             </group>
           ))}
 
+          {/* Central Orbital Citadel Spire with Floating Halo Rings & Patrolling Dropship */}
+          <OrbitalCitadelSpire position={[0, 0, -126]} />
+          <PatrollingDropship />
+
           {/* Distant Atmospheric Mountain Ridge Ring */}
           <mesh geometry={farMountainRidgeGeo}>
-            <meshStandardMaterial color="#3D4E63" roughness={0.95} flatShading />
+            <meshStandardMaterial color="#4B607A" roughness={0.92} flatShading />
           </mesh>
         </group>
       )}
