@@ -289,8 +289,7 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
       <hemisphereLight args={["#A8C4E0", "#2C261F", 0.65]} />
       <directionalLight position={[-18, 16, -18]} intensity={2.4} castShadow shadow-mapSize={[1024, 1024]} color="#FFC987" />
       <directionalLight position={[14, 18, 16]} intensity={1.35} color="#B8D4F2" />
-      <spotLight position={[1.4, 5.2, 4.8]} intensity={3.8} angle={0.5} penumbra={0.7} color="#FFF4DC" />
-      <pointLight position={[-1.8, 1.8, 1.8]} intensity={4.5} distance={7} decay={2} color="#EF4444" />
+      <spotLight position={[1.8, 5.2, 5.2]} intensity={3.2} angle={0.55} penumbra={0.68} color="#FFF1D0" />
       <pointLight position={[-4.5, 4.5, -7.8]} intensity={6} distance={14} decay={2} color="#FBBF24" />
       <pointLight position={[4.5, 4.5, -7.8]} intensity={6} distance={14} decay={2} color="#FBBF24" />
 
@@ -523,7 +522,7 @@ export const LobbyScene3D = memo(function LobbyScene3D({
           toneMappingExposure: 1.16,
         }}
       >
-        <PerspectiveCamera makeDefault position={[0.15, 1.32, 3.85]} fov={42} />
+        <PerspectiveCamera makeDefault position={[0.25, 1.38, 4.55]} fov={44} />
         <Suspense fallback={null}>
           <AlleyLandingStage
             loadout={loadout}
@@ -544,7 +543,7 @@ export const LobbyScene3D = memo(function LobbyScene3D({
           maxDistance={6.8}
           minPolarAngle={Math.PI * 0.26}
           maxPolarAngle={Math.PI * 0.52}
-          target={[0, 1.0, -0.2]}
+          target={[-0.25, 0.92, -0.3]}
         />
       </Canvas>
     </div>
