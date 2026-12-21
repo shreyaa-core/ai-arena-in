@@ -1,12 +1,19 @@
 import { memo, useMemo } from "react";
+import * as THREE from "three";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { ModKitProp } from "./ModKitAssets.jsx";
 import { ModKitColliderProp, ModKitStairsRun, ModKitWallSegment } from "./ModKitColliderProp.jsx";
 import { ShooterAssetProp } from "./ShooterLibAssets.jsx";
 import { ShooterColliderProp } from "./ShooterColliderProp.jsx";
 import {
+  InstancedForestBatch,
+  InstancedPerimeterButtresses,
+  InstancedTacticalCrates,
+} from "./InstancedEnvProps.jsx";
+import {
   getAsphaltTexture,
   getBrickTexture,
+  getConcretePanelTexture,
   getCorrugatedDoorTexture,
   getGrassMeadowTexture,
   getStoneMasonryTexture,
@@ -109,6 +116,73 @@ function StaticBox({ pos, size, color = "#5A473E", roughness = 0.85, metalness =
 }
 
 /**
+ * Composite futuristic steel-and-concrete defensive barricade with subtle cyan indicator trim.
+ */
+const DefensiveBarricade = memo(function DefensiveBarricade({ position = [0, 0, 0], rotation = [0, 0, 0], concreteTex = null }) {
+  return (
+    <RigidBody type="fixed" position={position} rotation={rotation} colliders={false}>
+      <CuboidCollider args={[1.65, 0.72, 0.42]} position={[0, 0.72, 0]} />
+      <mesh position={[0, 0.65, 0]} castShadow receiveShadow>
+        <boxGeometry args={[3.3, 1.3, 0.76]} />
+        <meshStandardMaterial color={concreteTex ? "#D1D9E2" : "#374151"} map={concreteTex} roughness={0.62} metalness={0.28} />
+      </mesh>
+      <mesh position={[0, 1.33, 0]} castShadow>
+        <boxGeometry args={[3.38, 0.1, 0.56]} />
+        <meshStandardMaterial color="#1F2937" metalness={0.7} roughness={0.32} />
+      </mesh>
+      <mesh position={[0, 1.1, 0.39]}>
+        <boxGeometry args={[2.4, 0.08, 0.04]} />
+        <meshStandardMaterial color="#38BDF8" emissive="#0284C7" emissiveIntensity={1.0} roughness={0.25} />
+      </mesh>
+    </RigidBody>
+  );
+});
+
+/**
+ * Futuristic multi-tier military overwatch tower with solid collision, visor deck & beacon trim.
+ */
+const FuturisticWatchtower = memo(function FuturisticWatchtower({ position = [0, 0, 0], heightScale = 1, concreteTex = null }) {
+  const baseH = 7.5 * heightScale;
+  return (
+    <RigidBody type="fixed" position={position} colliders={false}>
+      <CuboidCollider args={[2.4, baseH * 0.55, 2.4]} position={[0, baseH * 0.55, 0]} />
+      {/* Armored Concrete Pedestal */}
+      <mesh position={[0, baseH * 0.5, 0]} castShadow receiveShadow>
+        <boxGeometry args={[4.4, baseH, 4.4]} />
+        <meshStandardMaterial color={concreteTex ? "#C7D2DE" : "#2D3642"} map={concreteTex} metalness={0.32} roughness={0.65} />
+      </mesh>
+      {/* Cantilevered Armored Command Deck */}
+      <mesh position={[0, baseH + 1.1, 0]} castShadow receiveShadow>
+        <boxGeometry args={[5.8, 2.2, 5.8]} />
+        <meshStandardMaterial color="#232B36" metalness={0.65} roughness={0.35} />
+      </mesh>
+      {/* Tinted Panoramic Visor Band */}
+      <mesh position={[0, baseH + 1.15, 0]}>
+        <boxGeometry args={[5.9, 0.9, 5.9]} />
+        <meshStandardMaterial color="#0F172A" metalness={0.85} roughness={0.14} />
+      </mesh>
+      {/* Subtle Neon-Blue Deck Trim & Neon-Red Aviation Spire */}
+      <mesh position={[0, baseH + 0.08, 0]}>
+        <boxGeometry args={[5.96, 0.1, 5.96]} />
+        <meshStandardMaterial color="#38BDF8" emissive="#0284C7" emissiveIntensity={1.15} roughness={0.25} />
+      </mesh>
+      <mesh position={[0, baseH + 2.32, 0]}>
+        <boxGeometry args={[5.4, 0.28, 5.4]} />
+        <meshStandardMaterial color="#18202B" metalness={0.72} roughness={0.3} />
+      </mesh>
+      <mesh position={[1.8, baseH + 3.8, 1.8]}>
+        <cylinderGeometry args={[0.06, 0.09, 2.8, 8]} />
+        <meshStandardMaterial color="#475569" metalness={0.7} roughness={0.3} />
+      </mesh>
+      <mesh position={[1.8, baseH + 5.25, 1.8]}>
+        <sphereGeometry args={[0.18, 8, 8]} />
+        <meshStandardMaterial color="#F87171" emissive="#EF4444" emissiveIntensity={1.6} />
+      </mesh>
+    </RigidBody>
+  );
+});
+
+/**
  * Sector Zero: Daylight Open-World Outpost built with CC0 ModKit modular architecture,
  * climbable roof terraces, reinforced doorways, Creek Bridge, Helipad, and tactical cover.
  */
@@ -118,8 +192,8 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
   const asphaltTex = useMemo(() => getAsphaltTexture(2, 18), []);
   const meadowTex = useMemo(() => getGrassMeadowTexture(40, 40), []);
   const terrainBump = useMemo(() => getTerrainBumpTexture(40, 40), []);
+  const concreteTex = useMemo(() => getConcretePanelTexture(4, 4), []);
   const brickTex = useMemo(() => getBrickTexture(6, 2), []);
-  const wallBrickTex = useMemo(() => getBrickTexture(24, 2), []);
   const stoneTex = useMemo(() => getStoneMasonryTexture(4, 2), []);
   const wallStoneTex = useMemo(() => getStoneMasonryTexture(26, 2), []);
   const woodTex = useMemo(() => getWoodPlankTexture(2, 3), []);
@@ -161,31 +235,115 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
     [],
   );
 
-  // Dense multi-species 360° forest valley surrounding the arena wall (replaces fake cones)
-  const outerForestRing = useMemo(() => {
-    const items = [];
-    const species = [
-      "q-nature150-pinetree-1",
-      "q-nature150-pinetree-2",
-      "q-nature150-commontree-1",
-      "q-nature150-birchtree-1",
-      "q-nature150-willow-1",
-    ];
-    for (let i = 0; i < 48; i++) {
-      const a = (i / 48) * Math.PI * 2;
-      const dist = 90 + (i % 3) * 9;
-      items.push({
+  // GPU-instanced outer forest batches (56 trees across 4 instanced GLB batches)
+  const instancedForest = useMemo(() => {
+    const pine = [];
+    const oak = [];
+    const birch = [];
+    const willow = [];
+    for (let i = 0; i < 56; i++) {
+      const a = (i / 56) * Math.PI * 2;
+      const dist = 89 + (i % 3) * 6.5;
+      const item = {
         x: Math.cos(a) * dist,
+        y: 0,
         z: Math.sin(a) * dist,
-        name: species[i % species.length],
-        size: 12.5 + (i % 4) * 2.2,
+        size: 12.2 + (i % 4) * 2.1,
         rotY: i * 0.85,
-      });
+      };
+      if (i % 4 === 0) oak.push(item);
+      else if (i % 4 === 1) pine.push(item);
+      else if (i % 4 === 2) birch.push(item);
+      else willow.push(item);
+    }
+    return { pine, oak, birch, willow };
+  }, []);
+
+  // GPU-instanced tactical cover crates safely positioned off patrol & road paths
+  const instancedCrates = useMemo(
+    () => [
+      { x: -11.5, y: 0, z: 43, size: 1.25, rotY: 0.2 },
+      { x: -12.8, y: 0, z: 43.2, size: 1.05, rotY: -0.4 },
+      { x: 11.5, y: 0, z: 43, size: 1.25, rotY: -0.2 },
+      { x: 12.8, y: 0, z: 42.8, size: 1.05, rotY: 0.35 },
+      { x: -18, y: 0, z: -4, size: 1.35, rotY: 0.15 },
+      { x: 18, y: 0, z: 2, size: 1.3, rotY: -0.3 },
+      { x: -34, y: 0, z: 26, size: 1.35, rotY: 0.5 },
+      { x: 34, y: 0, z: 28, size: 1.35, rotY: -0.4 },
+      { x: -10, y: 0, z: -34, size: 1.3, rotY: 0.2 },
+      { x: 28, y: 0, z: -42, size: 1.35, rotY: 0.1 },
+      { x: -38, y: 0, z: -16, size: 1.3, rotY: -0.2 },
+      { x: 12, y: 0, z: 36.5, size: 1.15, rotY: 0.4 },
+    ],
+    [],
+  );
+
+  // GPU-instanced perimeter buttresses with subtle neon-blue/red indicator caps
+  const perimeterButtresses = useMemo(() => {
+    const offsets = [-64, -48, -32, -16, 0, 16, 32, 48, 64];
+    const items = [];
+    for (const o of offsets) {
+      items.push({ x: o, z: -83.2, rotY: 0 });
+      items.push({ x: o, z: 83.2, rotY: 0 });
+      items.push({ x: -83.2, z: o, rotY: Math.PI / 2 });
+      items.push({ x: 83.2, z: o, rotY: Math.PI / 2 });
     }
     return items;
   }, []);
 
-  const wallButtressOffsets = useMemo(() => [-64, -48, -32, -16, 0, 16, 32, 48, 64], []);
+  // Distant futuristic skyline towers & smooth atmospheric mountain ridge beyond the forest ring
+  const distantSkyline = useMemo(
+    () => [
+      { x: -46, z: -108, w: 14, d: 14, h: 46, rotY: 0.15, accent: "#38BDF8" },
+      { x: -24, z: -112, w: 16, d: 16, h: 58, rotY: -0.1, accent: "#38BDF8" },
+      { x: -2, z: -116, w: 18, d: 18, h: 68, rotY: 0.06, accent: "#EF4444" },
+      { x: 22, z: -112, w: 15, d: 15, h: 54, rotY: -0.18, accent: "#38BDF8" },
+      { x: 46, z: -108, w: 14, d: 14, h: 44, rotY: 0.22, accent: "#EF4444" },
+      { x: -112, z: -24, w: 16, d: 16, h: 52, rotY: 0.2, accent: "#38BDF8" },
+      { x: 112, z: 20, w: 16, d: 16, h: 54, rotY: -0.2, accent: "#38BDF8" },
+    ],
+    [],
+  );
+
+  // Smooth, non-spiky distant mountain ridge silhouette far behind the futuristic skyline
+  const farMountainRidgeGeo = useMemo(() => {
+    const radialSegs = 128;
+    const rings = 5;
+    const innerR = 148;
+    const outerR = 235;
+    const positions = [];
+    const indices = [];
+    for (let r = 0; r <= rings; r++) {
+      const t = r / rings;
+      const rad = innerR + (outerR - innerR) * t;
+      const prof = Math.sin(Math.pow(t, 0.8) * Math.PI);
+      for (let a = 0; a <= radialSegs; a++) {
+        const ang = (a / radialSegs) * Math.PI * 2;
+        const h =
+          18 +
+          Math.sin(ang * 4 + 0.5) * 9 +
+          Math.cos(ang * 9 + 1.2) * 5 +
+          Math.sin(ang * 17) * 2.5;
+        const y = t === 0 ? -0.5 : Math.max(0, prof * h);
+        positions.push(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
+      }
+    }
+    const row = radialSegs + 1;
+    for (let r = 0; r < rings; r++) {
+      for (let a = 0; a < radialSegs; a++) {
+        const i0 = r * row + a;
+        const i1 = i0 + 1;
+        const i2 = i0 + row;
+        const i3 = i2 + 1;
+        indices.push(i0, i1, i2, i1, i3, i2);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }, []);
 
   return (
     <group>
@@ -238,10 +396,10 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
         </mesh>
       ))}
 
-      {/* Deep Forest River + Stone Masonry Retaining Banks + Brick & Timber Bridge */}
+      {/* Reflective Creek Water + Stone Masonry Banks + Futuristic Brick & Steel Gantry Bridge */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.018, 34]} receiveShadow>
         <planeGeometry args={[164, 7.2]} />
-        <meshStandardMaterial color="#FFFFFF" map={waterTex} roughness={0.14} metalness={0.62} />
+        <meshStandardMaterial color="#FFFFFF" map={waterTex} roughness={0.09} metalness={0.78} envMapIntensity={1.45} />
       </mesh>
       {[30.2, 37.8].map((bz, bi) => (
         <group key={`bank-${bi}`}>
@@ -255,23 +413,23 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
           </mesh>
         </group>
       ))}
-      <StaticBox pos={[0, 0.25, 34]} size={[11, 0.5, 9]} map={stoneTex} bumpMap={terrainBump} roughness={0.88} />
+      <StaticBox pos={[0, 0.25, 34]} size={[11, 0.5, 9]} map={stoneTex} bumpMap={terrainBump} roughness={0.84} />
       <RigidBody type="fixed" position={[0, 0.24, 27.7]} rotation={[-0.14, 0, 0]} colliders="cuboid">
         <mesh castShadow receiveShadow>
           <boxGeometry args={[11, 0.22, 3.8]} />
-          <meshStandardMaterial color={stoneTex ? "#FFFFFF" : "#3D444E"} map={stoneTex} roughness={0.88} />
+          <meshStandardMaterial color={stoneTex ? "#FFFFFF" : "#3D444E"} map={stoneTex} roughness={0.86} />
         </mesh>
       </RigidBody>
       <RigidBody type="fixed" position={[0, 0.24, 40.3]} rotation={[0.14, 0, 0]} colliders="cuboid">
         <mesh castShadow receiveShadow>
           <boxGeometry args={[11, 0.22, 3.8]} />
-          <meshStandardMaterial color={stoneTex ? "#FFFFFF" : "#3D444E"} map={stoneTex} roughness={0.88} />
+          <meshStandardMaterial color={stoneTex ? "#FFFFFF" : "#3D444E"} map={stoneTex} roughness={0.86} />
         </mesh>
       </RigidBody>
       {/* Weathered Wood Plank Bridge Runner & Brick Guardrails */}
       <mesh position={[0, 0.51, 34]} receiveShadow>
         <boxGeometry args={[6.4, 0.04, 8.8]} />
-        <meshStandardMaterial color={woodTex ? "#FFFFFF" : "#4A3728"} map={woodTex} roughness={0.88} />
+        <meshStandardMaterial color={woodTex ? "#FFFFFF" : "#4A3728"} map={woodTex} roughness={0.86} />
       </mesh>
       {[-5.15, 5.15].map((bx) => (
         <group key={`brick-rail-${bx}`}>
@@ -283,7 +441,7 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
           </RigidBody>
           <mesh position={[bx, 1.44, 34]} castShadow receiveShadow>
             <boxGeometry args={[0.68, 0.14, 9.4]} />
-            <meshStandardMaterial color={stoneTex ? "#FFFFFF" : "#3A4048"} map={stoneTex} roughness={0.82} />
+            <meshStandardMaterial color={stoneTex ? "#FFFFFF" : "#3A4048"} map={stoneTex} roughness={0.78} />
           </mesh>
           {[29.6, 34, 38.4].map((pz) => (
             <mesh key={`pillar-${pz}`} position={[bx, 1.15, pz]} castShadow receiveShadow>
@@ -293,15 +451,57 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
           ))}
         </group>
       ))}
+      {/* Twin Futuristic Steel Gantry Portals Framing the Bridge with Subtle Neon Blue/Red Lighting */}
+      {[29.6, 38.4].map((gz, gi) => (
+        <group key={`gantry-${gi}`} position={[0, 0, gz]}>
+          {[-5.15, 5.15].map((gx) => (
+            <group key={`gcol-${gx}`} position={[gx, 0, 0]}>
+              <mesh position={[0, 3.1, 0]} castShadow>
+                <boxGeometry args={[0.45, 4.4, 0.55]} />
+                <meshStandardMaterial color="#1F2937" metalness={0.72} roughness={0.3} />
+              </mesh>
+              <mesh position={[0, 3.1, gi === 0 ? -0.29 : 0.29]}>
+                <boxGeometry args={[0.14, 3.4, 0.05]} />
+                <meshStandardMaterial color="#38BDF8" emissive="#0284C7" emissiveIntensity={1.35} roughness={0.25} />
+              </mesh>
+              <mesh position={[0, 5.38, 0]}>
+                <boxGeometry args={[0.52, 0.18, 0.62]} />
+                <meshStandardMaterial color="#F87171" emissive="#DC2626" emissiveIntensity={1.4} roughness={0.25} />
+              </mesh>
+            </group>
+          ))}
+          <mesh position={[0, 5.1, 0]} castShadow>
+            <boxGeometry args={[10.8, 0.42, 0.6]} />
+            <meshStandardMaterial color="#273240" metalness={0.68} roughness={0.34} />
+          </mesh>
+          <mesh position={[0, 4.86, 0]}>
+            <boxGeometry args={[7.4, 0.08, 0.64]} />
+            <meshStandardMaterial color="#38BDF8" emissive="#0EA5E9" emissiveIntensity={1.2} roughness={0.25} />
+          </mesh>
+        </group>
+      ))}
 
-      {/* Extraction Helipad Framed with ModKit Parapets & Supply Props (South Courtyard) */}
+      {/* Extraction Helipad (South Courtyard) with Concrete Panel Deck & Neon-Blue/Red Perimeter Strips */}
       <mesh position={[0, 0.03, 48]} receiveShadow>
-        <cylinderGeometry args={[8.5, 8.5, 0.06, 32]} />
-        <meshStandardMaterial color="#515D6E" roughness={0.75} />
+        <cylinderGeometry args={[8.6, 8.8, 0.06, 32]} />
+        <meshStandardMaterial color={concreteTex ? "#D5DCE6" : "#424D5C"} map={concreteTex} metalness={0.32} roughness={0.68} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.07, 48]}>
         <ringGeometry args={[6.4, 7.0, 32]} />
-        <meshStandardMaterial color="#F59E0B" emissive="#D97706" emissiveIntensity={0.25} roughness={0.4} />
+        <meshStandardMaterial color="#38BDF8" emissive="#0284C7" emissiveIntensity={0.85} roughness={0.3} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.072, 48]}>
+        <ringGeometry args={[7.35, 7.55, 32]} />
+        <meshStandardMaterial color="#F87171" emissive="#DC2626" emissiveIntensity={0.85} roughness={0.3} />
+      </mesh>
+      {/* Central Treasure Plaza Concrete Apron with Recessed Cyan Containment Ring */}
+      <mesh position={[0, 0.025, 0]} receiveShadow>
+        <cylinderGeometry args={[8.2, 8.4, 0.05, 32]} />
+        <meshStandardMaterial color={concreteTex ? "#CBD5E1" : "#374151"} map={concreteTex} metalness={0.35} roughness={0.65} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.056, 0]}>
+        <ringGeometry args={[7.6, 7.9, 32]} />
+        <meshStandardMaterial color="#38BDF8" emissive="#0284C7" emissiveIntensity={0.9} roughness={0.3} />
       </mesh>
       <ModKitColliderProp name="SM_Parapet_4m" position={[-8.8, 0, 52]} rotation={[0, Math.PI / 2, 0]} halfExtents={[0.15, 0.45, 2.0]} colliderOffset={[0.12, 0.45, -2.0]} />
       <ModKitColliderProp name="SM_Parapet_4m" position={[8.8, 0, 52]} rotation={[0, Math.PI / 2, 0]} halfExtents={[0.15, 0.45, 2.0]} colliderOffset={[0.12, 0.45, -2.0]} />
@@ -646,6 +846,17 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
       <ModKitProp name="SM_Floor_Hatch" position={[-2, 0.05, 16]} />
       <ModKitProp name="SM_Crate_Broken" position={[4.5, 0, 16.5]} tintHex="#6B5A46" />
 
+      {/* Defensive Composite Barricades & Mid-Arena Futuristic Overwatch Towers */}
+      <DefensiveBarricade position={[-10.5, 0, 4.5]} rotation={[0, 0.25, 0]} concreteTex={concreteTex} />
+      <DefensiveBarricade position={[10.5, 0, -16]} rotation={[0, -0.35, 0]} concreteTex={concreteTex} />
+      <DefensiveBarricade position={[-16, 0, 39.5]} rotation={[0, 0.15, 0]} concreteTex={concreteTex} />
+      <DefensiveBarricade position={[16, 0, 39.5]} rotation={[0, -0.15, 0]} concreteTex={concreteTex} />
+      <FuturisticWatchtower position={[-40, 0, 14]} heightScale={0.82} concreteTex={concreteTex} />
+      <FuturisticWatchtower position={[40, 0, -14]} heightScale={0.82} concreteTex={concreteTex} />
+
+      {/* GPU-Instanced Tactical Supply Crates (with Solid Rapier Colliders) */}
+      <InstancedTacticalCrates items={instancedCrates} tintHex="#435042" />
+
       {/* Mossy Shoreline & Woodland Boulders + Undergrowth Shrubs */}
       {rockClusters.map(([rx, rz, sz, ry, rockModel], idx) => (
         <ShooterColliderProp
@@ -668,65 +879,61 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
         />
       ))}
 
-      {/* Weathered Stone & Brick Perimeter Compound Walls + Watchtowers */}
-      <StaticBox pos={[0, 2.75, -84]} size={[170, 5.5, 2]} map={wallStoneTex} bumpMap={terrainBump} roughness={0.9} />
-      <StaticBox pos={[0, 2.75, 84]} size={[170, 5.5, 2]} map={wallStoneTex} bumpMap={terrainBump} roughness={0.9} />
-      <StaticBox pos={[-84, 2.75, 0]} size={[2, 5.5, 170]} map={wallStoneTex} bumpMap={terrainBump} roughness={0.9} />
-      <StaticBox pos={[84, 2.75, 0]} size={[2, 5.5, 170]} map={wallStoneTex} bumpMap={terrainBump} roughness={0.9} />
-      {wallButtressOffsets.map((o) => (
-        <group key={`buttress-${o}`}>
-          <mesh position={[o, 3.2, -83.2]} castShadow receiveShadow>
-            <boxGeometry args={[2.2, 6.4, 1.8]} />
-            <meshStandardMaterial color={brickTex ? "#FFFFFF" : "#6F4E42"} map={brickTex} roughness={0.86} />
-          </mesh>
-          <mesh position={[o, 3.2, 83.2]} castShadow receiveShadow>
-            <boxGeometry args={[2.2, 6.4, 1.8]} />
-            <meshStandardMaterial color={brickTex ? "#FFFFFF" : "#6F4E42"} map={brickTex} roughness={0.86} />
-          </mesh>
-          <mesh position={[-83.2, 3.2, o]} castShadow receiveShadow>
-            <boxGeometry args={[1.8, 6.4, 2.2]} />
-            <meshStandardMaterial color={brickTex ? "#FFFFFF" : "#6F4E42"} map={brickTex} roughness={0.86} />
-          </mesh>
-          <mesh position={[83.2, 3.2, o]} castShadow receiveShadow>
-            <boxGeometry args={[1.8, 6.4, 2.2]} />
-            <meshStandardMaterial color={brickTex ? "#FFFFFF" : "#6F4E42"} map={brickTex} roughness={0.86} />
-          </mesh>
-        </group>
-      ))}
+      {/* Weathered Stone Perimeter Compound Walls + GPU-Instanced Buttresses + Futuristic Corner Watchtowers */}
+      <StaticBox pos={[0, 2.75, -84]} size={[170, 5.5, 2]} map={wallStoneTex} bumpMap={terrainBump} roughness={0.88} />
+      <StaticBox pos={[0, 2.75, 84]} size={[170, 5.5, 2]} map={wallStoneTex} bumpMap={terrainBump} roughness={0.88} />
+      <StaticBox pos={[-84, 2.75, 0]} size={[2, 5.5, 170]} map={wallStoneTex} bumpMap={terrainBump} roughness={0.88} />
+      <StaticBox pos={[84, 2.75, 0]} size={[2, 5.5, 170]} map={wallStoneTex} bumpMap={terrainBump} roughness={0.88} />
+      <InstancedPerimeterButtresses buttresses={perimeterButtresses} wallStoneTex={stoneTex} />
       {[
         [-81, -81],
         [81, -81],
         [-81, 81],
         [81, 81],
       ].map(([wx, wz], idx) => (
-        <group key={`tower-${idx}`} position={[wx, 0, wz]}>
-          <mesh position={[0, 5.2, 0]} castShadow receiveShadow>
-            <boxGeometry args={[5.5, 10.4, 5.5]} />
-            <meshStandardMaterial color={wallBrickTex ? "#FFFFFF" : "#6F4E42"} map={brickTex} roughness={0.86} />
-          </mesh>
-          <mesh position={[0, 10.8, 0]}>
-            <boxGeometry args={[6.4, 1.1, 6.4]} />
-            <meshStandardMaterial color={stoneTex ? "#FFFFFF" : "#374151"} map={stoneTex} roughness={0.82} />
-          </mesh>
-        </group>
+        <FuturisticWatchtower key={`tower-${idx}`} position={[wx, 0, wz]} heightScale={1.05} concreteTex={concreteTex} />
       ))}
 
-      {/* Dense 360° 3D Forest Canopy Valley Backdrop (beyond perimeter stone walls) */}
+      {/* GPU-Instanced Forest Canopy Ring + Distant Futuristic Skyline & Atmospheric Mountains */}
       {graphicsPreset !== "low" && (
         <group>
-          <ShooterAssetProp name="k-city-commercial-building-a" position={[-18, 0, -92]} fitSize={22} tintHex="#6B4D42" receiveShadow={false} />
+          <ShooterAssetProp name="k-city-commercial-building-a" position={[-18, 0, -92]} fitSize={22} tintHex="#5B6777" receiveShadow={false} />
           <ShooterAssetProp name="k-city-industrial-building-a" position={[16, 0, -93]} rotation={[0, 0.2, 0]} fitSize={23} tintHex="#4E5864" receiveShadow={false} />
-          {outerForestRing.map((tr, idx) => (
-            <ShooterAssetProp
-              key={`outer-tree-${idx}`}
-              name={tr.name}
-              position={[tr.x, 0, tr.z]}
-              rotation={[0, tr.rotY, 0]}
-              fitSize={tr.size}
-              castShadow={false}
-              receiveShadow={false}
-            />
+          <InstancedForestBatch url="/assets/shooter-lib/q-nature150-pinetree-1.glb" items={instancedForest.pine} />
+          <InstancedForestBatch url="/assets/shooter-lib/q-nature150-commontree-1.glb" items={instancedForest.oak} />
+          <InstancedForestBatch url="/assets/shooter-lib/q-nature150-birchtree-1.glb" items={instancedForest.birch} />
+          <InstancedForestBatch url="/assets/shooter-lib/q-nature150-willow-1.glb" items={instancedForest.willow} />
+
+          {/* Distant Futuristic Megacity Towers Beyond the Forest Valley */}
+          {distantSkyline.map((sk, idx) => (
+            <group key={`sky-${idx}`} position={[sk.x, 0, sk.z]} rotation={[0, sk.rotY, 0]}>
+              <mesh position={[0, sk.h * 0.5, 0]}>
+                <boxGeometry args={[sk.w, sk.h, sk.d]} />
+                <meshStandardMaterial color="#253040" metalness={0.45} roughness={0.48} />
+              </mesh>
+              <mesh position={[0, sk.h * 0.88, 0]}>
+                <boxGeometry args={[sk.w * 0.65, sk.h * 0.28, sk.d * 0.65]} />
+                <meshStandardMaterial color="#1A2433" metalness={0.55} roughness={0.38} />
+              </mesh>
+              <mesh position={[0, sk.h * 0.72, 0]}>
+                <boxGeometry args={[sk.w * 1.02, 0.7, sk.d * 1.02]} />
+                <meshStandardMaterial color={sk.accent} emissive={sk.accent} emissiveIntensity={1.25} />
+              </mesh>
+              <mesh position={[0, sk.h * 0.96, 0]}>
+                <boxGeometry args={[sk.w * 0.68, 0.5, sk.d * 0.68]} />
+                <meshStandardMaterial color="#38BDF8" emissive="#0284C7" emissiveIntensity={1.0} />
+              </mesh>
+              <mesh position={[0, sk.h * 1.08, 0]}>
+                <cylinderGeometry args={[0.16, 0.24, 9.0, 6]} />
+                <meshStandardMaterial color="#475569" metalness={0.7} roughness={0.3} />
+              </mesh>
+            </group>
           ))}
+
+          {/* Distant Atmospheric Mountain Ridge Ring */}
+          <mesh geometry={farMountainRidgeGeo}>
+            <meshStandardMaterial color="#3D4E63" roughness={0.95} flatShading />
+          </mesh>
         </group>
       )}
 

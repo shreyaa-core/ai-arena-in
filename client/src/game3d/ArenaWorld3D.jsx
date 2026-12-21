@@ -1,6 +1,6 @@
 import { Suspense, memo, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Sky } from "@react-three/drei";
+import { Environment, Lightformer, Sky } from "@react-three/drei";
 import { CapsuleCollider, Physics, RigidBody } from "@react-three/rapier";
 import * as THREE from "three";
 import { SCOPE_CATALOG, armorById, buildMatchArsenal, outfitById, scopeById, weaponById } from "../data/armory.js";
@@ -1384,14 +1384,22 @@ function ArenaSimulation({
   return (
     <>
       <color attach="background" args={["#6CA4D8"]} />
-      <fog attach="fog" args={["#9BC2E4", 120, 265]} />
+      <fog attach="fog" args={["#7FA5C8", 92, 245]} />
       <Sky sunPosition={[68, 56, 36]} turbidity={1.8} rayleigh={0.55} mieCoefficient={0.004} mieDirectionalG={0.78} />
+
+      {/* Local Procedural IBL Reflections (zero remote HDRI fetches) for Water, Steel & Weapons */}
+      <Environment resolution={128} frames={1}>
+        <Lightformer form="rect" intensity={1.6} color="#E0F2FE" position={[0, 14, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[30, 30, 1]} />
+        <Lightformer form="rect" intensity={0.9} color="#BAE6FD" position={[16, 4, -18]} rotation={[0, -Math.PI / 4, 0]} scale={[20, 6, 1]} />
+        <Lightformer form="rect" intensity={0.85} color="#38BDF8" position={[-18, 3, 12]} rotation={[0, Math.PI / 3, 0]} scale={[14, 3, 1]} />
+        <Lightformer form="rect" intensity={0.65} color="#EF4444" position={[18, 3, 14]} rotation={[0, -Math.PI / 3, 0]} scale={[10, 2.5, 1]} />
+      </Environment>
 
       <ambientLight intensity={0.34} color="#DCE6F2" />
       <hemisphereLight args={["#A8D2F5", "#1C2318", 0.5]} />
       <directionalLight
         position={[58, 72, 34]}
-        intensity={2.45}
+        intensity={2.4}
         castShadow={settings.graphicsPreset !== "low"}
         shadow-mapSize={settings.graphicsPreset === "ultra" ? [2048, 2048] : [1024, 1024]}
         shadow-bias={-0.0004}
@@ -1401,7 +1409,15 @@ function ArenaSimulation({
         shadow-camera-bottom={-82}
         color="#FFFDF7"
       />
-      <directionalLight position={[-45, 34, -50]} intensity={0.38} color="#93C5FD" />
+      <directionalLight position={[-45, 34, -50]} intensity={0.4} color="#93C5FD" />
+      {/* Subtle Tactical Blue & Red Atmospheric Glow Accents on Bridge Gantries & Helipad */}
+      {settings.graphicsPreset !== "low" && (
+        <>
+          <pointLight position={[0, 4.4, 34]} intensity={5.5} distance={20} decay={2} color="#38BDF8" />
+          <pointLight position={[0, 2.8, 0]} intensity={3.2} distance={16} decay={2} color="#38BDF8" />
+          <pointLight position={[0, 2.5, 48]} intensity={3.0} distance={16} decay={2} color="#EF4444" />
+        </>
+      )}
 
       <WeatherParticles enabled={settings.graphicsPreset === "high" || settings.graphicsPreset === "ultra"} />
 

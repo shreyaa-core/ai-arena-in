@@ -225,3 +225,33 @@ export function getCorrugatedDoorTexture(baseColor = "#2E6A8E") {
   if (tex) textureCache.set(key, tex);
   return tex;
 }
+
+export function getConcretePanelTexture(repeatX = 4, repeatY = 4) {
+  const key = `concrete-panel:${repeatX}:${repeatY}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+  const tex = makeCanvas(512, (c, s) => {
+    c.fillStyle = "#36404D";
+    c.fillRect(0, 0, s, s);
+    const step = s / 4;
+    for (let gx = 0; gx < 4; gx++) {
+      for (let gy = 0; gy < 4; gy++) {
+        const shade = 52 + ((gx * 7 + gy * 13) % 14);
+        c.fillStyle = `rgb(${shade},${shade + 7},${shade + 15})`;
+        c.fillRect(gx * step + 3, gy * step + 3, step - 6, step - 6);
+        c.fillStyle = "rgba(18, 22, 28, 0.55)";
+        c.fillRect(gx * step + 8, gy * step + 8, 4, 4);
+        c.fillRect((gx + 1) * step - 12, (gy + 1) * step - 12, 4, 4);
+      }
+    }
+    for (let i = 0; i < 1600; i++) {
+      const v = 42 + Math.floor(Math.random() * 44);
+      c.fillStyle = `rgba(${v},${v + 5},${v + 10},0.28)`;
+      c.fillRect(Math.random() * s, Math.random() * s, 2, 2);
+    }
+  });
+  if (tex) {
+    tex.repeat.set(repeatX, repeatY);
+    textureCache.set(key, tex);
+  }
+  return tex;
+}
