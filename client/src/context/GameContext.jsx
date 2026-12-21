@@ -3,7 +3,12 @@ import { toast } from "sonner";
 import { api } from "../services/apiClient.js";
 import { ensureSocketConnected, getSocket } from "../services/socketService.js";
 import { configureAudioSettings } from "../utils/audio3d.js";
-import { DEFAULT_HOUSE_STATE, YARD_SLOTS, getHousePart, getYardProp } from "../data/houseCatalog.js";
+import {
+  BUILD_HALF,
+  BUILD_MAX_LEVELS,
+  DEFAULT_HOUSE_STATE,
+  getBuildPiece,
+} from "../data/houseCatalog.js";
 
 const GameContext = createContext(null);
 
@@ -82,13 +87,9 @@ export function GameProvider({ children }) {
   );
   const [lastDailyClaim, setLastDailyClaim] = useState(saved.lastDailyClaim || "");
   const [houseState, setHouseState] = useState(() => ({
-    equipped: { ...DEFAULT_HOUSE_STATE.equipped, ...(saved.houseState?.equipped || {}) },
-    ownedPartIds: Array.isArray(saved.houseState?.ownedPartIds)
-      ? Array.from(new Set([...DEFAULT_HOUSE_STATE.ownedPartIds, ...saved.houseState.ownedPartIds]))
-      : [...DEFAULT_HOUSE_STATE.ownedPartIds],
-    yardProps: Array.isArray(saved.houseState?.yardProps)
-      ? saved.houseState.yardProps
-      : [...DEFAULT_HOUSE_STATE.yardProps],
+    customBlocks: Array.isArray(saved.houseState?.customBlocks)
+      ? saved.houseState.customBlocks
+      : [...DEFAULT_HOUSE_STATE.customBlocks],
   }));
   const [loadout, setLoadout] = useState({ ...DEFAULT_LOADOUT, ...(saved.loadout || {}) });
   const [unlockedItemIds, setUnlockedItemIds] = useState(
@@ -373,85 +374,92 @@ export function GameProvider({ children }) {
     return true;
   }, [lastDailyClaim]);
 
-  const buyOrEquipHousePart = useCallback(
-    (slot, partId) => {
-      const part = getHousePart(slot, partId);
-      if (!part) return false;
-      const alreadyOwned = houseState.ownedPartIds.includes(part.id);
-      if (alreadyOwned) {
-        setHouseState((prev) => ({
-          ...prev,
-          equipped: { ...prev.equipped, [slot]: part.id },
-        }));
-        toast.success(`Equipped ${part.name} on your house.`);
-        return true;
-      }
-      const totalAvailable = profile.credits + bankedCoins;
-      if (totalAvailable < part.cost) {
-        toast.error(`Need ${part.cost} coins (you have ${totalAvailable}).`);
+  const placeBuildBlock = useCallback(
+    (typeId, x, y, z, color) => {
+      const gx = Math.round(x);
+      const gy = Math.round(y);
+      const gz = Math.round(z);
+      if (Math.abs(gx) > BUILD_HALF || Math.abs(gz) > BUILD_HALF || gy < 0 || gy >= BUILD_MAX_LEVELS) {
         return false;
       }
-      const fromWallet = Math.min(profile.credits, part.cost);
-      const fromVault = part.cost - fromWallet;
-      if (fromWallet > 0) {
-        setProfile((prev) => ({ ...prev, credits: prev.credits - fromWallet }));
-      }
-      if (fromVault > 0) {
-        setBankedCoins((prev) => Math.max(0, prev - fromVault));
-      }
-      setHouseState((prev) => ({
-        ...prev,
-        ownedPartIds: Array.from(new Set([...prev.ownedPartIds, part.id])),
-        equipped: { ...prev.equipped, [slot]: part.id },
-      }));
-      toast.success(`Built ${part.name} for ${part.cost} coins!`);
-      return true;
-    },
-    [houseState.ownedPartIds, profile.credits, bankedCoins],
-  );
+      const piece = getBuildPiece(typeId);
+      if (!piece) return false;
 
-  const buyYardProp = useCallback(
-    (propId) => {
-      const prop = getYardProp(propId);
-      if (!prop) return false;
-      if (houseState.yardProps.length >= YARD_SLOTS.length) {
-        toast.error("Yard is full! Remove an item first to place another.");
+      // Floor tiles and non-floor blocks can share the same cell (so walls/doors/furniture sit on top of floors cleanly)
+      const isFloor = piece.id === "floor";
+      const existing = houseState.customBlocks.find(
+        (b) => b.x === gx && b.y === gy && b.z === gz && (b.type === "floor") === isFloor,
+      );
+      if (existing && existing.type === piece.id && existing.color === (color || piece.defaultColor)) {
         return false;
       }
+
+      const refund = existing ? getBuildPiece(existing.type).cost : 0;
+      const netCost = Math.max(0, piece.cost - refund);
+      const netGain = Math.max(0, refund - piece.cost);
       const totalAvailable = profile.credits + bankedCoins;
-      if (totalAvailable < prop.cost) {
-        toast.error(`Need ${prop.cost} coins (you have ${totalAvailable}).`);
+      if (netCost > totalAvailable) {
+        toast.error(`Need ${netCost} coins to place ${piece.name} (have ${totalAvailable}).`);
         return false;
       }
-      const occupied = new Set(houseState.yardProps.map((p) => `${p.x}:${p.z}`));
-      const freeSlot = YARD_SLOTS.find((s) => !occupied.has(`${s.x}:${s.z}`)) || YARD_SLOTS[0];
-      const fromWallet = Math.min(profile.credits, prop.cost);
-      const fromVault = prop.cost - fromWallet;
-      if (fromWallet > 0) {
-        setProfile((prev) => ({ ...prev, credits: prev.credits - fromWallet }));
+
+      if (netCost > 0) {
+        const fromWallet = Math.min(profile.credits, netCost);
+        const fromVault = netCost - fromWallet;
+        if (fromWallet > 0) setProfile((prev) => ({ ...prev, credits: prev.credits - fromWallet }));
+        if (fromVault > 0) setBankedCoins((prev) => Math.max(0, prev - fromVault));
+      } else if (netGain > 0) {
+        setProfile((prev) => ({ ...prev, credits: prev.credits + netGain }));
       }
-      if (fromVault > 0) {
-        setBankedCoins((prev) => Math.max(0, prev - fromVault));
-      }
+
+      const nextBlock = {
+        id: `b-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type: piece.id,
+        x: gx,
+        y: gy,
+        z: gz,
+        color: color || piece.defaultColor,
+      };
       setHouseState((prev) => ({
         ...prev,
-        yardProps: [
-          ...prev.yardProps,
-          { instanceId: `${propId}-${Date.now()}`, propId, x: freeSlot.x, z: freeSlot.z },
+        customBlocks: [
+          ...prev.customBlocks.filter(
+            (b) => !(b.x === gx && b.y === gy && b.z === gz && (b.type === "floor") === isFloor),
+          ),
+          nextBlock,
         ],
       }));
-      toast.success(`Placed ${prop.name} in your yard!`);
       return true;
     },
-    [houseState.yardProps, profile.credits, bankedCoins],
+    [houseState.customBlocks, profile.credits, bankedCoins],
   );
 
-  const removeYardProp = useCallback((instanceId) => {
-    setHouseState((prev) => ({
-      ...prev,
-      yardProps: prev.yardProps.filter((p) => p.instanceId !== instanceId),
-    }));
-  }, []);
+  const removeBuildBlock = useCallback(
+    (blockId) => {
+      const target = houseState.customBlocks.find((b) => b.id === blockId);
+      if (!target) return false;
+      const refund = getBuildPiece(target.type).cost;
+      setHouseState((prev) => ({
+        ...prev,
+        customBlocks: prev.customBlocks.filter((b) => b.id !== blockId),
+      }));
+      if (refund > 0) {
+        setProfile((prev) => ({ ...prev, credits: prev.credits + refund }));
+      }
+      return true;
+    },
+    [houseState.customBlocks],
+  );
+
+  const clearCustomHouse = useCallback(() => {
+    const totalRefund = houseState.customBlocks.reduce((sum, b) => sum + getBuildPiece(b.type).cost, 0);
+    if (houseState.customBlocks.length === 0) return;
+    setHouseState({ customBlocks: [] });
+    if (totalRefund > 0) {
+      setProfile((prev) => ({ ...prev, credits: prev.credits + totalRefund }));
+    }
+    toast.success(`Cleared plot and refunded ${totalRefund.toLocaleString()} coins.`);
+  }, [houseState.customBlocks]);
 
   return (
     <GameContext.Provider
@@ -473,9 +481,9 @@ export function GameProvider({ children }) {
         withdrawCoins,
         claimDailyCoins,
         houseState,
-        buyOrEquipHousePart,
-        buyYardProp,
-        removeYardProp,
+        placeBuildBlock,
+        removeBuildBlock,
+        clearCustomHouse,
         loadout,
         updateLoadout,
         unlockedItemIds,

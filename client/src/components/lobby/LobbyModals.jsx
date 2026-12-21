@@ -789,7 +789,7 @@ export function LobbyModals() {
     return (
       <ModalFrame
         title="My House & Coin Vault"
-        subtitle="Store your coins safely and build or upgrade your custom 3D house"
+        subtitle="Store coins and design your own 3D house block by block"
         onClose={close}
       >
         <HouseBuilderPanel />
