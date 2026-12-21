@@ -7,6 +7,7 @@ import { SCOPE_CATALOG, armorById, buildMatchArsenal, outfitById, scopeById, wea
 import { getSocket } from "../services/socketService.js";
 import { playClick, playFootstep, playGunshot, playHitmarker, playKick, playPunch, playReload, playRewardSound } from "../utils/audio3d.js";
 import { CharacterModel } from "./CharacterModel.jsx";
+import { ModKitProp } from "./ModKitAssets.jsx";
 import {
   createEnemyDropLoot,
   createInitialWorldLoot,
@@ -1482,19 +1483,23 @@ function ArenaSimulation({
         <TracerBeam key={t.id} start={t.start} end={t.end} color={t.color} thick={t.thick || 0.025} />
       ))}
 
-      {/* 3D Field Loots & Opponent Drops (Replaceable Guns, Mag Refills, Medkits) */}
+      {/* 3D Field Loots & Opponent Drops (ModKit Crates & Supply Barrels) */}
       {lootRenderList
         .filter((l) => l.active)
         .map((item) => {
           const badgeColor =
             item.kind === "weapon" ? "#F59E0B" : item.kind === "ammo" ? "#38BDF8" : "#22C55E";
+          const modelName = item.kind === "weapon" ? "SM_Crate_Large" : item.kind === "ammo" ? "SM_Crate_Small" : "SM_Barrel_Open";
           return (
-            <group key={item.id} position={[item.x, item.y || 0.3, item.z]}>
-              <mesh castShadow>
-                <boxGeometry args={item.kind === "weapon" ? [0.72, 0.24, 0.34] : [0.46, 0.34, 0.42]} />
-                <meshStandardMaterial color={badgeColor} roughness={0.45} metalness={0.35} />
-              </mesh>
-              <mesh position={[0, 0.8, 0]}>
+            <group key={item.id} position={[item.x, 0.02, item.z]}>
+              <ModKitProp
+                name={modelName}
+                scale={item.kind === "weapon" ? 0.62 : 0.72}
+                tintHex={badgeColor}
+                emissiveHex={badgeColor}
+                emissiveIntensity={0.22}
+              />
+              <mesh position={[0, 0.95, 0]}>
                 <cylinderGeometry args={[0.04, 0.04, 1.4, 8]} />
                 <meshBasicMaterial color={badgeColor} transparent opacity={0.45} />
               </mesh>
@@ -1504,20 +1509,13 @@ function ArenaSimulation({
 
       {/* Primary Match Target: Golden Treasure Chest (Unlocks After Defeating Opponents) */}
       <group position={[TREASURE_CONFIG.x, 0, TREASURE_CONFIG.z]}>
-        <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
-          <boxGeometry args={[1.45, 0.85, 0.95]} />
-          <meshStandardMaterial
-            color={treasureUnlockedVisual ? "#FBBF24" : "#78350F"}
-            metalness={0.75}
-            roughness={0.28}
-            emissive={treasureUnlockedVisual ? "#D97706" : "#451A03"}
-            emissiveIntensity={treasureUnlockedVisual ? 0.55 : 0.2}
-          />
-        </mesh>
-        <mesh position={[0, 0.92, 0]} castShadow>
-          <boxGeometry args={[1.5, 0.16, 1.0]} />
-          <meshStandardMaterial color="#D97706" metalness={0.85} roughness={0.25} />
-        </mesh>
+        <ModKitProp
+          name="SM_Crate_Large"
+          scale={1.15}
+          tintHex={treasureUnlockedVisual ? "#FBBF24" : "#92400E"}
+          emissiveHex={treasureUnlockedVisual ? "#D97706" : "#451A03"}
+          emissiveIntensity={treasureUnlockedVisual ? 0.55 : 0.22}
+        />
         {/* Beacon Pillar */}
         <mesh position={[0, 7, 0]}>
           <cylinderGeometry args={[0.22, 0.42, 14, 12, 1, true]} />

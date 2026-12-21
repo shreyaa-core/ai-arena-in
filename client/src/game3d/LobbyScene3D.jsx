@@ -4,6 +4,7 @@ import { OrbitControls, PerspectiveCamera, Sky } from "@react-three/drei";
 import * as THREE from "three";
 import { outfitById } from "../data/armory.js";
 import { CharacterModel } from "./CharacterModel.jsx";
+import { ModKitProp } from "./ModKitAssets.jsx";
 import { getAsphaltTexture, getBrickTexture, getCorrugatedDoorTexture } from "./textures3d.js";
 
 const HERO_PATROL_ROUTE = [
@@ -375,6 +376,25 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
           </mesh>
         </group>
       ))}
+
+      {/* ModKit Industrial Outpost Props & Cover in Lobby Hangar Courtyard */}
+      <ModKitProp name="SM_Crate_Stack" position={[-4.1, 0, -2.5]} rotation={[0, Math.PI / 2, 0]} />
+      <ModKitProp name="SM_Barrel" position={[-4.35, 0, -4.1]} tintHex="#7C3F23" />
+      <ModKitProp name="SM_Barrel_Dented" position={[-4.25, 0, -4.9]} tintHex="#3B4656" />
+      <ModKitProp name="SM_Pallet" position={[-4.15, 0, 0.4]} rotation={[0, 0.25, 0]} />
+      <ModKitProp name="SM_Crate_Small" position={[-4.15, 0.12, 0.4]} rotation={[0, -0.3, 0]} tintHex="#4A5842" />
+      <ModKitProp name="SM_Crate_Large" position={[4.15, 0, -2.2]} rotation={[0, -0.2, 0]} tintHex="#4B5563" />
+      <ModKitProp name="SM_Barrel_Open" position={[4.3, 0, -3.5]} tintHex="#7F1D1D" />
+      <ModKitProp name="SM_Rubble_Pile" position={[4.2, 0, -5.2]} />
+      <ModKitProp name="SM_Debris_Scatter" position={[-3.4, 0.01, -6.5]} />
+      <ModKitProp name="SM_Floor_Hatch" position={[-2.2, 0.04, -4.5]} />
+      <ModKitProp name="SM_Support_Column_3m" position={[-4.75, 0, -6.2]} />
+      <ModKitProp name="SM_Support_Column_3m" position={[4.75, 0, -4.2]} />
+      <ModKitProp name="SM_Vent_Wall" position={[-4.88, 2.35, -6.2]} rotation={[0, Math.PI / 2, 0]} />
+      <ModKitProp name="SM_Sign_Wall" position={[-4.88, 2.25, 1.4]} rotation={[0, Math.PI / 2, 0]} tintHex="#D99B26" />
+      <ModKitProp name="SM_Pipe_2m" position={[-4.82, 3.1, -6.2]} rotation={[0, Math.PI / 2, 0]} />
+      <ModKitProp name="SM_Vent_Wall" position={[4.88, 2.35, -3.0]} rotation={[0, -Math.PI / 2, 0]} />
+      <ModKitProp name="SM_Sign_Wall" position={[4.88, 2.25, -0.2]} rotation={[0, -Math.PI / 2, 0]} tintHex="#D99B26" />
 
       {/* Single Active Hero Operator — User-Controlled (WASD/Arrows) + Autonomous Patrol & Gun Check */}
       <LobbyPatrolOperator

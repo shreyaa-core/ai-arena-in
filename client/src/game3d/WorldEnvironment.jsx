@@ -1,5 +1,7 @@
 import { memo, useMemo } from "react";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
+import { ModKitProp } from "./ModKitAssets.jsx";
+import { ModKitColliderProp } from "./ModKitColliderProp.jsx";
 import {
   getAsphaltTexture,
   getBrickTexture,
@@ -164,6 +166,10 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
       </RigidBody>
       <StaticBox pos={[-5.2, 0.85, 34]} size={[0.5, 0.8, 9]} color="#8E9BAB" />
       <StaticBox pos={[5.2, 0.85, 34]} size={[0.5, 0.8, 9]} color="#8E9BAB" />
+      <ModKitProp name="SM_Railing_4m" position={[-5.2, 1.25, 30]} rotation={[0, Math.PI / 2, 0]} />
+      <ModKitProp name="SM_Railing_4m" position={[-5.2, 1.25, 34]} rotation={[0, Math.PI / 2, 0]} />
+      <ModKitProp name="SM_Railing_4m" position={[5.2, 1.25, 30]} rotation={[0, Math.PI / 2, 0]} />
+      <ModKitProp name="SM_Railing_4m" position={[5.2, 1.25, 34]} rotation={[0, Math.PI / 2, 0]} />
 
       {/* Extraction Helipad (South Courtyard — flat cylinder lying flush on ground) */}
       <mesh position={[0, 0.03, 48]} receiveShadow>
@@ -215,6 +221,11 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
         {!bunkerOpen && (
           <StaticBox pos={[0, 2.1, 6.5]} size={[4.0, 4.2, 0.5]} color="#7D2929" metalness={0.55} />
         )}
+        <ModKitProp name="SM_Support_Column_3m" position={[-7.5, 0, 6.5]} />
+        <ModKitProp name="SM_Support_Column_3m" position={[7.5, 0, 6.5]} />
+        <ModKitProp name="SM_Vent_Wall" position={[-2.2, 4.8, 6.92]} />
+        <ModKitProp name="SM_Sign_Wall" position={[2.2, 4.8, 6.92]} tintHex="#C43C3C" />
+        <ModKitProp name="SM_Pipe_2m" position={[7.55, 2.5, 0]} rotation={[0, Math.PI / 2, 0]} />
       </group>
 
       {/* Disabled Tactical 4x4 Vehicle Prop (Cover & Task Interactable — Reference Panel 2 Style!) */}
@@ -264,11 +275,22 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
         </mesh>
       </RigidBody>
 
-      {/* Tactical Cover Sandbags & Crates */}
-      <StaticBox pos={[-6, 0.65, -8]} size={[3.6, 1.3, 0.9]} color="#B29872" />
-      <StaticBox pos={[7, 0.65, -6]} size={[0.9, 1.3, 3.8]} color="#B29872" />
-      <StaticBox pos={[-8, 0.65, 12]} size={[3.8, 1.3, 0.9]} color="#B29872" />
-      <StaticBox pos={[9, 0.8, 12]} size={[2.2, 1.6, 2.2]} color="#687587" />
+      {/* ModKit Tactical Cover Crates, Barrels, Modular Walls & Outpost Debris */}
+      <ModKitColliderProp name="SM_Crate_Stack" position={[-6, 0, -8]} halfExtents={[0.62, 0.6, 0.36]} colliderOffset={[0, 0.6, 0.25]} tintHex="#5B6B52" />
+      <ModKitColliderProp name="SM_Crate_Large" position={[7, 0, -6]} halfExtents={[0.52, 0.51, 0.52]} colliderOffset={[0, 0.51, 0]} tintHex="#4B5563" />
+      <ModKitColliderProp name="SM_Barrel" position={[8.1, 0, -6.2]} halfExtents={[0.32, 0.47, 0.32]} colliderOffset={[0, 0.47, 0]} tintHex="#7C3F23" />
+      <ModKitColliderProp name="SM_Barrel_Dented" position={[8.2, 0, -5.4]} halfExtents={[0.32, 0.47, 0.32]} colliderOffset={[0, 0.47, 0]} tintHex="#3B4656" />
+      <ModKitColliderProp name="SM_Crate_Stack" position={[-8, 0, 12]} rotation={[0, 0.4, 0]} halfExtents={[0.62, 0.6, 0.36]} colliderOffset={[0, 0.6, 0.25]} tintHex="#7A6A53" />
+      <ModKitColliderProp name="SM_Crate_Large" position={[9, 0, 12]} scale={1.45} halfExtents={[0.75, 0.74, 0.75]} colliderOffset={[0, 0.74, 0]} tintHex="#475569" />
+      <ModKitColliderProp name="SM_Wall_Reinforced_4m" position={[-12, 0, -18]} halfExtents={[2.0, 1.5, 0.18]} colliderOffset={[2.0, 1.5, -0.05]} />
+      <ModKitColliderProp name="SM_Wall_Damaged_4m" position={[10, 0, -16]} rotation={[0, -0.35, 0]} halfExtents={[2.0, 1.5, 0.18]} colliderOffset={[2.0, 1.5, -0.1]} />
+      <ModKitColliderProp name="SM_Wall_Window_4m" position={[-15, 0, 2]} rotation={[0, Math.PI / 2, 0]} halfExtents={[2.0, 1.5, 0.18]} colliderOffset={[2.0, 1.5, -0.1]} />
+      <ModKitColliderProp name="SM_Barrel_Open" position={[-13.5, 0, -10.5]} halfExtents={[0.32, 0.5, 0.32]} colliderOffset={[0, 0.5, 0]} tintHex="#991B1B" />
+      <ModKitProp name="SM_Pallet" position={[-7.2, 0, -8.5]} />
+      <ModKitProp name="SM_Rubble_Pile" position={[10.5, 0, -16.8]} />
+      <ModKitProp name="SM_Debris_Scatter" position={[-9.5, 0.01, -17.4]} />
+      <ModKitProp name="SM_Floor_Hatch" position={[-2, 0.05, 16]} />
+      <ModKitProp name="SM_Crate_Broken" position={[4.5, 0, 16.5]} tintHex="#6B5A46" />
 
       {/* Tall Meadow Grass & Shrub Clusters */}
       {graphicsPreset !== "low" &&
@@ -313,14 +335,13 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
         const unlocked = unlockedTaskIds.includes(task.id);
         return (
           <group key={task.id} position={task.pos}>
-            <mesh castShadow receiveShadow>
-              <boxGeometry args={[1.25, 0.95, 1.25]} />
-              <meshStandardMaterial
-                color={unlocked ? "#3F4A3C" : "#222933"}
-                metalness={0.5}
-                roughness={0.45}
-              />
-            </mesh>
+            <ModKitProp
+              name={task.taskType === "enter_restricted_building" ? "SM_Floor_Hatch" : "SM_Crate_Large"}
+              position={[0, -0.46, 0]}
+              tintHex={unlocked ? "#3F4A3C" : task.color}
+              emissiveHex={unlocked ? "#22C55E" : task.color}
+              emissiveIntensity={unlocked ? 0.35 : 0.14}
+            />
             <mesh position={[0, 0.68, 0]}>
               <boxGeometry args={[0.45, 0.22, 0.45]} />
               <meshStandardMaterial
