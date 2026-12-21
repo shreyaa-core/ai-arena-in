@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Shield, Heart, Crosshair, Pause, Package, Compass, Target, Settings, X, Map as MapIcon, ZoomIn, ZoomOut, Keyboard, Gamepad2 } from "lucide-react";
 import { SCOPE_CATALOG, buildMatchArsenal, scopeById, weaponById } from "../../data/armory.js";
 import { projectMapCoords, TREASURE_CONFIG } from "../../game3d/combatUtils.js";
+import { MAP_ZONES } from "../../game3d/mapZones.js";
 import { ControlsGuidePanel, SettingsPanel } from "../lobby/LobbyModals.jsx";
 import { Button } from "../ui/button.jsx";
 import { TouchMatchOverlay, useIsTouchEnabled } from "./TouchNavControls.jsx";
@@ -70,6 +71,33 @@ function TacticalRadarSurface({ hud, zoom = 1, interactive = false, showGrid = f
           transform: "translate(-50%, -50%)",
         }}
       />
+
+      {/* Connected 6-Zone Tactical Map Layout */}
+      {MAP_ZONES.map((z) => {
+        const zp = projectMapCoords(z.x, z.z, playerPos, zoom);
+        return (
+          <div
+            key={z.id}
+            title={z.label}
+            className="pointer-events-none absolute flex items-center justify-center border"
+            style={{
+              left: `${zp.leftPct}%`,
+              top: `${zp.topPct}%`,
+              width: `${z.w * zp.diameterFactor * 0.5}%`,
+              height: `${z.d * zp.diameterFactor * 0.5}%`,
+              backgroundColor: z.color,
+              borderColor: z.border,
+              transform: "translate(-50%, -50%)",
+            }}
+          >
+            {showGrid && (
+              <span className="truncate px-0.5 font-mono text-[8px] font-bold uppercase tracking-wider text-white drop-shadow">
+                {z.label}
+              </span>
+            )}
+          </div>
+        );
+      })}
 
       {/* Shrinking Blue Safe Zone Circle */}
       {hud.zoneShrinking !== false && (

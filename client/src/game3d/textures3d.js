@@ -569,3 +569,29 @@ export function getConcretePanelTexture(repeatX = 4, repeatY = 4) {
   }
   return tex;
 }
+
+export function getTunnelStencilTexture(label = "B1") {
+  const key = `tunnel-stencil:${label}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+  const tex = makeCanvas(512, (c, s) => {
+    c.fillStyle = "#3A424D";
+    c.fillRect(0, 0, s, s);
+    for (let i = 0; i < 1200; i++) {
+      const v = 46 + Math.floor(Math.random() * 34);
+      c.fillStyle = `rgba(${v},${v + 4},${v + 8},0.28)`;
+      c.fillRect(Math.random() * s, Math.random() * s, 3, 3);
+    }
+    c.fillStyle = "rgba(18, 24, 32, 0.5)";
+    c.fillRect(0, s * 0.68, s, 14);
+    c.fillStyle = "rgba(226, 232, 240, 0.78)";
+    c.font = "900 180px 'Chakra Petch', sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(label, s * 0.5, s * 0.42);
+  });
+  if (tex) {
+    tex.anisotropy = 8;
+    textureCache.set(key, tex);
+  }
+  return tex;
+}

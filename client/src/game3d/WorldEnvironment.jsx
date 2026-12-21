@@ -18,6 +18,7 @@ import {
   PatrollingDropship,
   YellowTrimCrate,
 } from "./ArenaLandmarks.jsx";
+import { ArenaSixZones } from "./ArenaSixZones.jsx";
 import {
   getAsphaltTexture,
   getBrickTexture,
@@ -851,10 +852,13 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
         <ModKitProp name="SM_Roof_Flat_4m" position={[0, 3.0, -4]} tintHex="#475569" />
       </group>
 
-      {/* Industrial Fuel Tanks, Shipping Containers & ModKit Supply Yard (South-East Sector) */}
+      {/* Six Connected Explorable Map Zones (Plaza, Garage, Corridor, Rooftop Sniper, Tunnel B1, Reactor) */}
+      <ArenaSixZones />
+
+      {/* Industrial Fuel Tanks, Shipping Containers & ModKit Supply Yard (East of Tunnel B1) */}
       <ShooterColliderProp
         name="k-watercraft-cargo-container-a"
-        position={[24, 0, 12]}
+        position={[35, 0, 12]}
         rotation={[0, Math.PI / 2, 0]}
         fitSize={6.2}
         tintHex="#2E5468"
@@ -863,13 +867,13 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
       />
       <ShooterColliderProp
         name="k-watercraft-cargo-container-b"
-        position={[31, 0, 21]}
+        position={[35, 0, 21]}
         fitSize={6.2}
         tintHex="#B86228"
         halfExtents={[1.55, 1.25, 3.1]}
         colliderOffset={[0, 1.25, 0]}
       />
-      <RigidBody type="fixed" position={[16, 2.4, 14]} colliders="hull">
+      <RigidBody type="fixed" position={[31, 2.4, 15]} colliders="hull">
         <mesh castShadow receiveShadow>
           <cylinderGeometry args={[2.2, 2.2, 4.8, 16]} />
           <meshStandardMaterial color="#7C8A9C" metalness={0.5} roughness={0.5} />
