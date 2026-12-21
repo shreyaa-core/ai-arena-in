@@ -165,13 +165,17 @@ export const InstancedTacticalCrates = memo(function InstancedTacticalCrates({
 });
 
 /**
- * GPU-instanced perimeter buttress columns & subtle neon-blue/red tactical indicator strips.
+ * GPU-instanced armored perimeter pilasters with base plinth, coping cap,
+ * and subtle recessed neon-blue/red tactical indicator lights.
  */
 export const InstancedPerimeterButtresses = memo(function InstancedPerimeterButtresses({
   buttresses,
+  wallTextures = null,
   wallStoneTex = null,
 }) {
+  const plinthRef = useRef(null);
   const pillarRef = useRef(null);
+  const capRef = useRef(null);
   const blueStripRef = useRef(null);
   const redStripRef = useRef(null);
 
@@ -179,19 +183,25 @@ export const InstancedPerimeterButtresses = memo(function InstancedPerimeterButt
   const redItems = useMemo(() => buttresses.filter((_, i) => i % 2 === 1), [buttresses]);
 
   useLayoutEffect(() => {
-    if (pillarRef.current) {
+    const placeAll = (ref, yPos, scaleY = 1) => {
+      if (!ref.current) return;
       buttresses.forEach((b, i) => {
-        _dummy.position.set(b.x, 3.2, b.z);
+        _dummy.position.set(b.x, yPos, b.z);
         _dummy.rotation.set(0, b.rotY, 0);
-        _dummy.scale.set(1, 1, 1);
+        _dummy.scale.set(1, scaleY, 1);
         _dummy.updateMatrix();
-        pillarRef.current.setMatrixAt(i, _dummy.matrix);
+        ref.current.setMatrixAt(i, _dummy.matrix);
       });
-      pillarRef.current.instanceMatrix.needsUpdate = true;
-    }
+      ref.current.instanceMatrix.needsUpdate = true;
+    };
+
+    placeAll(plinthRef, 0.55);
+    placeAll(pillarRef, 3.3);
+    placeAll(capRef, 6.22);
+
     if (blueStripRef.current) {
       blueItems.forEach((b, i) => {
-        _dummy.position.set(b.x, 5.95, b.z);
+        _dummy.position.set(b.x, 5.15, b.z);
         _dummy.rotation.set(0, b.rotY, 0);
         _dummy.scale.set(1, 1, 1);
         _dummy.updateMatrix();
@@ -201,7 +211,7 @@ export const InstancedPerimeterButtresses = memo(function InstancedPerimeterButt
     }
     if (redStripRef.current) {
       redItems.forEach((b, i) => {
-        _dummy.position.set(b.x, 5.95, b.z);
+        _dummy.position.set(b.x, 5.15, b.z);
         _dummy.rotation.set(0, b.rotY, 0);
         _dummy.scale.set(1, 1, 1);
         _dummy.updateMatrix();
@@ -211,19 +221,43 @@ export const InstancedPerimeterButtresses = memo(function InstancedPerimeterButt
     }
   }, [buttresses, blueItems, redItems]);
 
+  const mapTex = wallTextures?.map || wallStoneTex;
+  const bumpTex = wallTextures?.bumpMap || null;
+  const roughTex = wallTextures?.roughnessMap || null;
+
   return (
     <group>
-      <instancedMesh ref={pillarRef} args={[undefined, undefined, buttresses.length]} castShadow receiveShadow frustumCulled={false}>
-        <boxGeometry args={[2.2, 6.4, 1.8]} />
-        <meshStandardMaterial color={wallStoneTex ? "#CBD5E1" : "#2E3642"} map={wallStoneTex} metalness={0.35} roughness={0.62} />
+      {/* Heavy Concrete Foundation Plinth */}
+      <instancedMesh ref={plinthRef} args={[undefined, undefined, buttresses.length]} castShadow receiveShadow frustumCulled={false}>
+        <boxGeometry args={[2.65, 1.1, 2.35]} />
+        <meshStandardMaterial color="#2A323D" roughness={0.86} metalness={0.2} />
       </instancedMesh>
+      {/* Main Armored Concrete Pilaster */}
+      <instancedMesh ref={pillarRef} args={[undefined, undefined, buttresses.length]} castShadow receiveShadow frustumCulled={false}>
+        <boxGeometry args={[2.15, 5.4, 1.9]} />
+        <meshStandardMaterial
+          color={mapTex ? "#DCE4EE" : "#384351"}
+          map={mapTex}
+          bumpMap={bumpTex}
+          bumpScale={bumpTex ? 0.14 : 0}
+          roughnessMap={roughTex}
+          metalness={0.28}
+          roughness={roughTex ? 1 : 0.72}
+        />
+      </instancedMesh>
+      {/* Armored Steel Coping Cap */}
+      <instancedMesh ref={capRef} args={[undefined, undefined, buttresses.length]} castShadow receiveShadow frustumCulled={false}>
+        <boxGeometry args={[2.55, 0.44, 2.28]} />
+        <meshStandardMaterial color="#1F2937" metalness={0.68} roughness={0.36} />
+      </instancedMesh>
+      {/* Subtle Recessed Vertical Blue/Red Beacon Strips */}
       <instancedMesh ref={blueStripRef} args={[undefined, undefined, blueItems.length]} frustumCulled={false}>
-        <boxGeometry args={[2.32, 0.14, 1.92]} />
-        <meshStandardMaterial color="#38BDF8" emissive="#0284C7" emissiveIntensity={1.2} roughness={0.3} />
+        <boxGeometry args={[2.22, 1.1, 1.96]} />
+        <meshStandardMaterial color="#38BDF8" emissive="#0284C7" emissiveIntensity={1.1} roughness={0.28} />
       </instancedMesh>
       <instancedMesh ref={redStripRef} args={[undefined, undefined, redItems.length]} frustumCulled={false}>
-        <boxGeometry args={[2.32, 0.14, 1.92]} />
-        <meshStandardMaterial color="#F87171" emissive="#DC2626" emissiveIntensity={1.1} roughness={0.3} />
+        <boxGeometry args={[2.22, 1.1, 1.96]} />
+        <meshStandardMaterial color="#F87171" emissive="#DC2626" emissiveIntensity={1.05} roughness={0.28} />
       </instancedMesh>
     </group>
   );

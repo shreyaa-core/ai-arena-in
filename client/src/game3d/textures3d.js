@@ -127,10 +127,10 @@ export function getTerrainBumpTexture(repeatX = 36, repeatY = 36) {
 }
 
 export function getStoneMasonryTexture(repeatX = 6, repeatY = 2) {
-  const key = `stone:${repeatX}:${repeatY}`;
+  const key = `stone-v2:${repeatX}:${repeatY}`;
   if (textureCache.has(key)) return textureCache.get(key);
-  const tex = makeCanvas(256, (c, s) => {
-    c.fillStyle = "#22262C";
+  const tex = makeCanvas(512, (c, s) => {
+    c.fillStyle = "#1B2027";
     c.fillRect(0, 0, s, s);
     const rows = 8;
     const cols = 4;
@@ -139,21 +139,204 @@ export function getStoneMasonryTexture(repeatX = 6, repeatY = 2) {
     for (let r = 0; r < rows; r++) {
       const off = (r % 2) * (cw * 0.5);
       for (let col = -1; col <= cols; col++) {
-        const shade = 58 + Math.floor(Math.random() * 32);
-        c.fillStyle = `rgb(${shade},${shade + 3},${shade + 7})`;
-        c.fillRect(col * cw + off + 2, r * rh + 2, cw - 4, rh - 4);
+        const x = col * cw + off + 3;
+        const y = r * rh + 3;
+        const w = cw - 6;
+        const h = rh - 6;
+        const shade = 64 + Math.floor(Math.random() * 28);
+        c.fillStyle = `rgb(${shade},${shade + 4},${shade + 9})`;
+        c.fillRect(x, y, w, h);
+        // Subtle bevel highlight (top/left) & shadow (bottom/right)
+        c.fillStyle = "rgba(255,255,255,0.12)";
+        c.fillRect(x, y, w, 3);
+        c.fillRect(x, y, 3, h);
+        c.fillStyle = "rgba(0,0,0,0.28)";
+        c.fillRect(x, y + h - 3, w, 3);
+        c.fillRect(x + w - 3, y, 3, h);
       }
     }
-    for (let i = 0; i < 65; i++) {
-      c.fillStyle = "rgba(38, 52, 30, 0.24)";
-      c.fillRect(Math.random() * s, Math.random() * s, 14, 8);
+    for (let i = 0; i < 900; i++) {
+      const v = 40 + Math.floor(Math.random() * 48);
+      c.fillStyle = `rgba(${v},${v + 2},${v + 4},0.16)`;
+      c.fillRect(Math.random() * s, Math.random() * s, 3, 3);
+    }
+    for (let i = 0; i < 80; i++) {
+      c.fillStyle = "rgba(38, 52, 32, 0.2)";
+      c.fillRect(Math.random() * s, Math.random() * s, 20, 12);
     }
   });
   if (tex) {
     tex.repeat.set(repeatX, repeatY);
+    tex.anisotropy = 8;
     textureCache.set(key, tex);
   }
   return tex;
+}
+
+/**
+ * Generates paired 512px PBR textures (color map, bumpMap, roughnessMap) for
+ * fortified futuristic military perimeter walls & pilasters.
+ */
+export function getFortressWallTextures(repeatX = 16, repeatY = 1) {
+  const key = `fortress-wall:${repeatX}:${repeatY}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const map = makeCanvas(512, (c, s) => {
+    // Base armored concrete gradient (darker damp splash zone at bottom)
+    const bg = c.createLinearGradient(0, 0, 0, s);
+    bg.addColorStop(0, "#4B5665");
+    bg.addColorStop(0.18, "#434E5D");
+    bg.addColorStop(0.76, "#394350");
+    bg.addColorStop(1, "#272F3A");
+    c.fillStyle = bg;
+    c.fillRect(0, 0, s, s);
+
+    // Subtle concrete surface aggregate variation
+    for (let i = 0; i < 3600; i++) {
+      const v = 50 + Math.floor(Math.random() * 42);
+      c.fillStyle = `rgba(${v},${v + 5},${v + 12},0.16)`;
+      c.fillRect(Math.random() * s, Math.random() * s, 2, 2);
+    }
+
+    // Staggered precast concrete panel seams (beveled dark groove + crisp highlight edge)
+    const rows = [0, 108, 256, 396, s];
+    for (let r = 0; r < rows.length - 1; r++) {
+      const y0 = rows[r];
+      const y1 = rows[r + 1];
+      const h = y1 - y0;
+      const cols = r % 2 === 0 ? 4 : 2;
+      const cw = s / cols;
+      const xOff = r % 2 === 0 ? 0 : cw * 0.5;
+
+      // Subtle per-panel tone shift for real precast variation
+      for (let col = -1; col <= cols; col++) {
+        const px = col * cw + xOff;
+        const delta = ((r * 13 + col * 19 + 40) % 14) - 7;
+        c.fillStyle = delta >= 0 ? `rgba(255,255,255,${(delta * 0.008).toFixed(3)})` : `rgba(0,0,0,${(-delta * 0.01).toFixed(3)})`;
+        c.fillRect(px + 4, y0 + 4, cw - 8, h - 8);
+
+        // Panel seam groove
+        c.fillStyle = "rgba(12, 16, 22, 0.72)";
+        c.fillRect(px, y0, 4, h);
+        // Bevel highlight on left edge inside panel
+        c.fillStyle = "rgba(215, 228, 242, 0.14)";
+        c.fillRect(px + 4, y0 + 4, 2, h - 8);
+
+        // Corner tie-rod bolt recesses
+        const inset = 14;
+        for (const [bx, by] of [
+          [px + inset, y0 + inset],
+          [px + cw - inset, y0 + inset],
+          [px + inset, y1 - inset],
+          [px + cw - inset, y1 - inset],
+        ]) {
+          c.fillStyle = "rgba(15, 20, 28, 0.65)";
+          c.beginPath();
+          c.arc(bx, by, 4, 0, Math.PI * 2);
+          c.fill();
+          c.fillStyle = "rgba(180, 198, 218, 0.25)";
+          c.beginPath();
+          c.arc(bx - 1, by - 1, 1.5, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+
+      // Horizontal seam groove + upper lip highlight
+      c.fillStyle = "rgba(10, 14, 20, 0.78)";
+      c.fillRect(0, y0, s, 4);
+      c.fillStyle = "rgba(220, 232, 245, 0.16)";
+      c.fillRect(0, y0 + 4, s, 2);
+    }
+
+    // Subtle rain-grime vertical weathering streaks from top coping
+    for (let i = 0; i < 42; i++) {
+      const sx = Math.random() * s;
+      const sh = 60 + Math.random() * 190;
+      const grad = c.createLinearGradient(0, 0, 0, sh);
+      grad.addColorStop(0, "rgba(18, 22, 28, 0.34)");
+      grad.addColorStop(1, "rgba(18, 22, 28, 0)");
+      c.fillStyle = grad;
+      c.fillRect(sx, 0, 3 + Math.random() * 6, sh);
+    }
+
+    // Subtle weathered amber-slate hazard stripe near lower splash band
+    c.fillStyle = "rgba(217, 155, 38, 0.34)";
+    c.fillRect(0, 396, s, 10);
+    c.fillStyle = "rgba(15, 23, 42, 0.65)";
+    for (let hx = -16; hx < s + 16; hx += 28) {
+      c.beginPath();
+      c.moveTo(hx, 406);
+      c.lineTo(hx + 12, 396);
+      c.lineTo(hx + 22, 396);
+      c.lineTo(hx + 10, 406);
+      c.closePath();
+      c.fill();
+    }
+  });
+
+  const bumpMap = makeCanvas(512, (c, s) => {
+    c.fillStyle = "#A0A0A0";
+    c.fillRect(0, 0, s, s);
+    for (let i = 0; i < 3200; i++) {
+      const v = 132 + Math.floor(Math.random() * 48);
+      c.fillStyle = `rgb(${v},${v},${v})`;
+      c.fillRect(Math.random() * s, Math.random() * s, 2, 2);
+    }
+    const rows = [0, 108, 256, 396, s];
+    for (let r = 0; r < rows.length - 1; r++) {
+      const y0 = rows[r];
+      const y1 = rows[r + 1];
+      const cols = r % 2 === 0 ? 4 : 2;
+      const cw = s / cols;
+      const xOff = r % 2 === 0 ? 0 : cw * 0.5;
+      c.fillStyle = "#202020";
+      c.fillRect(0, y0, s, 5);
+      for (let col = -1; col <= cols; col++) {
+        const px = col * cw + xOff;
+        c.fillStyle = "#202020";
+        c.fillRect(px, y0, 5, y1 - y0);
+        const inset = 14;
+        for (const [bx, by] of [
+          [px + inset, y0 + inset],
+          [px + cw - inset, y0 + inset],
+          [px + inset, y1 - inset],
+          [px + cw - inset, y1 - inset],
+        ]) {
+          c.fillStyle = "#282828";
+          c.beginPath();
+          c.arc(bx, by, 4, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+    }
+  });
+
+  const roughnessMap = makeCanvas(256, (c, s) => {
+    c.fillStyle = "#D4D4D4";
+    c.fillRect(0, 0, s, s);
+    // Darker/smoother lower damp band & slight sheen on seams
+    const g = c.createLinearGradient(0, s * 0.72, 0, s);
+    g.addColorStop(0, "rgba(180,180,180,0)");
+    g.addColorStop(1, "rgba(95,95,95,0.6)");
+    c.fillStyle = g;
+    c.fillRect(0, s * 0.72, s, s * 0.28);
+    for (let i = 0; i < 600; i++) {
+      const v = 175 + Math.floor(Math.random() * 55);
+      c.fillStyle = `rgba(${v},${v},${v},0.28)`;
+      c.fillRect(Math.random() * s, Math.random() * s, 4, 4);
+    }
+  });
+
+  for (const t of [map, bumpMap, roughnessMap]) {
+    if (!t) continue;
+    t.repeat.set(repeatX, repeatY);
+    t.anisotropy = 8;
+    if (t !== map) t.colorSpace = THREE.NoColorSpace;
+  }
+
+  const bundle = { map, bumpMap, roughnessMap };
+  textureCache.set(key, bundle);
+  return bundle;
 }
 
 export function getWoodPlankTexture(repeatX = 3, repeatY = 4) {

@@ -15,6 +15,7 @@ import {
   getBrickTexture,
   getConcretePanelTexture,
   getCorrugatedDoorTexture,
+  getFortressWallTextures,
   getGrassMeadowTexture,
   getStoneMasonryTexture,
   getTerrainBumpTexture,
@@ -116,6 +117,60 @@ function StaticBox({ pos, size, color = "#5A473E", roughness = 0.85, metalness =
 }
 
 /**
+ * Multi-layered futuristic military perimeter wall with beveled precast concrete panels,
+ * armored base plinth, steel reinforcement rail, top coping cap, and proper collision.
+ */
+const PerimeterFortressWall = memo(function PerimeterWall({
+  position = [0, 0, 0],
+  rotation = [0, 0, 0],
+  length = 170,
+  wallTextures,
+}) {
+  return (
+    <RigidBody type="fixed" position={position} rotation={rotation} colliders={false}>
+      <CuboidCollider args={[length * 0.5, 2.75, 1.0]} position={[0, 2.75, 0]} />
+      {/* Armored Foundation Plinth */}
+      <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
+        <boxGeometry args={[length, 0.9, 2.45]} />
+        <meshStandardMaterial color="#252D38" roughness={0.86} metalness={0.22} />
+      </mesh>
+      {/* Main Precast Concrete Fortress Wall (oriented along local X so UVs never stretch) */}
+      <mesh position={[0, 3.05, 0]} castShadow receiveShadow>
+        <boxGeometry args={[length, 4.5, 2.0]} />
+        <meshStandardMaterial
+          color="#FFFFFF"
+          map={wallTextures.map}
+          bumpMap={wallTextures.bumpMap}
+          bumpScale={0.18}
+          roughnessMap={wallTextures.roughnessMap}
+          roughness={1}
+          metalness={0.2}
+        />
+      </mesh>
+      {/* Horizontal Reinforced Steel Mid-Beam */}
+      <mesh position={[0, 3.35, 0]} castShadow receiveShadow>
+        <boxGeometry args={[length, 0.24, 2.22]} />
+        <meshStandardMaterial color="#242E3B" metalness={0.72} roughness={0.34} />
+      </mesh>
+      {/* Sloped Top Steel/Concrete Coping Cap */}
+      <mesh position={[0, 5.48, 0]} castShadow receiveShadow>
+        <boxGeometry args={[length, 0.36, 2.42]} />
+        <meshStandardMaterial color="#1F2937" metalness={0.62} roughness={0.4} />
+      </mesh>
+      {/* Upper Security Rail Line */}
+      <mesh position={[0, 6.08, 0]}>
+        <boxGeometry args={[length, 0.08, 0.12]} />
+        <meshStandardMaterial color="#475569" metalness={0.78} roughness={0.3} />
+      </mesh>
+      <mesh position={[0, 6.46, 0]}>
+        <boxGeometry args={[length, 0.06, 0.08]} />
+        <meshStandardMaterial color="#64748B" metalness={0.82} roughness={0.28} />
+      </mesh>
+    </RigidBody>
+  );
+});
+
+/**
  * Composite futuristic steel-and-concrete defensive barricade with subtle cyan indicator trim.
  */
 const DefensiveBarricade = memo(function DefensiveBarricade({ position = [0, 0, 0], rotation = [0, 0, 0], concreteTex = null }) {
@@ -196,6 +251,8 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
   const brickTex = useMemo(() => getBrickTexture(6, 2), []);
   const stoneTex = useMemo(() => getStoneMasonryTexture(4, 2), []);
   const wallStoneTex = useMemo(() => getStoneMasonryTexture(26, 2), []);
+  const fortressWallTex = useMemo(() => getFortressWallTextures(18, 1), []);
+  const pilasterWallTex = useMemo(() => getFortressWallTextures(1, 1), []);
   const woodTex = useMemo(() => getWoodPlankTexture(2, 3), []);
   const waterTex = useMemo(() => getWaterTexture(18, 1), []);
   const blueGarageTex = useMemo(() => getCorrugatedDoorTexture("#3685BD"), []);
@@ -879,12 +936,12 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
         />
       ))}
 
-      {/* Weathered Stone Perimeter Compound Walls + GPU-Instanced Buttresses + Futuristic Corner Watchtowers */}
-      <StaticBox pos={[0, 2.75, -84]} size={[170, 5.5, 2]} map={wallStoneTex} bumpMap={terrainBump} roughness={0.88} />
-      <StaticBox pos={[0, 2.75, 84]} size={[170, 5.5, 2]} map={wallStoneTex} bumpMap={terrainBump} roughness={0.88} />
-      <StaticBox pos={[-84, 2.75, 0]} size={[2, 5.5, 170]} map={wallStoneTex} bumpMap={terrainBump} roughness={0.88} />
-      <StaticBox pos={[84, 2.75, 0]} size={[2, 5.5, 170]} map={wallStoneTex} bumpMap={terrainBump} roughness={0.88} />
-      <InstancedPerimeterButtresses buttresses={perimeterButtresses} wallStoneTex={stoneTex} />
+      {/* Fortified Precast Concrete Perimeter Walls + GPU-Instanced Pilasters + Watchtowers */}
+      <PerimeterFortressWall position={[0, 0, -84]} rotation={[0, 0, 0]} wallTextures={fortressWallTex} />
+      <PerimeterFortressWall position={[0, 0, 84]} rotation={[0, 0, 0]} wallTextures={fortressWallTex} />
+      <PerimeterFortressWall position={[-84, 0, 0]} rotation={[0, Math.PI / 2, 0]} wallTextures={fortressWallTex} />
+      <PerimeterFortressWall position={[84, 0, 0]} rotation={[0, Math.PI / 2, 0]} wallTextures={fortressWallTex} />
+      <InstancedPerimeterButtresses buttresses={perimeterButtresses} wallTextures={pilasterWallTex} wallStoneTex={stoneTex} />
       {[
         [-81, -81],
         [81, -81],
