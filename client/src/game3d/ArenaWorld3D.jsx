@@ -1383,24 +1383,24 @@ function ArenaSimulation({
 
   return (
     <>
-      <color attach="background" args={["#6EC3F6"]} />
-      <fog attach="fog" args={["#A8D6F2", 65, 175]} />
-      <Sky sunPosition={[65, 58, 38]} turbidity={2.4} rayleigh={0.75} />
+      <color attach="background" args={["#9AC0DC"]} />
+      <fog attach="fog" args={["#B8CEE0", 52, 195]} />
+      <Sky sunPosition={[70, 38, -45]} turbidity={3.4} rayleigh={1.15} mieCoefficient={0.008} mieDirectionalG={0.82} />
 
-      <ambientLight intensity={0.82} color="#F1F5F9" />
-      <hemisphereLight args={["#E0F2FE", "#6E8E52", 0.95]} />
+      <ambientLight intensity={0.52} color="#E2E8F0" />
+      <hemisphereLight args={["#CBE2FA", "#394235", 0.74]} />
       <directionalLight
-        position={[55, 72, 40]}
-        intensity={2.45}
+        position={[55, 68, 36]}
+        intensity={2.0}
         castShadow={settings.graphicsPreset !== "low"}
         shadow-mapSize={settings.graphicsPreset === "ultra" ? [2048, 2048] : [1024, 1024]}
         shadow-camera-left={-80}
         shadow-camera-right={80}
         shadow-camera-top={80}
         shadow-camera-bottom={-80}
-        color="#FFF9EB"
+        color="#FFF6E8"
       />
-      <directionalLight position={[-45, 38, -50]} intensity={0.85} color="#BAE6FD" />
+      <directionalLight position={[-45, 38, -50]} intensity={0.58} color="#BAE6FD" />
 
       <WeatherParticles enabled={settings.graphicsPreset === "high" || settings.graphicsPreset === "ultra"} />
 

@@ -75,19 +75,51 @@ export function getAsphaltTexture(repeatX = 2, repeatY = 18) {
 }
 
 export function getGrassMeadowTexture(repeatX = 24, repeatY = 24) {
-  const key = `meadow:${repeatX}:${repeatY}`;
+  const key = `meadow-v2:${repeatX}:${repeatY}`;
   if (textureCache.has(key)) return textureCache.get(key);
   const tex = makeCanvas(256, (c, s) => {
-    c.fillStyle = "#568240";
+    // Muted Himalayan olive-moss highland base with earthy soil & gravel breakup
+    c.fillStyle = "#48583B";
     c.fillRect(0, 0, s, s);
-    for (let i = 0; i < 900; i++) {
-      const g = 92 + Math.floor(Math.random() * 52);
-      c.fillStyle = `rgb(${Math.floor(g * 0.72)},${g},${Math.floor(g * 0.5)})`;
-      c.fillRect(Math.random() * s, Math.random() * s, 4, 4);
+    for (let i = 0; i < 120; i++) {
+      c.fillStyle = i % 2 === 0 ? "rgba(86, 76, 56, 0.28)" : "rgba(54, 68, 44, 0.34)";
+      c.fillRect(Math.random() * s, Math.random() * s, 14 + Math.random() * 22, 10 + Math.random() * 18);
     }
-    for (let i = 0; i < 70; i++) {
-      c.fillStyle = "rgba(138, 120, 74, 0.24)";
-      c.fillRect(Math.random() * s, Math.random() * s, 18, 12);
+    for (let i = 0; i < 1300; i++) {
+      const shade = 56 + Math.floor(Math.random() * 34);
+      c.fillStyle = `rgb(${Math.floor(shade * 0.85)},${shade},${Math.floor(shade * 0.62)})`;
+      c.fillRect(Math.random() * s, Math.random() * s, 3, 3);
+    }
+    for (let i = 0; i < 240; i++) {
+      const stone = 88 + Math.floor(Math.random() * 38);
+      c.fillStyle = `rgba(${stone},${stone - 4},${stone - 10},0.45)`;
+      c.fillRect(Math.random() * s, Math.random() * s, 2, 2);
+    }
+  });
+  if (tex) {
+    tex.repeat.set(repeatX, repeatY);
+    textureCache.set(key, tex);
+  }
+  return tex;
+}
+
+export function getWaterTexture(repeatX = 16, repeatY = 1) {
+  const key = `water:${repeatX}:${repeatY}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+  const tex = makeCanvas(256, (c, s) => {
+    const grad = c.createLinearGradient(0, 0, 0, s);
+    grad.addColorStop(0, "#245573");
+    grad.addColorStop(0.18, "#164666");
+    grad.addColorStop(0.5, "#1A567C");
+    grad.addColorStop(0.82, "#164666");
+    grad.addColorStop(1, "#245573");
+    c.fillStyle = grad;
+    c.fillRect(0, 0, s, s);
+    for (let i = 0; i < 240; i++) {
+      const y = Math.random() * s;
+      const w = 16 + Math.random() * 44;
+      c.fillStyle = i % 3 === 0 ? "rgba(186, 230, 253, 0.16)" : "rgba(12, 42, 66, 0.28)";
+      c.fillRect(Math.random() * s, y, w, 2);
     }
   });
   if (tex) {
