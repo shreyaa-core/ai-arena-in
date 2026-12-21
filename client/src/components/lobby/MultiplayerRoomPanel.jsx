@@ -5,6 +5,7 @@ import {
   Crown,
   Link2,
   LogOut,
+  Play,
   RefreshCw,
   Send,
   Shield,
@@ -14,11 +15,64 @@ import {
   WifiOff,
 } from "lucide-react";
 import { toast } from "sonner";
-import { GAME_MODES, archetypeById } from "../../data/armory.js";
+import { CHARACTER_ARCHETYPES, GAME_MODES, archetypeById } from "../../data/armory.js";
 import { useGame } from "../../context/GameContext.jsx";
 import { getSocket } from "../../services/socketService.js";
 import { Button } from "../ui/button.jsx";
 import { Input } from "../ui/input.jsx";
+
+function createLocalAiRoom({ alias, userId, archetype, avatarTop, weaponId, mode, roomName, maxPlayers, isPrivate }) {
+  const code = Math.random().toString(36).slice(2, 8).toUpperCase();
+  const hostId = "local-host";
+  const aiRoster = CHARACTER_ARCHETYPES.filter((c) => c.id !== archetype).slice(0, Math.max(0, Math.min(3, maxPlayers - 1)));
+  const players = [
+    {
+      socketId: hostId,
+      userId,
+      alias: alias || "Veer-01",
+      squadTeam: mode === "squad" ? "ALPHA" : "SOLO-1",
+      archetype,
+      avatarTop,
+      weaponId,
+      ready: true,
+      alive: true,
+    },
+    ...aiRoster.map((bot, idx) => ({
+      socketId: `ai-bot-${idx + 1}`,
+      userId: null,
+      alias: `${bot.shortName} (AI)`,
+      squadTeam: mode === "squad" ? (idx % 2 === 0 ? "ALPHA" : "BRAVO") : `SOLO-${idx + 2}`,
+      archetype: bot.id,
+      avatarTop: "original",
+      weaponId: "weapon-mk18",
+      ready: true,
+      alive: true,
+      isBot: true,
+    })),
+  ];
+
+  return {
+    code,
+    name: roomName || `Bharat Ops #${code.slice(0, 4)}`,
+    mode,
+    isPrivate: Boolean(isPrivate),
+    isLocal: true,
+    hostSocketId: hostId,
+    status: "waiting",
+    maxPlayers,
+    zoneRadius: 78,
+    chat: [
+      {
+        id: "sys-local",
+        system: true,
+        alias: "SYSTEM",
+        message: `Local AI Room ${code} ready. Click Deploy Match anytime to play with AI bots!`,
+        at: Date.now(),
+      },
+    ],
+    players,
+  };
+}
 
 export function MultiplayerRoomPanel() {
   const {
@@ -39,9 +93,7 @@ export function MultiplayerRoomPanel() {
 
   const [roomCodeInput, setRoomCodeInput] = useState(() => inviteRoomCode || "");
   const [roomNameInput, setRoomNameInput] = useState("");
-  const [roomMode, setRoomMode] = useState(() =>
-    ["battle-royale", "squad", "ranked"].includes(selectedMode) ? selectedMode : "battle-royale",
-  );
+  const [roomMode, setRoomMode] = useState(() => selectedMode || "battle-royale");
   const [maxPlayers, setMaxPlayers] = useState(6);
   const [isPrivate, setIsPrivate] = useState(false);
   const [publicRooms, setPublicRooms] = useState([]);
@@ -50,7 +102,8 @@ export function MultiplayerRoomPanel() {
   const [actionBusy, setActionBusy] = useState(false);
 
   const sock = getSocket();
-  const mySocketId = sock.id;
+  const isLocalRoom = Boolean(multiplayerRoom?.isLocal);
+  const mySocketId = isLocalRoom ? "local-host" : sock.id;
   const isHost = Boolean(multiplayerRoom && multiplayerRoom.hostSocketId === mySocketId);
   const meInRoom = multiplayerRoom?.players?.find((p) => p.socketId === mySocketId) || null;
 
@@ -101,24 +154,25 @@ export function MultiplayerRoomPanel() {
     weaponId: loadout.primaryWeaponId,
   };
 
-  const withConnectedSocket = async (fn) => {
+  const handleCreateRoom = async (privateOverride = null) => {
     if (actionBusy) return;
     setActionBusy(true);
     try {
+      const priv = privateOverride !== null ? privateOverride : isPrivate;
       const s = sock.connected ? sock : await connectMultiplayer();
       if (!s?.connected) {
-        toast.error("Multiplayer server offline. Start the Node server or configure VITE_SOCKET_URL.");
+        const localRoom = createLocalAiRoom({
+          ...playerPayload,
+          mode: roomMode,
+          roomName: roomNameInput.trim() || undefined,
+          maxPlayers,
+          isPrivate: priv,
+        });
+        setMultiplayerRoom(localRoom);
+        setSelectedMode(localRoom.mode);
+        toast.success(`Local AI Room ${localRoom.code} ready!`);
         return;
       }
-      await fn(s);
-    } finally {
-      setActionBusy(false);
-    }
-  };
-
-  const handleCreateRoom = (privateOverride = null) =>
-    withConnectedSocket((s) => {
-      const priv = privateOverride !== null ? privateOverride : isPrivate;
       s.emit(
         "room:create",
         {
@@ -138,15 +192,25 @@ export function MultiplayerRoomPanel() {
           toast.success(`Room ${res.room.code} ready!`);
         },
       );
-    });
+    } finally {
+      setActionBusy(false);
+    }
+  };
 
-  const handleJoinRoom = (codeToJoin) => {
+  const handleJoinRoom = async (codeToJoin) => {
     const clean = String(codeToJoin || roomCodeInput).trim().toUpperCase();
     if (!clean) {
       toast.error("Enter a 6-character Room Code.");
       return;
     }
-    return withConnectedSocket((s) => {
+    if (actionBusy) return;
+    setActionBusy(true);
+    try {
+      const s = sock.connected ? sock : await connectMultiplayer();
+      if (!s?.connected) {
+        toast.info("Live invite-code rooms need the online server. Click 'Play Without Room' or 'Create Room' to play right away!");
+        return;
+      }
       s.emit("room:join", { code: clean, ...playerPayload }, (res) => {
         if (!res?.ok) {
           toast.error(res?.error || "Unable to join room.");
@@ -156,11 +220,29 @@ export function MultiplayerRoomPanel() {
         setSelectedMode(res.room.mode);
         toast.success(`Joined room ${res.room.code}`);
       });
-    });
+    } finally {
+      setActionBusy(false);
+    }
   };
 
-  const handleMatchmake = () =>
-    withConnectedSocket((s) => {
+  const handleMatchmake = async () => {
+    if (actionBusy) return;
+    setActionBusy(true);
+    try {
+      const s = sock.connected ? sock : await connectMultiplayer();
+      if (!s?.connected) {
+        const localRoom = createLocalAiRoom({
+          ...playerPayload,
+          mode: roomMode,
+          roomName: roomNameInput.trim() || "Quick AI Match",
+          maxPlayers,
+          isPrivate: false,
+        });
+        setMultiplayerRoom(localRoom);
+        setSelectedMode(localRoom.mode);
+        toast.success(`AI Match Room ${localRoom.code} ready!`);
+        return;
+      }
       s.emit("room:matchmake", { ...playerPayload, mode: roomMode }, (res) => {
         if (res?.ok) {
           setMultiplayerRoom(res.room);
@@ -180,21 +262,64 @@ export function MultiplayerRoomPanel() {
           );
         }
       });
-    });
+    } finally {
+      setActionBusy(false);
+    }
+  };
 
   const handleToggleReady = () => {
-    if (!multiplayerRoom || !sock.connected) return;
+    if (!multiplayerRoom) return;
+    if (isLocalRoom) {
+      setMultiplayerRoom((prev) =>
+        prev
+          ? {
+              ...prev,
+              players: prev.players.map((p) => (p.socketId === mySocketId ? { ...p, ready: !p.ready } : p)),
+            }
+          : prev,
+      );
+      return;
+    }
+    if (!sock.connected) return;
     sock.emit("room:ready", { code: multiplayerRoom.code, ready: !meInRoom?.ready });
   };
 
   const handleSwitchTeam = () => {
-    if (!multiplayerRoom || !sock.connected || multiplayerRoom.mode !== "squad") return;
+    if (!multiplayerRoom || multiplayerRoom.mode !== "squad") return;
     const next = meInRoom?.squadTeam === "ALPHA" ? "BRAVO" : "ALPHA";
+    if (isLocalRoom) {
+      setMultiplayerRoom((prev) =>
+        prev
+          ? {
+              ...prev,
+              players: prev.players.map((p) => (p.socketId === mySocketId ? { ...p, squadTeam: next } : p)),
+            }
+          : prev,
+      );
+      return;
+    }
+    if (!sock.connected) return;
     sock.emit("room:team", { code: multiplayerRoom.code, squadTeam: next });
   };
 
   const handleUpdateConfig = (patch) => {
-    if (!multiplayerRoom || !isHost || !sock.connected) return;
+    if (!multiplayerRoom || !isHost) return;
+    if (isLocalRoom) {
+      setMultiplayerRoom((prev) => {
+        if (!prev) return prev;
+        const nextMode = patch.mode || prev.mode;
+        const nextPlayers = patch.mode
+          ? prev.players.map((p, idx) => ({
+              ...p,
+              squadTeam: nextMode === "squad" ? (idx % 2 === 0 ? "ALPHA" : "BRAVO") : `SOLO-${idx + 1}`,
+            }))
+          : prev.players;
+        return { ...prev, ...patch, mode: nextMode, players: nextPlayers };
+      });
+      if (patch.mode) setSelectedMode(patch.mode);
+      return;
+    }
+    if (!sock.connected) return;
     sock.emit("room:config", { code: multiplayerRoom.code, ...patch }, (res) => {
       if (!res?.ok) toast.error(res?.error || "Failed to update room settings.");
       else if (res.room?.mode) setSelectedMode(res.room.mode);
@@ -202,7 +327,19 @@ export function MultiplayerRoomPanel() {
   };
 
   const handleKick = (targetSocketId) => {
-    if (!multiplayerRoom || !isHost || !sock.connected) return;
+    if (!multiplayerRoom || !isHost) return;
+    if (isLocalRoom) {
+      setMultiplayerRoom((prev) =>
+        prev
+          ? {
+              ...prev,
+              players: prev.players.filter((p) => p.socketId !== targetSocketId),
+            }
+          : prev,
+      );
+      return;
+    }
+    if (!sock.connected) return;
     sock.emit("room:kick", { code: multiplayerRoom.code, targetSocketId }, (res) => {
       if (!res?.ok) toast.error(res?.error || "Unable to kick player.");
     });
@@ -211,14 +348,35 @@ export function MultiplayerRoomPanel() {
   const handleSendChat = (e) => {
     e?.preventDefault();
     const clean = chatInput.trim();
-    if (!clean || !multiplayerRoom || !sock.connected) return;
+    if (!clean || !multiplayerRoom) return;
+    if (isLocalRoom) {
+      setMultiplayerRoom((prev) =>
+        prev
+          ? {
+              ...prev,
+              chat: [
+                ...(prev.chat || []),
+                { id: `${Date.now()}`, system: false, alias: profile.alias, message: clean, at: Date.now() },
+              ],
+            }
+          : prev,
+      );
+      setChatInput("");
+      return;
+    }
+    if (!sock.connected) return;
     sock.emit("room:chat", { code: multiplayerRoom.code, message: clean }, (res) => {
       if (res?.ok) setChatInput("");
     });
   };
 
   const handleDeployMatch = () => {
-    if (!multiplayerRoom || !isHost || !sock.connected) return;
+    if (!multiplayerRoom || !isHost) return;
+    if (isLocalRoom) {
+      launchMatch(multiplayerRoom.mode);
+      return;
+    }
+    if (!sock.connected) return;
     sock.emit("room:start", { code: multiplayerRoom.code }, (res) => {
       if (!res?.ok) {
         toast.error(res?.error || "Unable to deploy match.");
@@ -255,31 +413,36 @@ export function MultiplayerRoomPanel() {
       ? "border-emerald-600/50 bg-emerald-950/50 text-emerald-300"
       : socketStatus === "connecting"
         ? "border-amber-500/50 bg-amber-950/50 text-amber-300"
-        : "border-rose-500/40 bg-rose-950/40 text-rose-300";
+        : "border-[#D99B26]/50 bg-[#241E12] text-[#FBBF24]";
 
   if (!multiplayerRoom) {
     return (
       <div className="space-y-5 text-xs">
-        {/* Connection Status Header */}
+        {/* Connection Status & Instant Solo/AI Play Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 border border-[#2C3542] bg-[#10141A] px-3.5 py-2.5">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className={`inline-flex items-center gap-1.5 border px-2 py-0.5 font-mono text-[11px] uppercase ${statusTone}`}>
               {socketStatus === "connected" ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
               {socketStatus === "connected"
                 ? "Room Server Connected"
                 : socketStatus === "connecting"
                   ? "Connecting to Server..."
-                  : "Room Server Offline"}
+                  : "Solo & AI Room Mode Ready"}
             </span>
             {socketStatus !== "connected" && (
               <span className="text-[11px] text-[#94A3B8]">
-                Run backend server or set <code className="text-[#FBBF24]">VITE_SOCKET_URL</code> for live rooms.
+                Rooms are optional — play directly or create a Local AI Room anytime.
               </span>
             )}
           </div>
-          <Button size="sm" variant="outline" onClick={() => fetchPublicRooms(true)} disabled={loadingRooms}>
-            <RefreshCw className={`h-3.5 w-3.5 ${loadingRooms ? "animate-spin" : ""}`} /> Refresh
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="hero" onClick={() => launchMatch(roomMode)}>
+              <Play className="h-3.5 w-3.5 fill-current" /> Play Without Room
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => fetchPublicRooms(true)} disabled={loadingRooms}>
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingRooms ? "animate-spin" : ""}`} /> Refresh
+            </Button>
+          </div>
         </div>
 
         {/* Create Room / Quick Matchmake */}
@@ -391,7 +554,7 @@ export function MultiplayerRoomPanel() {
                   <div className="border border-dashed border-[#2B3440] bg-[#141A21] p-3 text-center text-[11px] text-[#8F9AA8]">
                     {socketStatus === "connected"
                       ? "No open waiting rooms right now. Create one or hit Quick Matchmake!"
-                      : "Connect to a multiplayer server to browse active public rooms."}
+                      : "Click 'Create Room' for an AI Squad Room, or 'Play Without Room' to start immediately."}
                   </div>
                 ) : (
                   publicRooms.map((r) => (
@@ -434,7 +597,8 @@ export function MultiplayerRoomPanel() {
         <div>
           <div className="flex items-center gap-2">
             <span className="font-mono text-[10px] uppercase tracking-wider text-[#94A3B8]">
-              {multiplayerRoom.isPrivate ? "Private Room" : "Public Room"} · {totalCount}/{multiplayerRoom.maxPlayers} Operators
+              {isLocalRoom ? "Local AI Room" : multiplayerRoom.isPrivate ? "Private Room" : "Public Room"} · {totalCount}/
+              {multiplayerRoom.maxPlayers} Operators
             </span>
           </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-2.5">
@@ -446,19 +610,23 @@ export function MultiplayerRoomPanel() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" onClick={copyCode}>
-            <Copy className="h-3.5 w-3.5" /> Code
-          </Button>
-          <Button size="sm" variant="outline" onClick={copyInviteLink}>
-            <Link2 className="h-3.5 w-3.5" /> Invite Link
-          </Button>
+          {!isLocalRoom && (
+            <>
+              <Button size="sm" variant="outline" onClick={copyCode}>
+                <Copy className="h-3.5 w-3.5" /> Code
+              </Button>
+              <Button size="sm" variant="outline" onClick={copyInviteLink}>
+                <Link2 className="h-3.5 w-3.5" /> Invite Link
+              </Button>
+            </>
+          )}
           <Button
             size="sm"
             variant="ghost"
             className="text-rose-300 hover:bg-rose-950/50 hover:text-rose-200"
             onClick={() => {
               leaveMultiplayerRoom();
-              toast.info("Left multiplayer room.");
+              toast.info("Left room.");
             }}
           >
             <LogOut className="h-3.5 w-3.5" /> Leave
@@ -488,7 +656,7 @@ export function MultiplayerRoomPanel() {
             )}
           </div>
 
-          {isHost && (
+          {isHost && !isLocalRoom && (
             <button
               type="button"
               onClick={() => handleUpdateConfig({ isPrivate: !multiplayerRoom.isPrivate })}

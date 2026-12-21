@@ -642,7 +642,7 @@ function ArenaSimulation({
         let localEnemyHit = false;
         for (const { enemy: struckEnemy, totalDamage } of hits) {
           if (struckEnemy.isRemotePlayer) {
-            if (multiplayerRoom?.code) {
+            if (multiplayerRoom?.code && !multiplayerRoom?.isLocal) {
               getSocket().emit("player:hit", {
                 code: multiplayerRoom.code,
                 targetSocketId: struckEnemy.socketId,
@@ -1289,7 +1289,7 @@ function ArenaSimulation({
     }
 
     // 5. Sync Multiplayer Position cleanly
-    if (multiplayerRoom?.code && now - gs.netTimer > 100) {
+    if (multiplayerRoom?.code && !multiplayerRoom?.isLocal && now - gs.netTimer > 100) {
       gs.netTimer = now;
       getSocket().emit("player:state", {
         code: multiplayerRoom.code,

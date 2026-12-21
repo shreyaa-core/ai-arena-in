@@ -64,6 +64,10 @@ export function LobbyScreen() {
   const handlePlay = () => {
     playClick();
     if (multiplayerRoom?.code) {
+      if (multiplayerRoom.isLocal) {
+        launchMatch(multiplayerRoom.mode || selectedMode);
+        return;
+      }
       const sock = getSocket();
       if (multiplayerRoom.hostSocketId === sock.id) {
         sock.emit("room:start", { code: multiplayerRoom.code }, (res) => {
@@ -73,10 +77,6 @@ export function LobbyScreen() {
       } else {
         setActiveMenu("multiplayer");
       }
-      return;
-    }
-    if (["battle-royale", "squad", "ranked"].includes(selectedMode)) {
-      setActiveMenu("multiplayer");
       return;
     }
     launchMatch(selectedMode);

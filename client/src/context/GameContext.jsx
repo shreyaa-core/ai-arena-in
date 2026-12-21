@@ -205,11 +205,11 @@ export function GameProvider({ children }) {
 
   const leaveMultiplayerRoom = useCallback(() => {
     const sock = getSocket();
-    if (sock.connected && multiplayerRoom?.code) {
+    if (!multiplayerRoom?.isLocal && sock.connected && multiplayerRoom?.code) {
       sock.emit("room:leave", { code: multiplayerRoom.code });
     }
     setMultiplayerRoom(null);
-  }, [multiplayerRoom?.code]);
+  }, [multiplayerRoom?.code, multiplayerRoom?.isLocal]);
 
   useEffect(() => {
     const sock = getSocket();

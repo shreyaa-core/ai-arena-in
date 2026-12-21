@@ -145,7 +145,7 @@ export function ArenaMatchContainer() {
 
   // Socket multiplayer state sync
   useEffect(() => {
-    if (!multiplayerRoom?.code) return;
+    if (!multiplayerRoom?.code || multiplayerRoom?.isLocal) return;
     const sock = getSocket();
     setRemotePlayers((multiplayerRoom.players || []).filter((p) => p.socketId !== sock.id));
 
@@ -246,7 +246,7 @@ export function ArenaMatchContainer() {
         return;
       }
 
-      if (multiplayerRoom?.code) {
+      if (multiplayerRoom?.code && !multiplayerRoom?.isLocal) {
         getSocket().emit("player:task_unlocked", { code: multiplayerRoom.code, taskType: taskObj.taskType });
       }
 
