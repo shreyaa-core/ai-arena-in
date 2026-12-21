@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { outfitById } from "../data/armory.js";
 import { CharacterModel } from "./CharacterModel.jsx";
 import { ModKitProp } from "./ModKitAssets.jsx";
+import { ShooterAssetProp } from "./ShooterLibAssets.jsx";
 import { getAsphaltTexture, getBrickTexture, getCorrugatedDoorTexture } from "./textures3d.js";
 
 const HERO_PATROL_ROUTE = [
@@ -335,31 +336,24 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
         ))}
       </group>
 
-      {/* Parked Tactical 4x4 Recon Vehicle in Midground Right */}
-      <group position={[2.8, 0, -8.5]} rotation={[0, -0.45, 0]}>
-        <mesh position={[0, 0.72, 0]} castShadow receiveShadow>
-          <boxGeometry args={[2.1, 0.85, 4.1]} />
-          <meshStandardMaterial color="#5A754D" roughness={0.55} metalness={0.35} />
-        </mesh>
-        <mesh position={[0, 1.35, -0.25]} castShadow receiveShadow>
-          <boxGeometry args={[1.9, 0.7, 2.0]} />
-          <meshStandardMaterial color="#465D75" roughness={0.35} metalness={0.5} />
-        </mesh>
-        {[-0.68, 0.68].map((hx, idx) => (
-          <mesh key={idx} position={[hx, 0.78, 2.06]}>
-            <boxGeometry args={[0.32, 0.16, 0.04]} />
-            <meshBasicMaterial color="#FEF08A" />
-          </mesh>
-        ))}
-        {[[-1.0, 1.3], [1.0, 1.3], [-1.0, -1.3], [1.0, -1.3]].map(([wx, wz], idx) => (
-          <mesh key={idx} position={[wx, 0.36, wz]} rotation={[0, 0, Math.PI / 2]} castShadow>
-            <cylinderGeometry args={[0.36, 0.36, 0.28, 14]} />
-            <meshStandardMaterial color="#1E242C" roughness={0.85} />
-          </mesh>
-        ))}
+      {/* Parked Tactical SUV & Sector Patrol Vehicles */}
+      <ShooterAssetProp name="q-cars-suv" position={[2.8, 0, -8.5]} rotation={[0, -0.45, 0]} fitSize={4.25} />
+      <ShooterAssetProp name="q-cars-cop" position={[-3.2, 0, -14.8]} rotation={[0, 0.35, 0]} fitSize={3.9} />
+      <ShooterAssetProp name="q-cars-taxi" position={[4.1, 0, -19.5]} rotation={[0, -0.7, 0]} fitSize={3.95} />
+
+      {/* Courtyard Street Lamps, Containers & Interior Command Desk Corner */}
+      <ShooterAssetProp name="q-street-streetlight-single" position={[-4.5, 0, -7.8]} fitSize={5.0} />
+      <ShooterAssetProp name="q-street-streetlight-single" position={[4.5, 0, -7.8]} fitSize={5.0} />
+      <ShooterAssetProp name="q-street-sign-stop" position={[4.4, 0, -12.0]} rotation={[0, -0.4, 0]} fitSize={2.3} />
+      <ShooterAssetProp name="k-watercraft-cargo-container-a" position={[-3.4, 0, -21.5]} rotation={[0, 0.15, 0]} fitSize={5.4} tintHex="#2E5468" />
+      <group position={[-4.2, 0, -0.8]}>
+        <ShooterAssetProp name="k-furniture-desk" position={[0, 0, 0]} rotation={[0, Math.PI / 2, 0]} fitSize={1.6} />
+        <ShooterAssetProp name="k-furniture-chairdesk" position={[0.85, 0, 0]} rotation={[0, -Math.PI / 2, 0]} fitSize={1.0} />
+        <ShooterAssetProp name="k-furniture-computerscreen" position={[0, 0.84, -0.2]} rotation={[0, Math.PI / 2, 0]} fitSize={0.58} />
+        <ShooterAssetProp name="k-furniture-radio" position={[0, 0.84, 0.42]} rotation={[0, Math.PI / 2, 0]} fitSize={0.38} />
       </group>
 
-      {/* Distant Outpost ModKit Architectural Compound & Pine Trees */}
+      {/* Distant Outpost Compound, City Buildings & Low-Poly Trees */}
       <group position={[-6.5, 0, -24]}>
         <ModKitProp name="SM_Wall_Window_4m" position={[0, 0, 0]} />
         <ModKitProp name="SM_Wall_Arch_4m" position={[4, 0, 0]} />
@@ -377,17 +371,17 @@ function AlleyLandingStage({ loadout, keysRef, triggerRef, sprintToggleRef, lobb
         <ModKitProp name="SM_Support_Column_3m" position={[12, 0, 0.2]} />
         <ModKitProp name="SM_Sign_Wall" position={[6, 2.2, 0.08]} tintHex="#D99B26" />
       </group>
+      <ShooterAssetProp name="k-city-industrial-building-a" position={[-15.5, 0, -28]} rotation={[0, 0.25, 0]} fitSize={10.5} tintHex="#6E7B8B" />
+      <ShooterAssetProp name="k-city-commercial-building-a" position={[14.5, 0, -30]} rotation={[0, -0.3, 0]} fitSize={11.5} tintHex="#7B6B5A" />
+      <ShooterAssetProp name="k-city-commercial-building-e" position={[2.5, 0, -38]} fitSize={12.0} tintHex="#5B6777" />
       {[[-10, -24], [-8, -16], [9, -22], [11, -14], [4, -30], [-6, -34]].map(([tx, tz], i) => (
-        <group key={i} position={[tx, 0, tz]}>
-          <mesh position={[0, 3.5, 0]} castShadow>
-            <cylinderGeometry args={[0.26, 0.38, 7, 7]} />
-            <meshStandardMaterial color="#6D4B32" />
-          </mesh>
-          <mesh position={[0, 8.2, 0]} castShadow>
-            <coneGeometry args={[2.0, 5.2, 8]} />
-            <meshStandardMaterial color="#347542" />
-          </mesh>
-        </group>
+        <ShooterAssetProp
+          key={i}
+          name={i % 3 === 0 ? "q-nature150-birchtree-1" : i % 2 === 0 ? "q-nature150-pinetree-2" : "q-nature150-pinetree-1"}
+          position={[tx, 0, tz]}
+          rotation={[0, i * 1.1, 0]}
+          fitSize={8.4 + (i % 3) * 1.0}
+        />
       ))}
 
       {/* ModKit Industrial Outpost Props & Cover in Lobby Hangar Courtyard */}

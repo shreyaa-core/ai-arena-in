@@ -4,6 +4,7 @@ import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { HAIR_STYLES, HOSTILE_MODEL_URL, archetypeById, weaponById } from "../data/armory.js";
+import { ShooterAssetProp, weaponGlbForKind } from "./ShooterLibAssets.jsx";
 
 const OUTFIT_PARTS = {
   original: ["Outfit_original", "Skin_original"],
@@ -994,110 +995,74 @@ const CharacterModelInner = memo(function CharacterModelInner({
         </group>
       </group>
 
-      {/* Contoured Tactical Firearm aligned cleanly from Right Grip toward Left Hand / Aim */}
+      {/* Real 3D Tactical Firearm aligned cleanly from Right Grip toward Left Hand / Aim */}
       <group ref={weaponMeshRef}>
         <group position={[0, 0.01, -weapon.length * 0.24]} rotation={[0, 0, 0]}>
-          <mesh castShadow>
-            <boxGeometry
-              args={[
-                weapon.kind === "pistol" ? 0.032 : 0.044,
-                weapon.kind === "pistol" ? 0.048 : 0.072,
-                weapon.length * 0.78,
-              ]}
-            />
-            <meshStandardMaterial color={weapon.color || "#222730"} metalness={0.72} roughness={0.32} />
-          </mesh>
-          <mesh position={[0, 0.012, -weapon.length * 0.45]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-            <cylinderGeometry
-              args={[
-                weapon.kind === "shotgun" ? 0.015 : 0.011,
-                weapon.kind === "shotgun" ? 0.016 : 0.013,
-                weapon.length * 0.4,
-                8,
-              ]}
-            />
-            <meshStandardMaterial color="#161A20" metalness={0.82} roughness={0.26} />
-          </mesh>
-          {weapon.kind === "shotgun" && (
-            <mesh position={[0, -0.02, -weapon.length * 0.32]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-              <cylinderGeometry args={[0.018, 0.018, 0.24, 8]} />
-              <meshStandardMaterial color="#5C4028" roughness={0.75} />
-            </mesh>
-          )}
-          {weapon.kind === "pistol" ? (
-            <mesh position={[0, 0.036, -0.02]} castShadow>
-              <boxGeometry args={[0.02, 0.018, 0.04]} />
-              <meshStandardMaterial color="#181C22" metalness={0.75} roughness={0.3} />
-            </mesh>
-          ) : scopeId === "scope-sniper" || (!scopeId && weapon.kind === "marksman") ? (
-            <group position={[0, 0.064, -0.04]}>
+          <ShooterAssetProp
+            name={weaponGlbForKind(weapon.kind)}
+            innerRotation={[0, Math.PI / 2, 0]}
+            fitSize={
+              weapon.kind === "pistol"
+                ? 0.34
+                : weapon.kind === "smg"
+                  ? 0.62
+                  : weapon.kind === "marksman"
+                    ? 1.14
+                    : weapon.kind === "shotgun"
+                      ? 0.96
+                      : 0.92
+            }
+            centerAll
+            offsetRatio={[0, -0.02, weapon.kind === "pistol" ? -0.1 : -0.18]}
+          />
+          {weapon.kind === "pistol" ? null : scopeId === "scope-sniper" || (!scopeId && weapon.kind === "marksman") ? (
+            <group position={[0, 0.085, -0.04]}>
               <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-                <cylinderGeometry args={[0.02, 0.024, 0.3, 12]} />
+                <cylinderGeometry args={[0.018, 0.022, 0.26, 12]} />
                 <meshStandardMaterial color="#0F172A" metalness={0.85} roughness={0.22} />
               </mesh>
-              <mesh position={[0, 0, -0.15]} rotation={[Math.PI / 2, 0, 0]}>
-                <cylinderGeometry args={[0.022, 0.022, 0.02, 10]} />
+              <mesh position={[0, 0, -0.132]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.02, 0.02, 0.02, 10]} />
                 <meshBasicMaterial color="#38BDF8" />
               </mesh>
             </group>
           ) : scopeId === "scope-acog" ? (
-            <group position={[0, 0.06, -0.03]}>
+            <group position={[0, 0.082, -0.03]}>
               <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-                <cylinderGeometry args={[0.018, 0.021, 0.21, 10]} />
+                <cylinderGeometry args={[0.016, 0.019, 0.19, 10]} />
                 <meshStandardMaterial color="#16212C" metalness={0.82} roughness={0.24} />
               </mesh>
-              <mesh position={[0, 0, -0.105]} rotation={[Math.PI / 2, 0, 0]}>
-                <cylinderGeometry args={[0.018, 0.018, 0.016, 8]} />
+              <mesh position={[0, 0, -0.096]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.016, 0.016, 0.015, 8]} />
                 <meshBasicMaterial color="#4ADE80" />
               </mesh>
             </group>
-          ) : scopeId === "scope-iron" ? (
-            <mesh position={[0, 0.048, -0.02]} castShadow>
-              <boxGeometry args={[0.018, 0.018, 0.05]} />
-              <meshStandardMaterial color="#1E242B" metalness={0.78} roughness={0.28} />
-            </mesh>
-          ) : scopeId === "scope-reddot" || (!scopeId && weapon.kind !== "rifle") ? (
-            <group position={[0, 0.056, -0.02]}>
+          ) : scopeId === "scope-iron" ? null : scopeId === "scope-reddot" || (!scopeId && weapon.kind !== "rifle") ? (
+            <group position={[0, 0.078, -0.02]}>
               <mesh castShadow>
-                <boxGeometry args={[0.028, 0.028, 0.075]} />
+                <boxGeometry args={[0.024, 0.024, 0.065]} />
                 <meshStandardMaterial color="#11161C" metalness={0.8} roughness={0.28} />
               </mesh>
-              <mesh position={[0, 0.002, -0.04]}>
-                <sphereGeometry args={[0.009, 6, 6]} />
+              <mesh position={[0, 0.002, -0.034]}>
+                <sphereGeometry args={[0.008, 6, 6]} />
                 <meshBasicMaterial color="#EF4444" />
               </mesh>
             </group>
           ) : (
-            <group position={[0, 0.058, -0.02]}>
+            <group position={[0, 0.078, -0.02]}>
               <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-                <cylinderGeometry args={[0.016, 0.018, 0.16, 10]} />
+                <cylinderGeometry args={[0.014, 0.016, 0.14, 10]} />
                 <meshStandardMaterial color="#11161C" metalness={0.82} roughness={0.25} />
               </mesh>
-              <mesh position={[0, 0, -0.082]} rotation={[Math.PI / 2, 0, 0]}>
-                <cylinderGeometry args={[0.014, 0.014, 0.014, 8]} />
+              <mesh position={[0, 0, -0.072]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.012, 0.012, 0.012, 8]} />
                 <meshBasicMaterial color="#38BDF8" />
               </mesh>
             </group>
           )}
-          {weapon.kind === "smg" && (
-            <mesh position={[0, -0.06, -0.14]} castShadow>
-              <boxGeometry args={[0.024, 0.09, 0.028]} />
-              <meshStandardMaterial color="#181C22" roughness={0.68} />
-            </mesh>
-          )}
-          {weapon.kind !== "pistol" && (
-            <mesh position={[0, -0.01, weapon.length * 0.42]} castShadow>
-              <boxGeometry args={[0.038, 0.095, 0.18]} />
-              <meshStandardMaterial color="#1A1E24" roughness={0.68} />
-            </mesh>
-          )}
-          <mesh position={[0, -0.08, -0.05]} rotation={[0.16, 0, 0]} castShadow>
-            <boxGeometry args={[0.028, weapon.kind === "smg" ? 0.16 : 0.12, 0.052]} />
-            <meshStandardMaterial color={accentHex} roughness={0.62} />
-          </mesh>
           {isShooting && (
-            <mesh position={[0, 0.014, -weapon.length * 0.68]}>
-              <sphereGeometry args={[0.065, 8, 8]} />
+            <mesh position={[0, 0.02, -weapon.length * 0.68]}>
+              <sphereGeometry args={[0.068, 8, 8]} />
               <meshBasicMaterial color="#FDE047" transparent opacity={0.92} />
             </mesh>
           )}

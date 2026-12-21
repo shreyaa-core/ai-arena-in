@@ -2,6 +2,8 @@ import { memo, useMemo } from "react";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { ModKitProp } from "./ModKitAssets.jsx";
 import { ModKitColliderProp, ModKitStairsRun, ModKitWallSegment } from "./ModKitColliderProp.jsx";
+import { ShooterAssetProp } from "./ShooterLibAssets.jsx";
+import { ShooterColliderProp } from "./ShooterColliderProp.jsx";
 import {
   getAsphaltTexture,
   getCorrugatedDoorTexture,
@@ -228,6 +230,43 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
         <ModKitProp name="SM_Sign_Wall" position={[6, 2.2, 0.08]} tintHex="#D99B26" />
         <ModKitProp name="SM_Pipe_2m" position={[12.08, 2.6, -2]} rotation={[0, Math.PI / 2, 0]} />
         <ModKitProp name="SM_Support_Column_3m" position={[6, 0, -6]} />
+
+        {/* Furnished West Armory Rooms (Command Desk, Workbench, Lockers & Crates) */}
+        <ShooterColliderProp
+          name="k-furniture-table"
+          position={[2.4, 0, -10.6]}
+          fitSize={2.15}
+          halfExtents={[1.05, 0.45, 0.58]}
+          colliderOffset={[0, 0.45, 0]}
+        />
+        <ShooterAssetProp name="k-furniture-radio" position={[1.8, 0.85, -10.6]} fitSize={0.42} />
+        <ShooterAssetProp name="k-survival-box" position={[3.0, 0.85, -10.6]} fitSize={0.48} tintHex="#4A5842" />
+        <ShooterColliderProp
+          name="k-furniture-bookcaseclosedwide"
+          position={[7.2, 0, -11.4]}
+          fitSize={1.95}
+          halfExtents={[0.98, 0.96, 0.34]}
+          colliderOffset={[0, 0.96, 0]}
+        />
+        <ShooterColliderProp
+          name="k-furniture-desk"
+          position={[2.1, 0, -5.8]}
+          rotation={[0, Math.PI / 2, 0]}
+          fitSize={1.68}
+          halfExtents={[0.65, 0.44, 0.84]}
+          colliderOffset={[0, 0.44, 0]}
+        />
+        <ShooterAssetProp name="k-furniture-chairdesk" position={[3.15, 0, -5.8]} rotation={[0, -Math.PI / 2, 0]} fitSize={1.05} />
+        <ShooterAssetProp name="k-furniture-computerscreen" position={[2.0, 0.87, -5.8]} rotation={[0, Math.PI / 2, 0]} fitSize={0.58} />
+        <ShooterAssetProp name="k-furniture-computerkeyboard" position={[2.32, 0.87, -5.8]} rotation={[0, Math.PI / 2, 0]} fitSize={0.44} />
+        <ShooterColliderProp
+          name="k-survival-barrel"
+          position={[10.8, 0, -10.6]}
+          fitSize={0.95}
+          tintHex="#B86228"
+          halfExtents={[0.35, 0.48, 0.35]}
+          colliderOffset={[0, 0.48, 0]}
+        />
       </group>
 
       {/* East Sector: ModKit Restricted Bunker Hall & Observation Roof (12m x 12m at [18..30, -22..-34]) */}
@@ -274,33 +313,133 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
         <ModKitProp name="SM_Vent_Wall" position={[2.2, 2.2, 0.06]} />
         <ModKitProp name="SM_Sign_Wall" position={[9.8, 2.2, 0.06]} tintHex="#C43C3C" />
         <ModKitProp name="SM_Pipe_2m" position={[12.06, 2.5, -6]} rotation={[0, Math.PI / 2, 0]} />
+
+        {/* Furnished East Bunker Hall Rooms (Operations Desk, Bunk Quarter & Supply Gear) */}
+        <ShooterColliderProp
+          name="k-furniture-desk"
+          position={[2.4, 0, -10.2]}
+          fitSize={1.7}
+          halfExtents={[0.85, 0.44, 0.65]}
+          colliderOffset={[0, 0.44, 0]}
+        />
+        <ShooterAssetProp name="k-furniture-chairdesk" position={[2.4, 0, -9.15]} rotation={[0, Math.PI, 0]} fitSize={1.05} />
+        <ShooterAssetProp name="k-furniture-computerscreen" position={[2.2, 0.88, -10.35]} fitSize={0.62} />
+        <ShooterAssetProp name="k-furniture-computerkeyboard" position={[2.2, 0.88, -9.95]} fitSize={0.44} />
+        <ShooterAssetProp name="k-furniture-radio" position={[2.95, 0.88, -10.25]} fitSize={0.4} />
+        <ShooterColliderProp
+          name="k-furniture-bedbunk"
+          position={[10.1, 0, -9.8]}
+          rotation={[0, -Math.PI / 2, 0]}
+          fitSize={2.45}
+          halfExtents={[1.18, 0.95, 1.0]}
+          colliderOffset={[0, 0.95, 0]}
+        />
+        <ShooterColliderProp
+          name="k-furniture-bookcaseclosedwide"
+          position={[11.2, 0, -2.8]}
+          rotation={[0, -Math.PI / 2, 0]}
+          fitSize={1.85}
+          halfExtents={[0.32, 0.92, 0.92]}
+          colliderOffset={[0, 0.92, 0]}
+        />
+        <ShooterColliderProp
+          name="k-survival-box"
+          position={[1.4, 0, -2.4]}
+          fitSize={0.78}
+          tintHex="#4A5842"
+          halfExtents={[0.39, 0.39, 0.39]}
+          colliderOffset={[0, 0.39, 0]}
+        />
       </group>
 
-      {/* Disabled Tactical 4x4 Vehicle Prop (Cover & Task Interactable) */}
-      <RigidBody type="fixed" position={[11.5, 0, 6]} rotation={[0, -0.35, 0]} colliders="cuboid">
-        <group>
-          <mesh position={[0, 0.72, 0]} castShadow receiveShadow>
-            <boxGeometry args={[2.2, 0.85, 4.3]} />
-            <meshStandardMaterial color="#5B754E" roughness={0.55} metalness={0.35} />
-          </mesh>
-          <mesh position={[0, 1.38, -0.3]} castShadow receiveShadow>
-            <boxGeometry args={[2.0, 0.75, 2.2]} />
-            <meshStandardMaterial color="#465D75" roughness={0.35} metalness={0.5} />
-          </mesh>
-          {[-0.7, 0.7].map((hx, idx) => (
-            <mesh key={idx} position={[hx, 0.8, 2.16]}>
-              <boxGeometry args={[0.35, 0.18, 0.05]} />
-              <meshBasicMaterial color="#FEF08A" />
-            </mesh>
-          ))}
-          {[[-1.05, 1.35], [1.05, 1.35], [-1.05, -1.35], [1.05, -1.35]].map(([wx, wz], idx) => (
-            <mesh key={idx} position={[wx, 0.38, wz]} rotation={[0, 0, Math.PI / 2]} castShadow>
-              <cylinderGeometry args={[0.38, 0.38, 0.3, 14]} />
-              <meshStandardMaterial color="#1E242C" roughness={0.85} />
-            </mesh>
-          ))}
-        </group>
-      </RigidBody>
+      {/* Disabled Tactical SUV & Patrol Vehicles (Real Shooter Assets + Solid Cover) */}
+      <ShooterColliderProp
+        name="q-cars-suv"
+        position={[11.5, 0, 6]}
+        rotation={[0, -0.35, 0]}
+        fitSize={4.35}
+        halfExtents={[1.15, 0.85, 2.2]}
+        colliderOffset={[0, 0.85, 0]}
+      />
+      <ShooterColliderProp
+        name="q-cars-cop"
+        position={[-16.5, 0, -15.5]}
+        rotation={[0, 0.65, 0]}
+        fitSize={4.05}
+        halfExtents={[1.05, 0.72, 2.05]}
+        colliderOffset={[0, 0.72, 0]}
+      />
+      <ShooterColliderProp
+        name="q-cars-taxi"
+        position={[14.5, 0, 31]}
+        rotation={[0, -0.95, 0]}
+        fitSize={4.15}
+        halfExtents={[1.0, 0.72, 2.08]}
+        colliderOffset={[0, 0.72, 0]}
+      />
+      <ShooterColliderProp
+        name="q-cars-normalcar1"
+        position={[15.5, 0, -12.5]}
+        rotation={[0, 0.28, 0]}
+        fitSize={4.1}
+        halfExtents={[1.0, 0.7, 2.05]}
+        colliderOffset={[0, 0.7, 0]}
+      />
+
+      {/* Sector City & Industrial Buildings + Roadside Infrastructure */}
+      <ShooterColliderProp
+        name="k-city-industrial-building-a"
+        position={[38, 0, 8]}
+        rotation={[0, -Math.PI / 2, 0]}
+        fitSize={11.5}
+        tintHex="#6B7888"
+        halfExtents={[3.5, 4.1, 5.75]}
+        colliderOffset={[0, 4.1, 0]}
+      />
+      <ShooterColliderProp
+        name="k-city-industrial-building-d"
+        position={[-38, 0, 20]}
+        rotation={[0, Math.PI / 2, 0]}
+        fitSize={10.5}
+        tintHex="#7C6554"
+        halfExtents={[5.25, 5.2, 3.3]}
+        colliderOffset={[0, 5.2, 0]}
+      />
+      <ShooterColliderProp
+        name="k-city-commercial-building-a"
+        position={[36, 0, -35]}
+        rotation={[0, -0.45, 0]}
+        fitSize={11.5}
+        tintHex="#8C7762"
+        halfExtents={[4.0, 5.75, 4.2]}
+        colliderOffset={[0, 5.75, 0]}
+      />
+      <ShooterColliderProp
+        name="k-city-commercial-building-e"
+        position={[-38, 0, -38]}
+        rotation={[0, 0.35, 0]}
+        fitSize={11.0}
+        tintHex="#5D6B7D"
+        halfExtents={[5.5, 3.0, 3.4]}
+        colliderOffset={[0, 3.0, 0]}
+      />
+      {[
+        [-8.2, -32],
+        [8.2, -16],
+        [-8.2, 4],
+        [8.2, 24],
+        [-8.2, 40],
+      ].map(([lx, lz], i) => (
+        <ShooterAssetProp
+          key={`lamp-${i}`}
+          name="q-street-streetlight-single"
+          position={[lx, 0, lz]}
+          fitSize={5.4}
+        />
+      ))}
+      <ShooterAssetProp name="q-street-sign-stop" position={[8.2, 0, -4]} rotation={[0, -0.35, 0]} fitSize={2.45} />
+      <ShooterColliderProp name="q-nature150-rock-1" position={[-15, 0, 24]} fitSize={2.6} halfExtents={[0.8, 1.3, 0.8]} colliderOffset={[0, 1.3, 0]} />
+      <ShooterColliderProp name="q-nature150-rock-1" position={[19, 0, -8]} rotation={[0, 1.1, 0]} fitSize={2.4} halfExtents={[0.75, 1.2, 0.75]} colliderOffset={[0, 1.2, 0]} />
 
       {/* Military Training Ground Compound (North-West Sector with ModKit Firing Bays) */}
       <group position={[-26, 0, -28]}>
@@ -321,8 +460,23 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
       </group>
 
       {/* Industrial Fuel Tanks, Shipping Containers & ModKit Supply Yard (South-East Sector) */}
-      <StaticBox pos={[24, 1.4, 12]} size={[6.2, 2.8, 2.6]} map={blueGarageTex} />
-      <StaticBox pos={[31, 1.4, 21]} size={[2.6, 2.8, 6.2]} color="#B86228" />
+      <ShooterColliderProp
+        name="k-watercraft-cargo-container-a"
+        position={[24, 0, 12]}
+        rotation={[0, Math.PI / 2, 0]}
+        fitSize={6.2}
+        tintHex="#2E5468"
+        halfExtents={[3.1, 1.25, 1.55]}
+        colliderOffset={[0, 1.25, 0]}
+      />
+      <ShooterColliderProp
+        name="k-watercraft-cargo-container-b"
+        position={[31, 0, 21]}
+        fitSize={6.2}
+        tintHex="#B86228"
+        halfExtents={[1.55, 1.25, 3.1]}
+        colliderOffset={[0, 1.25, 0]}
+      />
       <RigidBody type="fixed" position={[16, 2.4, 14]} colliders="hull">
         <mesh castShadow receiveShadow>
           <cylinderGeometry args={[2.2, 2.2, 4.8, 16]} />
@@ -370,25 +524,17 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
       <StaticBox pos={[-84, 3, 0]} size={[2, 6, 170]} color="#596678" />
       <StaticBox pos={[84, 3, 0]} size={[2, 6, 170]} color="#596678" />
 
-      {/* Pine Forest Cover */}
+      {/* Low-Poly Himalayan Pine & Birch Cover (Shooter Asset Library) */}
       {trees.map(([tx, tz], idx) => (
-        <RigidBody key={idx} type="fixed" position={[tx, 0, tz]} colliders={false}>
-          <CuboidCollider args={[0.45, 2.4, 0.45]} position={[0, 2.4, 0]} />
-          <mesh position={[0, 2.2, 0]} castShadow>
-            <cylinderGeometry args={[0.3, 0.44, 4.4, 8]} />
-            <meshStandardMaterial color="#6D4B32" roughness={0.88} />
-          </mesh>
-          <mesh position={[0, 5.4, 0]} castShadow>
-            <coneGeometry args={[2.1, 4.6, 8]} />
-            <meshStandardMaterial color="#2F6E3D" roughness={0.85} />
-          </mesh>
-          {graphicsPreset !== "low" && (
-            <mesh position={[0, 7.5, 0]} castShadow>
-              <coneGeometry args={[1.4, 3.4, 8]} />
-              <meshStandardMaterial color="#3E8A4D" roughness={0.85} />
-            </mesh>
-          )}
-        </RigidBody>
+        <ShooterColliderProp
+          key={idx}
+          name={idx % 4 === 0 ? "q-nature150-birchtree-1" : idx % 2 === 0 ? "q-nature150-pinetree-2" : "q-nature150-pinetree-1"}
+          position={[tx, 0, tz]}
+          rotation={[0, idx * 0.9, 0]}
+          fitSize={8.2 + (idx % 3) * 1.1}
+          halfExtents={[0.55, 2.8, 0.55]}
+          colliderOffset={[0, 2.8, 0]}
+        />
       ))}
 
       {/* Interactive Gameplay Task Stations */}

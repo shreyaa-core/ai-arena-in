@@ -8,6 +8,7 @@ import { getSocket } from "../services/socketService.js";
 import { playClick, playFootstep, playGunshot, playHitmarker, playKick, playPunch, playReload, playRewardSound } from "../utils/audio3d.js";
 import { CharacterModel } from "./CharacterModel.jsx";
 import { ModKitProp } from "./ModKitAssets.jsx";
+import { ShooterAssetProp, weaponGlbForKind } from "./ShooterLibAssets.jsx";
 import {
   createEnemyDropLoot,
   createInitialWorldLoot,
@@ -1483,22 +1484,44 @@ function ArenaSimulation({
         <TracerBeam key={t.id} start={t.start} end={t.end} color={t.color} thick={t.thick || 0.025} />
       ))}
 
-      {/* 3D Field Loots & Opponent Drops (ModKit Crates & Supply Barrels) */}
+      {/* 3D Field Loots & Opponent Drops (Real 3D Guns & Tactical Supply Crates) */}
       {lootRenderList
         .filter((l) => l.active)
         .map((item) => {
           const badgeColor =
             item.kind === "weapon" ? "#F59E0B" : item.kind === "ammo" ? "#38BDF8" : "#22C55E";
-          const modelName = item.kind === "weapon" ? "SM_Crate_Large" : item.kind === "ammo" ? "SM_Crate_Small" : "SM_Barrel_Open";
+          const weaponKind = item.kind === "weapon" ? weaponById(item.weaponId)?.kind || "rifle" : null;
           return (
             <group key={item.id} position={[item.x, 0.02, item.z]}>
-              <ModKitProp
-                name={modelName}
-                scale={item.kind === "weapon" ? 0.62 : 0.72}
-                tintHex={badgeColor}
-                emissiveHex={badgeColor}
-                emissiveIntensity={0.22}
-              />
+              {item.kind === "weapon" ? (
+                <>
+                  <ShooterAssetProp
+                    name="k-survival-box"
+                    fitSize={0.54}
+                    tintHex="#475569"
+                    emissiveHex={badgeColor}
+                    emissiveIntensity={0.18}
+                  />
+                  <ShooterAssetProp
+                    name={weaponGlbForKind(weaponKind)}
+                    position={[0, 0.72, 0]}
+                    rotation={[0.14, 0.7, 0.16]}
+                    innerRotation={[0, Math.PI / 2, 0]}
+                    fitSize={0.92}
+                    centerAll
+                    emissiveHex={badgeColor}
+                    emissiveIntensity={0.22}
+                  />
+                </>
+              ) : (
+                <ShooterAssetProp
+                  name={item.kind === "ammo" ? "k-survival-box" : "k-survival-barrel"}
+                  fitSize={item.kind === "ammo" ? 0.62 : 0.68}
+                  tintHex={badgeColor}
+                  emissiveHex={badgeColor}
+                  emissiveIntensity={0.24}
+                />
+              )}
               <mesh position={[0, 0.95, 0]}>
                 <cylinderGeometry args={[0.04, 0.04, 1.4, 8]} />
                 <meshBasicMaterial color={badgeColor} transparent opacity={0.45} />
