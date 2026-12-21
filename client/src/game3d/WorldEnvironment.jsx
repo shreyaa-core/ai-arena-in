@@ -1,5 +1,4 @@
 import { memo, useMemo } from "react";
-import * as THREE from "three";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { ModKitProp } from "./ModKitAssets.jsx";
 import { ModKitColliderProp, ModKitStairsRun, ModKitWallSegment } from "./ModKitColliderProp.jsx";
@@ -7,9 +6,13 @@ import { ShooterAssetProp } from "./ShooterLibAssets.jsx";
 import { ShooterColliderProp } from "./ShooterColliderProp.jsx";
 import {
   getAsphaltTexture,
+  getBrickTexture,
   getCorrugatedDoorTexture,
   getGrassMeadowTexture,
+  getStoneMasonryTexture,
+  getTerrainBumpTexture,
   getWaterTexture,
+  getWoodPlankTexture,
 } from "./textures3d.js";
 
 export const WORLD_TASKS = [
@@ -87,12 +90,19 @@ export const WORLD_TASKS = [
   },
 ];
 
-function StaticBox({ pos, size, color = "#5A473E", roughness = 0.85, metalness = 0.12, map = null }) {
+function StaticBox({ pos, size, color = "#5A473E", roughness = 0.85, metalness = 0.12, map = null, bumpMap = null }) {
   return (
     <RigidBody type="fixed" position={pos} colliders="cuboid">
       <mesh castShadow receiveShadow>
         <boxGeometry args={size} />
-        <meshStandardMaterial color={map ? "#FFFFFF" : color} map={map} roughness={roughness} metalness={metalness} />
+        <meshStandardMaterial
+          color={map ? "#FFFFFF" : color}
+          map={map}
+          bumpMap={bumpMap}
+          bumpScale={bumpMap ? 0.12 : 0}
+          roughness={roughness}
+          metalness={metalness}
+        />
       </mesh>
     </RigidBody>
   );
@@ -106,7 +116,13 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
   const bunkerOpen = unlockedTaskIds.includes("bunker-door");
 
   const asphaltTex = useMemo(() => getAsphaltTexture(2, 18), []);
-  const meadowTex = useMemo(() => getGrassMeadowTexture(34, 34), []);
+  const meadowTex = useMemo(() => getGrassMeadowTexture(40, 40), []);
+  const terrainBump = useMemo(() => getTerrainBumpTexture(40, 40), []);
+  const brickTex = useMemo(() => getBrickTexture(6, 2), []);
+  const wallBrickTex = useMemo(() => getBrickTexture(24, 2), []);
+  const stoneTex = useMemo(() => getStoneMasonryTexture(4, 2), []);
+  const wallStoneTex = useMemo(() => getStoneMasonryTexture(26, 2), []);
+  const woodTex = useMemo(() => getWoodPlankTexture(2, 3), []);
   const waterTex = useMemo(() => getWaterTexture(18, 1), []);
   const blueGarageTex = useMemo(() => getCorrugatedDoorTexture("#3685BD"), []);
 
@@ -117,159 +133,166 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
       [-28, -56], [12, -54], [38, -56], [-34, 52], [32, 54],
       [-64, 24], [64, -30], [66, 8], [-66, -4], [-34, -18], [38, -6],
       [-20, 28], [21, 28], [-28, 41], [27, 41], [-16, 44], [18, 45],
+      [-34, -38], [34, -46], [-18, -48], [26, -54], [-42, 22], [42, 30],
     ],
     [],
   );
 
   const rockClusters = useMemo(
     () => [
-      [-15, 24, 2.6, 0.2],
-      [19, -8, 2.4, 1.1],
-      [-14, 38.6, 1.9, 0.8],
-      [13, 29.8, 2.1, 2.2],
-      [-24, 29.5, 2.3, 1.5],
-      [25, 38.4, 2.2, 0.5],
-      [-10, 12, 1.8, 2.6],
-      [14, -16, 2.1, 1.9],
+      [-15, 24, 2.5, 0.2, "q-nature150-rock-moss-1"],
+      [19, -8, 2.3, 1.1, "q-nature150-rock-moss-2"],
+      [-14, 38.6, 2.0, 0.8, "q-nature150-rock-moss-1"],
+      [13, 29.8, 2.1, 2.2, "q-nature150-rock-moss-2"],
+      [-24, 29.5, 2.3, 1.5, "q-nature150-rock-moss-1"],
+      [25, 38.4, 2.2, 0.5, "q-nature150-rock-moss-2"],
+      [-10, 12, 1.8, 2.6, "q-nature150-rock-moss-1"],
+      [14, -16, 2.0, 1.9, "q-nature150-rock-1"],
     ],
     [],
   );
 
-  const mountainRidgeGeo = useMemo(() => {
-    const radialSegs = 144;
-    const depthRings = 7;
-    const innerR = 92;
-    const outerR = 205;
-    const positions = [];
-    const colors = [];
-    const indices = [];
+  const riverbankShrubs = useMemo(
+    () => [
+      [-9.5, 38.8, 1.5], [9.5, 38.8, 1.6], [-17, 29.2, 1.8], [16.5, 29.2, 1.7],
+      [-30, 38.9, 1.9], [30, 29.1, 1.8], [-40, 29.3, 1.7], [42, 38.7, 1.8],
+      [-12, 46, 1.4], [12, 46, 1.5], [-19, 18, 1.6], [17, 18, 1.5],
+    ],
+    [],
+  );
 
-    const cFoothill = new THREE.Color("#434E42");
-    const cRock = new THREE.Color("#4B5768");
-    const cHighRock = new THREE.Color("#637286");
-    const cSnow = new THREE.Color("#DDE7F2");
-    const tmp = new THREE.Color();
-
-    for (let rIdx = 0; rIdx <= depthRings; rIdx++) {
-      const t = rIdx / depthRings; // 0 at base, 1 at outer ridge
-      const radius = innerR + (outerR - innerR) * t;
-      // Bell-like cross section: rises cleanly from valley floor to jagged ridge around t=0.68, drops behind
-      const profile = Math.sin(Math.pow(t, 0.82) * Math.PI);
-      for (let aIdx = 0; aIdx <= radialSegs; aIdx++) {
-        const angle = (aIdx / radialSegs) * Math.PI * 2;
-        const ridge1 = Math.sin(angle * 5 + 0.4) * 0.5 + 0.5;
-        const ridge2 = Math.sin(angle * 13 + 1.9) * 0.5 + 0.5;
-        const ridge3 = Math.cos(angle * 23 - 0.8) * 0.5 + 0.5;
-        const crag = Math.sin(angle * 37 + rIdx * 1.3) * 0.14;
-        const baseH = 12 + ridge1 * 22 + ridge2 * 13 + ridge3 * 6;
-        const y = t === 0 ? -0.4 : Math.max(0, profile * baseH + crag * profile * 16);
-        const radJitter = t === 0 ? 0 : (ridge2 - 0.5) * 9;
-        const x = Math.cos(angle) * (radius + radJitter);
-        const z = Math.sin(angle) * (radius + radJitter);
-        positions.push(x, y, z);
-
-        if (y < 6) {
-          tmp.copy(cFoothill).lerp(cRock, y / 6);
-        } else if (y < 23) {
-          tmp.copy(cRock).lerp(cHighRock, (y - 6) / 17);
-        } else {
-          const snowMix = Math.min(1, (y - 23) / 9 + ridge3 * 0.25);
-          tmp.copy(cHighRock).lerp(cSnow, snowMix);
-        }
-        colors.push(tmp.r, tmp.g, tmp.b);
-      }
+  // Dense multi-species 360° forest valley surrounding the arena wall (replaces fake cones)
+  const outerForestRing = useMemo(() => {
+    const items = [];
+    const species = [
+      "q-nature150-pinetree-1",
+      "q-nature150-pinetree-2",
+      "q-nature150-commontree-1",
+      "q-nature150-birchtree-1",
+      "q-nature150-willow-1",
+    ];
+    for (let i = 0; i < 48; i++) {
+      const a = (i / 48) * Math.PI * 2;
+      const dist = 90 + (i % 3) * 9;
+      items.push({
+        x: Math.cos(a) * dist,
+        z: Math.sin(a) * dist,
+        name: species[i % species.length],
+        size: 12.5 + (i % 4) * 2.2,
+        rotY: i * 0.85,
+      });
     }
-
-    const row = radialSegs + 1;
-    for (let r = 0; r < depthRings; r++) {
-      for (let a = 0; a < radialSegs; a++) {
-        const i0 = r * row + a;
-        const i1 = i0 + 1;
-        const i2 = i0 + row;
-        const i3 = i2 + 1;
-        // Front face normal points inward toward the arena & upward toward the sun
-        indices.push(i0, i1, i2, i1, i3, i2);
-      }
-    }
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-    geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-    geo.setIndex(indices);
-    geo.computeVertexNormals();
-    return geo;
+    return items;
   }, []);
 
   const wallButtressOffsets = useMemo(() => [-64, -48, -32, -16, 0, 16, 32, 48, 64], []);
 
   return (
     <group>
-      {/* Extended Highland Terrain Ground (prevents floating plane cutoff at edges) */}
+      {/* Dark Textured Woodland Soil & Moss Ground */}
       <RigidBody type="fixed" colliders={false}>
         <CuboidCollider args={[95, 0.5, 95]} position={[0, -0.5, 0]} />
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
           <planeGeometry args={[280, 280]} />
-          <meshStandardMaterial color={meadowTex ? "#FFFFFF" : "#44523A"} map={meadowTex} roughness={0.94} />
+          <meshStandardMaterial
+            color={meadowTex ? "#FFFFFF" : "#252D1F"}
+            map={meadowTex}
+            bumpMap={terrainBump}
+            bumpScale={0.25}
+            roughness={0.95}
+          />
         </mesh>
       </RigidBody>
 
-      {/* Raised Roadside Concrete Curbs & Cracked Asphalt Road Network */}
+      {/* Dark Textured Tarmac Roadway & Weathered Stone Curbs */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]} receiveShadow>
         <planeGeometry args={[9.5, 130]} />
-        <meshStandardMaterial color={asphaltTex ? "#FFFFFF" : "#2E333B"} map={asphaltTex} roughness={0.92} />
+        <meshStandardMaterial
+          color={asphaltTex ? "#FFFFFF" : "#242930"}
+          map={asphaltTex}
+          bumpMap={terrainBump}
+          bumpScale={0.08}
+          roughness={0.88}
+        />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.016, 4]} receiveShadow>
         <planeGeometry args={[120, 8]} />
-        <meshStandardMaterial color={asphaltTex ? "#FFFFFF" : "#2E333B"} map={asphaltTex} roughness={0.92} />
+        <meshStandardMaterial
+          color={asphaltTex ? "#FFFFFF" : "#242930"}
+          map={asphaltTex}
+          bumpMap={terrainBump}
+          bumpScale={0.08}
+          roughness={0.88}
+        />
       </mesh>
-      {/* Subtle Road Side Stripes & Center Tactical Dashes */}
-      {[-4.4, 4.4].map((rx) => (
-        <mesh key={`road-edge-${rx}`} position={[rx, 0.03, 0]} receiveShadow>
-          <boxGeometry args={[0.35, 0.05, 130]} />
-          <meshStandardMaterial color="#556070" roughness={0.88} />
+      {[-4.65, 4.65].map((rx) => (
+        <mesh key={`road-edge-${rx}`} position={[rx, 0.04, 0]} receiveShadow castShadow>
+          <boxGeometry args={[0.45, 0.08, 130]} />
+          <meshStandardMaterial color={stoneTex ? "#FFFFFF" : "#3A4048"} map={stoneTex} roughness={0.9} />
         </mesh>
       ))}
       {[-52, -40, -28, -16, -4, 8, 20, 44].map((dz) => (
         <mesh key={`dash-${dz}`} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.022, dz]}>
-          <planeGeometry args={[0.18, 4.5]} />
-          <meshStandardMaterial color="#94A3B8" roughness={0.8} transparent opacity={0.55} />
+          <planeGeometry args={[0.16, 4.0]} />
+          <meshStandardMaterial color="#8A94A3" roughness={0.85} transparent opacity={0.45} />
         </mesh>
       ))}
 
-      {/* Banked Creek Channel + Retaining Shore Embankments + Concrete Bridge */}
+      {/* Deep Forest River + Stone Masonry Retaining Banks + Brick & Timber Bridge */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.018, 34]} receiveShadow>
         <planeGeometry args={[164, 7.2]} />
-        <meshStandardMaterial color="#FFFFFF" map={waterTex} roughness={0.18} metalness={0.48} />
+        <meshStandardMaterial color="#FFFFFF" map={waterTex} roughness={0.14} metalness={0.62} />
       </mesh>
       {[30.2, 37.8].map((bz, bi) => (
         <group key={`bank-${bi}`}>
-          <mesh position={[-46, 0.14, bz]} receiveShadow castShadow>
-            <boxGeometry args={[81, 0.34, 0.95]} />
-            <meshStandardMaterial color="#534B42" roughness={0.92} />
+          <mesh position={[-46, 0.18, bz]} receiveShadow castShadow>
+            <boxGeometry args={[81, 0.42, 1.05]} />
+            <meshStandardMaterial color={stoneTex ? "#FFFFFF" : "#3A4048"} map={stoneTex} roughness={0.92} />
           </mesh>
-          <mesh position={[46, 0.14, bz]} receiveShadow castShadow>
-            <boxGeometry args={[81, 0.34, 0.95]} />
-            <meshStandardMaterial color="#534B42" roughness={0.92} />
+          <mesh position={[46, 0.18, bz]} receiveShadow castShadow>
+            <boxGeometry args={[81, 0.42, 1.05]} />
+            <meshStandardMaterial color={stoneTex ? "#FFFFFF" : "#3A4048"} map={stoneTex} roughness={0.92} />
           </mesh>
         </group>
       ))}
-      <StaticBox pos={[0, 0.25, 34]} size={[11, 0.5, 9]} color="#768394" />
+      <StaticBox pos={[0, 0.25, 34]} size={[11, 0.5, 9]} map={stoneTex} bumpMap={terrainBump} roughness={0.88} />
       <RigidBody type="fixed" position={[0, 0.24, 27.7]} rotation={[-0.14, 0, 0]} colliders="cuboid">
         <mesh castShadow receiveShadow>
           <boxGeometry args={[11, 0.22, 3.8]} />
-          <meshStandardMaterial color="#768394" roughness={0.82} />
+          <meshStandardMaterial color={stoneTex ? "#FFFFFF" : "#3D444E"} map={stoneTex} roughness={0.88} />
         </mesh>
       </RigidBody>
       <RigidBody type="fixed" position={[0, 0.24, 40.3]} rotation={[0.14, 0, 0]} colliders="cuboid">
         <mesh castShadow receiveShadow>
           <boxGeometry args={[11, 0.22, 3.8]} />
-          <meshStandardMaterial color="#768394" roughness={0.82} />
+          <meshStandardMaterial color={stoneTex ? "#FFFFFF" : "#3D444E"} map={stoneTex} roughness={0.88} />
         </mesh>
       </RigidBody>
-      <ModKitColliderProp name="SM_Parapet_4m" position={[-5.1, 0.5, 38]} rotation={[0, Math.PI / 2, 0]} halfExtents={[0.15, 0.45, 2.0]} colliderOffset={[0.12, 0.45, -2.0]} />
-      <ModKitColliderProp name="SM_Parapet_4m" position={[-5.1, 0.5, 34]} rotation={[0, Math.PI / 2, 0]} halfExtents={[0.15, 0.45, 2.0]} colliderOffset={[0.12, 0.45, -2.0]} />
-      <ModKitColliderProp name="SM_Parapet_4m" position={[5.1, 0.5, 38]} rotation={[0, Math.PI / 2, 0]} halfExtents={[0.15, 0.45, 2.0]} colliderOffset={[0.12, 0.45, -2.0]} />
-      <ModKitColliderProp name="SM_Parapet_4m" position={[5.1, 0.5, 34]} rotation={[0, Math.PI / 2, 0]} halfExtents={[0.15, 0.45, 2.0]} colliderOffset={[0.12, 0.45, -2.0]} />
+      {/* Weathered Wood Plank Bridge Runner & Brick Guardrails */}
+      <mesh position={[0, 0.51, 34]} receiveShadow>
+        <boxGeometry args={[6.4, 0.04, 8.8]} />
+        <meshStandardMaterial color={woodTex ? "#FFFFFF" : "#4A3728"} map={woodTex} roughness={0.88} />
+      </mesh>
+      {[-5.15, 5.15].map((bx) => (
+        <group key={`brick-rail-${bx}`}>
+          <RigidBody type="fixed" position={[bx, 0.92, 34]} colliders="cuboid">
+            <mesh castShadow receiveShadow>
+              <boxGeometry args={[0.55, 0.95, 9.2]} />
+              <meshStandardMaterial color={brickTex ? "#FFFFFF" : "#6F4E42"} map={brickTex} roughness={0.86} />
+            </mesh>
+          </RigidBody>
+          <mesh position={[bx, 1.44, 34]} castShadow receiveShadow>
+            <boxGeometry args={[0.68, 0.14, 9.4]} />
+            <meshStandardMaterial color={stoneTex ? "#FFFFFF" : "#3A4048"} map={stoneTex} roughness={0.82} />
+          </mesh>
+          {[29.6, 34, 38.4].map((pz) => (
+            <mesh key={`pillar-${pz}`} position={[bx, 1.15, pz]} castShadow receiveShadow>
+              <boxGeometry args={[0.78, 1.45, 0.78]} />
+              <meshStandardMaterial color={brickTex ? "#FFFFFF" : "#6F4E42"} map={brickTex} roughness={0.84} />
+            </mesh>
+          ))}
+        </group>
+      ))}
 
       {/* Extraction Helipad Framed with ModKit Parapets & Supply Props (South Courtyard) */}
       <mesh position={[0, 0.03, 48]} receiveShadow>
@@ -623,11 +646,11 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
       <ModKitProp name="SM_Floor_Hatch" position={[-2, 0.05, 16]} />
       <ModKitProp name="SM_Crate_Broken" position={[4.5, 0, 16.5]} tintHex="#6B5A46" />
 
-      {/* Natural Shoreline & Tactical Granite Boulders */}
-      {rockClusters.map(([rx, rz, sz, ry], idx) => (
+      {/* Mossy Shoreline & Woodland Boulders + Undergrowth Shrubs */}
+      {rockClusters.map(([rx, rz, sz, ry, rockModel], idx) => (
         <ShooterColliderProp
           key={`rock-${idx}`}
-          name="q-nature150-rock-1"
+          name={rockModel}
           position={[rx, 0, rz]}
           rotation={[0, ry, 0]}
           fitSize={sz}
@@ -635,29 +658,38 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
           colliderOffset={[0, sz * 0.48, 0]}
         />
       ))}
+      {riverbankShrubs.map(([sx, sz, sSize], idx) => (
+        <ShooterAssetProp
+          key={`shrub-${idx}`}
+          name="q-nature150-bush-1"
+          position={[sx, 0, sz]}
+          rotation={[0, idx * 1.2, 0]}
+          fitSize={sSize}
+        />
+      ))}
 
-      {/* Reinforced Concrete Compound Perimeter Walls with Structural Buttresses & Watchtowers */}
-      <StaticBox pos={[0, 3, -84]} size={[170, 6, 2]} color="#485464" />
-      <StaticBox pos={[0, 3, 84]} size={[170, 6, 2]} color="#485464" />
-      <StaticBox pos={[-84, 3, 0]} size={[2, 6, 170]} color="#485464" />
-      <StaticBox pos={[84, 3, 0]} size={[2, 6, 170]} color="#485464" />
+      {/* Weathered Stone & Brick Perimeter Compound Walls + Watchtowers */}
+      <StaticBox pos={[0, 2.75, -84]} size={[170, 5.5, 2]} map={wallStoneTex} bumpMap={terrainBump} roughness={0.9} />
+      <StaticBox pos={[0, 2.75, 84]} size={[170, 5.5, 2]} map={wallStoneTex} bumpMap={terrainBump} roughness={0.9} />
+      <StaticBox pos={[-84, 2.75, 0]} size={[2, 5.5, 170]} map={wallStoneTex} bumpMap={terrainBump} roughness={0.9} />
+      <StaticBox pos={[84, 2.75, 0]} size={[2, 5.5, 170]} map={wallStoneTex} bumpMap={terrainBump} roughness={0.9} />
       {wallButtressOffsets.map((o) => (
         <group key={`buttress-${o}`}>
-          <mesh position={[o, 3.6, -83.2]} castShadow receiveShadow>
-            <boxGeometry args={[2.2, 7.2, 1.8]} />
-            <meshStandardMaterial color="#374151" roughness={0.85} />
+          <mesh position={[o, 3.2, -83.2]} castShadow receiveShadow>
+            <boxGeometry args={[2.2, 6.4, 1.8]} />
+            <meshStandardMaterial color={brickTex ? "#FFFFFF" : "#6F4E42"} map={brickTex} roughness={0.86} />
           </mesh>
-          <mesh position={[o, 3.6, 83.2]} castShadow receiveShadow>
-            <boxGeometry args={[2.2, 7.2, 1.8]} />
-            <meshStandardMaterial color="#374151" roughness={0.85} />
+          <mesh position={[o, 3.2, 83.2]} castShadow receiveShadow>
+            <boxGeometry args={[2.2, 6.4, 1.8]} />
+            <meshStandardMaterial color={brickTex ? "#FFFFFF" : "#6F4E42"} map={brickTex} roughness={0.86} />
           </mesh>
-          <mesh position={[-83.2, 3.6, o]} castShadow receiveShadow>
-            <boxGeometry args={[1.8, 7.2, 2.2]} />
-            <meshStandardMaterial color="#374151" roughness={0.85} />
+          <mesh position={[-83.2, 3.2, o]} castShadow receiveShadow>
+            <boxGeometry args={[1.8, 6.4, 2.2]} />
+            <meshStandardMaterial color={brickTex ? "#FFFFFF" : "#6F4E42"} map={brickTex} roughness={0.86} />
           </mesh>
-          <mesh position={[83.2, 3.6, o]} castShadow receiveShadow>
-            <boxGeometry args={[1.8, 7.2, 2.2]} />
-            <meshStandardMaterial color="#374151" roughness={0.85} />
+          <mesh position={[83.2, 3.2, o]} castShadow receiveShadow>
+            <boxGeometry args={[1.8, 6.4, 2.2]} />
+            <meshStandardMaterial color={brickTex ? "#FFFFFF" : "#6F4E42"} map={brickTex} roughness={0.86} />
           </mesh>
         </group>
       ))}
@@ -668,44 +700,60 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
         [81, 81],
       ].map(([wx, wz], idx) => (
         <group key={`tower-${idx}`} position={[wx, 0, wz]}>
-          <mesh position={[0, 5.5, 0]} castShadow receiveShadow>
-            <boxGeometry args={[5.5, 11, 5.5]} />
-            <meshStandardMaterial color="#3E4958" roughness={0.84} />
+          <mesh position={[0, 5.2, 0]} castShadow receiveShadow>
+            <boxGeometry args={[5.5, 10.4, 5.5]} />
+            <meshStandardMaterial color={wallBrickTex ? "#FFFFFF" : "#6F4E42"} map={brickTex} roughness={0.86} />
           </mesh>
-          <mesh position={[0, 11.4, 0]}>
-            <boxGeometry args={[6.4, 1.2, 6.4]} />
-            <meshStandardMaterial color="#27303D" roughness={0.8} />
+          <mesh position={[0, 10.8, 0]}>
+            <boxGeometry args={[6.4, 1.1, 6.4]} />
+            <meshStandardMaterial color={stoneTex ? "#FFFFFF" : "#374151"} map={stoneTex} roughness={0.82} />
           </mesh>
         </group>
       ))}
 
-      {/* Beyond-the-Wall Outer 3D City Skyline & Continuous Sculpted Himalayan Mountain Range */}
+      {/* Dense 360° 3D Forest Canopy Valley Backdrop (beyond perimeter stone walls) */}
       {graphicsPreset !== "low" && (
         <group>
-          <ShooterAssetProp name="k-city-commercial-building-a" position={[-17, 0, -94]} fitSize={28} tintHex="#5B6777" receiveShadow={false} />
-          <ShooterAssetProp name="k-city-industrial-building-a" position={[15, 0, -95]} rotation={[0, 0.2, 0]} fitSize={29} tintHex="#4E5B6B" receiveShadow={false} />
-          <ShooterAssetProp name="k-city-commercial-building-e" position={[42, 0, -93]} rotation={[0, -0.3, 0]} fitSize={24} tintHex="#655E57" receiveShadow={false} />
-          <ShooterAssetProp name="k-city-industrial-building-d" position={[-44, 0, -93]} rotation={[0, 0.4, 0]} fitSize={26} tintHex="#53606F" receiveShadow={false} />
-          <ShooterAssetProp name="k-city-commercial-building-a" position={[-96, 0, -14]} rotation={[0, Math.PI / 2, 0]} fitSize={26} tintHex="#5B6777" receiveShadow={false} />
-          <ShooterAssetProp name="k-city-industrial-building-a" position={[96, 0, 12]} rotation={[0, -Math.PI / 2, 0]} fitSize={28} tintHex="#505D6D" receiveShadow={false} />
-          <mesh geometry={mountainRidgeGeo}>
-            <meshStandardMaterial vertexColors roughness={0.93} flatShading />
-          </mesh>
+          <ShooterAssetProp name="k-city-commercial-building-a" position={[-18, 0, -92]} fitSize={22} tintHex="#6B4D42" receiveShadow={false} />
+          <ShooterAssetProp name="k-city-industrial-building-a" position={[16, 0, -93]} rotation={[0, 0.2, 0]} fitSize={23} tintHex="#4E5864" receiveShadow={false} />
+          {outerForestRing.map((tr, idx) => (
+            <ShooterAssetProp
+              key={`outer-tree-${idx}`}
+              name={tr.name}
+              position={[tr.x, 0, tr.z]}
+              rotation={[0, tr.rotY, 0]}
+              fitSize={tr.size}
+              castShadow={false}
+              receiveShadow={false}
+            />
+          ))}
         </group>
       )}
 
-      {/* Low-Poly Himalayan Pine & Birch Cover (Shooter Asset Library) */}
-      {trees.map(([tx, tz], idx) => (
-        <ShooterColliderProp
-          key={idx}
-          name={idx % 4 === 0 ? "q-nature150-birchtree-1" : idx % 2 === 0 ? "q-nature150-pinetree-2" : "q-nature150-pinetree-1"}
-          position={[tx, 0, tz]}
-          rotation={[0, idx * 0.9, 0]}
-          fitSize={8.2 + (idx % 3) * 1.1}
-          halfExtents={[0.55, 2.8, 0.55]}
-          colliderOffset={[0, 2.8, 0]}
-        />
-      ))}
+      {/* Multi-Species Forest Cover inside Playfield (Pine, Broadleaf Oak, Birch, Willow) */}
+      {trees.map(([tx, tz], idx) => {
+        const treeModel =
+          Math.abs(tz - 34) < 12 && idx % 2 === 0
+            ? "q-nature150-willow-1"
+            : idx % 5 === 0
+              ? "q-nature150-commontree-1"
+              : idx % 4 === 0
+                ? "q-nature150-birchtree-1"
+                : idx % 2 === 0
+                  ? "q-nature150-pinetree-2"
+                  : "q-nature150-pinetree-1";
+        return (
+          <ShooterColliderProp
+            key={idx}
+            name={treeModel}
+            position={[tx, 0, tz]}
+            rotation={[0, idx * 0.9, 0]}
+            fitSize={8.6 + (idx % 3) * 1.2}
+            halfExtents={[0.55, 2.8, 0.55]}
+            colliderOffset={[0, 2.8, 0]}
+          />
+        );
+      })}
 
       {/* Interactive Gameplay Task Stations */}
       {WORLD_TASKS.map((task) => {
