@@ -155,14 +155,19 @@ function LobbyPatrolOperator({
         const touchMag = Math.hypot(touchState.fwd || 0, touchState.strafe || 0);
         const isSprinting =
           !isCrouching && Boolean(keys.ShiftLeft || keys.ShiftRight || sprintToggleRef?.current || touchMag > 0.78);
-        const targetSpeed = isCrouching ? 0.95 : isSprinting ? 2.95 : 1.55;
+        const targetSpeed = isCrouching ? 1.25 : isSprinting ? 4.2 : 2.35;
         s.curSpeed += (targetSpeed - s.curSpeed) * (1 - Math.exp(-10 * dt));
-        if (Math.abs(camera.fov - (isSprinting ? 47.5 : 44)) > 0.08) {
-          camera.fov = THREE.MathUtils.lerp(camera.fov, isSprinting ? 47.5 : 44, 1 - Math.exp(-8 * dt));
+        if (Math.abs(camera.fov - (isSprinting ? 48.5 : 44)) > 0.08) {
+          camera.fov = THREE.MathUtils.lerp(camera.fov, isSprinting ? 48.5 : 44, 1 - Math.exp(-8 * dt));
           camera.updateProjectionMatrix();
         }
-        let nextX = THREE.MathUtils.clamp(s.x + nx * s.curSpeed * dt, -3.9, 3.9);
-        let nextZ = THREE.MathUtils.clamp(s.z + nz * s.curSpeed * dt, -10.0, 2.0);
+        let nextX = s.x + nx * s.curSpeed * dt;
+        let nextZ = THREE.MathUtils.clamp(s.z + nz * s.curSpeed * dt, -36.0, 34.0);
+
+        // Inside the brick warehouse corridor stay between walls; outside roam the entire grass ground
+        const inAlleyCorridor = nextZ >= -27.5 && nextZ <= 5.0;
+        const maxX = inAlleyCorridor ? 4.15 : 28.0;
+        nextX = THREE.MathUtils.clamp(nextX, -maxX, maxX);
 
         // Keep clear of parked 4x4 vehicle footprint in midground right
         if (nextX > 1.35 && nextZ < -6.1 && nextZ > -10.8) {
@@ -176,7 +181,7 @@ function LobbyPatrolOperator({
         s.x = nextX;
         s.z = nextZ;
         s.rotY = lerpAngle(s.rotY, Math.atan2(nx, nz), 1 - Math.exp(-11 * dt));
-        s.manualUntil = now + 5.0;
+        s.manualUntil = now + 18.0;
         s.manualActionUntil = 0;
         syncAnim(isJumping ? "jump" : isCrouching ? "crouch_walk" : isSprinting ? "sprint" : "walk");
 
@@ -186,7 +191,7 @@ function LobbyPatrolOperator({
         }
         if (orbitRef?.current) {
           orbitRef.current.target.lerp(
-            _camFwd.set(s.x * 0.55, 0.92, Math.min(-0.2, s.z - 0.35)),
+            _camFwd.set(s.x, 0.92, s.z),
             1 - Math.exp(-6 * dt),
           );
           orbitRef.current.update();
@@ -801,8 +806,8 @@ export const LobbyScene3D = memo(function LobbyScene3D({
           enableDamping={true}
           dampingFactor={0.07}
           minDistance={2.5}
-          maxDistance={6.8}
-          minPolarAngle={Math.PI * 0.26}
+          maxDistance={12.5}
+          minPolarAngle={Math.PI * 0.22}
           maxPolarAngle={Math.PI * 0.52}
           target={[-0.25, 0.92, -0.3]}
         />
