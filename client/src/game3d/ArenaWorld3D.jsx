@@ -19,6 +19,28 @@ import {
 } from "./combatUtils.js";
 import { WORLD_TASKS, WorldEnvironment } from "./WorldEnvironment.jsx";
 
+/**
+ * Exact surface height for non-Rapier AI enemies & remote characters so their
+ * feet always rest cleanly on top of raised stone bridges, wood runners, and ramps.
+ */
+function sampleArenaGroundY(x, z) {
+  // Creek bridge central stone deck (x in [-5.5, 5.5], z in [29.5, 38.5])
+  if (Math.abs(x) <= 5.5) {
+    if (z >= 29.5 && z <= 38.5) {
+      return Math.abs(x) <= 3.2 ? 0.53 : 0.5;
+    }
+    // North access ramp sloping 0.0 -> 0.50
+    if (z >= 25.8 && z < 29.5) {
+      return ((z - 25.8) / (29.5 - 25.8)) * 0.5;
+    }
+    // South access ramp sloping 0.50 -> 0.0
+    if (z > 38.5 && z <= 42.2) {
+      return ((42.2 - z) / (42.2 - 38.5)) * 0.5;
+    }
+  }
+  return 0;
+}
+
 function createInitialEnemies(mode) {
   const spawns =
     mode === "training-ground"
@@ -32,32 +54,36 @@ function createInitialEnemies(mode) {
           { id: "e3", x: 24, z: 16, patrolX: 12, patrolZ: 22 },
           { id: "e4", x: -20, z: 16, patrolX: -8, patrolZ: 24 },
           { id: "e5", x: 6, z: -34, patrolX: 22, patrolZ: -34 },
-          { id: "e6", x: -4, z: 28, patrolX: 14, patrolZ: 30 },
+          { id: "e6", x: -3.2, z: 24.5, patrolX: 3.2, patrolZ: 34 },
         ];
 
   const ENEMY_WEAPONS = ["weapon-mk18", "weapon-ak74m", "weapon-m870", "weapon-vector"];
-  return spawns.map((s, idx) => ({
-    id: s.id,
-    name: `Hostile-${idx + 1}`,
-    weaponId: ENEMY_WEAPONS[idx % ENEMY_WEAPONS.length],
-    x: s.x,
-    y: 0,
-    z: s.z,
-    patrolA: new THREE.Vector3(s.x, 0, s.z),
-    patrolB: new THREE.Vector3(s.patrolX, 0, s.patrolZ),
-    goingToB: true,
-    rotY: 0,
-    hp: 100,
-    maxHp: 100,
-    alive: true,
-    animState: "walk",
-    isAimingNow: false,
-    isShootingNow: false,
-    hitFlashUntil: 0,
-    aimingUntil: 0,
-    muzzleUntil: 0,
-    nextFireAt: 1.5 + idx * 0.4,
-  }));
+  return spawns.map((s, idx) => {
+    const gy = sampleArenaGroundY(s.x, s.z);
+    const pby = sampleArenaGroundY(s.patrolX, s.patrolZ);
+    return {
+      id: s.id,
+      name: `Hostile-${idx + 1}`,
+      weaponId: ENEMY_WEAPONS[idx % ENEMY_WEAPONS.length],
+      x: s.x,
+      y: gy,
+      z: s.z,
+      patrolA: new THREE.Vector3(s.x, gy, s.z),
+      patrolB: new THREE.Vector3(s.patrolX, pby, s.patrolZ),
+      goingToB: true,
+      rotY: 0,
+      hp: 100,
+      maxHp: 100,
+      alive: true,
+      animState: "walk",
+      isAimingNow: false,
+      isShootingNow: false,
+      hitFlashUntil: 0,
+      aimingUntil: 0,
+      muzzleUntil: 0,
+      nextFireAt: 1.5 + idx * 0.4,
+    };
+  });
 }
 
 const _targetCamPos = new THREE.Vector3();
@@ -1269,6 +1295,8 @@ function ArenaSimulation({
         }
         if (now > en.hitFlashUntil) en.animState = "walk";
       }
+
+      en.y = sampleArenaGroundY(en.x, en.z);
 
       const enemyGrp = enemyGroupRefs.current[en.id];
       if (enemyGrp) {

@@ -398,7 +398,7 @@ const CharacterModelInner = memo(function CharacterModelInner({
           }
           child.userData.baseColor = child.material.color.clone();
         }
-        child.castShadow = !isHostile && /^(Body|Outfit_|Top_|Trousers)/i.test(label);
+        child.castShadow = /^(Body|Outfit_|Top_|Trousers|Shoe|Foot|Pants|Bottom)/i.test(label);
         child.receiveShadow = false;
         child.frustumCulled = false;
         if (child.morphTargetDictionary) {
