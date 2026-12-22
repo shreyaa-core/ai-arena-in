@@ -319,33 +319,94 @@ export function LobbyScreen() {
                 Game Modes
               </div>
 
-              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Game Mode Selector">
-                {GAME_MODES.map((m) => {
-                  const active = m.id === selectedMode;
-                  const meta = MODE_META[m.id] || MODE_META["solo-survival"];
-                  const Icon = meta.icon;
+              <div className="space-y-2" role="radiogroup" aria-label="Game Mode Selector">
+                {/* Combined Solo / Squad Card with inline selector */}
+                {(() => {
+                  const isCombat = selectedMode === "solo-survival" || selectedMode === "squad" || !["mission", "training-ground"].includes(selectedMode);
+                  const teamChoice = selectedMode === "squad" ? "squad" : "solo-survival";
                   return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => {
-                        playClick();
-                        setSelectedMode(m.id);
-                      }}
-                      className={`group relative flex h-[78px] flex-col justify-between overflow-hidden rounded-xs border bg-gradient-to-br p-2.5 text-left transition-all ${meta.grad} ${
-                        active
+                    <div
+                      className={`rounded-xs border bg-gradient-to-br from-[#4A3316]/85 via-[#221910]/85 to-[#12161E]/92 p-3 transition-all ${
+                        isCombat
                           ? "border-[#F2A900] shadow-[0_0_16px_rgba(242,169,0,0.42)]"
                           : "border-white/15 hover:border-[#F2A900]/65"
                       }`}
                     >
-                      <Icon className={`h-5 w-5 ${active ? "text-[#F2A900]" : "text-white/90"}`} />
-                      <div className="leading-tight">
-                        <div className="text-xs font-black uppercase tracking-wider text-white">{m.label}</div>
-                        <div className="mt-0.5 text-[9px] text-[#CBD5E1]/90">{meta.sub}</div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playClick();
+                          setSelectedMode(teamChoice);
+                        }}
+                        className="flex w-full items-center gap-2.5 text-left"
+                      >
+                        <Crosshair className={`h-5 w-5 shrink-0 ${isCombat ? "text-[#F2A900]" : "text-white/90"}`} />
+                        <div className="leading-tight">
+                          <div className="text-xs font-black uppercase tracking-wider text-white">Solo / Squad</div>
+                          <div className="mt-0.5 text-[9px] text-[#CBD5E1]/90">Choose solo survival or team squad</div>
+                        </div>
+                      </button>
+                      <div className="mt-2.5 grid grid-cols-2 gap-1.5" role="group" aria-label="Solo or Squad Selector">
+                        {[
+                          { id: "solo-survival", label: "Solo", icon: Crosshair },
+                          { id: "squad", label: "Squad", icon: Users },
+                        ].map((opt) => {
+                          const OptIcon = opt.icon;
+                          const chosen = selectedMode === opt.id || (opt.id === "solo-survival" && isCombat && selectedMode !== "squad");
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                playClick();
+                                setSelectedMode(opt.id);
+                              }}
+                              className={`flex items-center justify-center gap-1.5 border py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors ${
+                                chosen
+                                  ? "border-[#F2A900] bg-[#F2A900] text-[#0B0E14]"
+                                  : "border-white/20 bg-black/35 text-[#E2E8F0] hover:border-[#F2A900]/65"
+                              }`}
+                            >
+                              <OptIcon className="h-3 w-3" /> {opt.label}
+                            </button>
+                          );
+                        })}
                       </div>
-                    </button>
+                    </div>
                   );
-                })}
+                })()}
+
+                {/* Mission & Training Cards */}
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { id: "mission", label: "Mission", sub: "Complete Objectives", icon: ClipboardList, grad: MODE_META.mission.grad },
+                    { id: "training-ground", label: "Training", sub: "Learn & Practice", icon: GraduationCap, grad: MODE_META["training-ground"].grad },
+                  ].map((m) => {
+                    const active = m.id === selectedMode;
+                    const Icon = m.icon;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => {
+                          playClick();
+                          setSelectedMode(m.id);
+                        }}
+                        className={`group relative flex h-[76px] flex-col justify-between overflow-hidden rounded-xs border bg-gradient-to-br p-2.5 text-left transition-all ${m.grad} ${
+                          active
+                            ? "border-[#F2A900] shadow-[0_0_16px_rgba(242,169,0,0.42)]"
+                            : "border-white/15 hover:border-[#F2A900]/65"
+                        }`}
+                      >
+                        <Icon className={`h-5 w-5 ${active ? "text-[#F2A900]" : "text-white/90"}`} />
+                        <div className="leading-tight">
+                          <div className="text-xs font-black uppercase tracking-wider text-white">{m.label}</div>
+                          <div className="mt-0.5 text-[9px] text-[#CBD5E1]/90">{m.sub}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 

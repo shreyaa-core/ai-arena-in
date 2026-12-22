@@ -136,12 +136,12 @@ describe("AI Arena 3D Lobby, Customization & Match HUD", () => {
     expect(screen.getByRole("button", { name: /Play Without Room/i })).toBeInTheDocument();
   });
 
-  it("lets user play AI Battle Royale directly without requiring a room", async () => {
+  it("lets user toggle between Solo and Squad inside the combined selector", async () => {
     localStorage.clear();
     render(<App />);
 
-    fireEvent.click(screen.getByRole("button", { name: /AI Battle Royale/i }));
-    fireEvent.click(screen.getByRole("button", { name: /Play AI Battle Royale/i }));
-    expect(await screen.findByTestId("arena-3d-world")).toHaveAttribute("data-mode", "battle-royale");
+    fireEvent.click(screen.getByRole("button", { name: /^Squad$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Play Squad Mode/i }));
+    expect(await screen.findByTestId("arena-3d-world")).toHaveAttribute("data-mode", "squad");
   });
 });
