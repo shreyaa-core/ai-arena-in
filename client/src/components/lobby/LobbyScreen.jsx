@@ -12,12 +12,16 @@ import {
   GraduationCap,
   Home,
   Keyboard,
+  Moon,
   Play,
   Plus,
   Settings,
   Shield,
   Sliders,
   Star,
+  Sun,
+  Sunrise,
+  Sunset,
   Target,
   Trophy,
   Users,
@@ -136,6 +140,7 @@ export function LobbyScreen() {
           <LobbyScene3D
             loadout={loadout}
             houseState={houseState}
+            timeOfDay={settings.timeOfDay || "evening"}
             graphicsPreset={settings.graphicsPreset}
             controlsEnabled={!activeMenu}
             lobbyActionsRef={lobbyActionsRef}
@@ -497,7 +502,36 @@ export function LobbyScreen() {
             <span><kbd className="border border-white/25 px-1 text-white">Space</kbd> Jump</span>
           </div>
 
-          <div className="flex items-center gap-1.5 whitespace-nowrap text-[#CBD5E1]">
+          <div className="flex items-center gap-2.5 whitespace-nowrap">
+            <div
+              className="flex items-center border border-white/15 bg-black/30 p-0.5"
+              role="group"
+              aria-label="Lobby Time of Day"
+            >
+              {[
+                { id: "morning", label: "Morning", icon: Sunrise },
+                { id: "day", label: "Day", icon: Sun },
+                { id: "evening", label: "Evening", icon: Sunset },
+                { id: "night", label: "Night", icon: Moon },
+              ].map((m) => {
+                const Icon = m.icon;
+                const active = (settings.timeOfDay || "evening") === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    title={`${m.label} Sky`}
+                    aria-label={`${m.label} Sky`}
+                    onClick={() => { playClick(); updateSettings({ timeOfDay: m.id }); }}
+                    className={`flex h-5 w-5 items-center justify-center transition-colors ${
+                      active ? "bg-[#F2A900] text-[#0B0E14]" : "text-[#94A3B8] hover:text-white"
+                    }`}
+                  >
+                    <Icon className="h-3 w-3" />
+                  </button>
+                );
+              })}
+            </div>
             <Users className="h-3.5 w-3.5 text-[#F2A900]" />
             <span>1,248 Players Online</span>
           </div>

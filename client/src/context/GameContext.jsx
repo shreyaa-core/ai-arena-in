@@ -39,6 +39,7 @@ const DEFAULT_SETTINGS = {
   reducedMotion: false,
   showFps: false,
   touchControls: "auto",
+  timeOfDay: "evening",
   keybindings: {
     forward: "KeyW",
     backward: "KeyS",

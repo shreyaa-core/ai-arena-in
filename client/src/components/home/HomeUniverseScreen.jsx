@@ -11,6 +11,10 @@ import {
   Gift,
   Hammer,
   Layers,
+  Moon,
+  Sun,
+  Sunrise,
+  Sunset,
   Trash2,
   Vault,
   X,
@@ -29,7 +33,7 @@ import { useGame } from "../../context/GameContext.jsx";
 import { CharacterModel } from "../../game3d/CharacterModel.jsx";
 import { BuildBlockMesh, HouseModel3D } from "../../game3d/HouseModel3D.jsx";
 import { getGrassMeadowTexture, getTerrainBumpTexture } from "../../game3d/textures3d.js";
-import { RealisticSky } from "../../game3d/RealisticSky.jsx";
+import { RealisticSky, resolveTimeOfDay } from "../../game3d/RealisticSky.jsx";
 
 const _camFwd = new THREE.Vector3();
 const _camRight = new THREE.Vector3();
@@ -137,7 +141,8 @@ function HomePlayerAvatar({ loadout, orbitRef, keysRef }) {
 /**
  * Peaceful sunlit valley surrounding the player's build plot.
  */
-function HomeWorldTerrain() {
+function HomeWorldTerrain({ timeOfDay = "day" }) {
+  const sky = resolveTimeOfDay(timeOfDay);
   const meadowTex = useMemo(() => getGrassMeadowTexture(28, 28), []);
   const bumpTex = useMemo(() => getTerrainBumpTexture(28, 28), []);
 
@@ -160,14 +165,14 @@ function HomeWorldTerrain() {
 
   return (
     <>
-      <color attach="background" args={["#6CB4F5"]} />
-      <fog attach="fog" args={["#CFE5FA", 32, 105]} />
-      <RealisticSky preset="day" />
+      <color attach="background" args={[sky.bg]} />
+      <fog attach="fog" args={[sky.fogColor, sky.fogNear, sky.fogFar]} />
+      <RealisticSky preset={sky.id} />
 
-      <ambientLight intensity={0.58} color="#F8FAFC" />
-      <hemisphereLight args={["#BAE6FD", "#3B5E2A", 0.72]} />
-      <directionalLight position={[22, 26, 16]} intensity={2.2} castShadow shadow-mapSize={[1024, 1024]} color="#FFF3D6" />
-      <directionalLight position={[-18, 14, -14]} intensity={0.75} color="#BFDBFE" />
+      <ambientLight intensity={sky.ambient} color={sky.ambientColor} />
+      <hemisphereLight args={[sky.hemiTop, sky.hemiBottom, sky.hemiIntensity]} />
+      <directionalLight position={sky.keyPos} intensity={sky.keyIntensity} castShadow shadow-mapSize={[1024, 1024]} color={sky.keyColor} />
+      <directionalLight position={[-18, 14, -14]} intensity={sky.fillIntensity} color={sky.fillColor} />
 
       {/* Main Grass Valley */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
@@ -276,6 +281,8 @@ function LiveBuildGrid({ level, onHoverCell, onPlaceCell }) {
 export function HomeUniverseScreen() {
   const {
     setScreen,
+    settings,
+    updateSettings,
     profile,
     bankedCoins,
     dailyClaimedToday,
@@ -300,6 +307,7 @@ export function HomeUniverseScreen() {
   const [selectedColor, setSelectedColor] = useState("#B4533A");
   const [level, setLevel] = useState(0);
   const [hoverCell, setHoverCell] = useState(null);
+  const timeOfDay = settings.timeOfDay || "day";
 
   const totalCoins = profile.credits + bankedCoins;
   const activePiece = getBuildPiece(selectedPieceId);
@@ -374,7 +382,7 @@ export function HomeUniverseScreen() {
       <Canvas shadows dpr={[1, 1.5]}>
         <PerspectiveCamera makeDefault position={[8.5, 6.2, 14.5]} fov={46} />
         <Suspense fallback={null}>
-          <HomeWorldTerrain />
+          <HomeWorldTerrain timeOfDay={timeOfDay} />
           <HouseModel3D
             houseState={houseState}
             onBlockClick={buildMode ? handleBlockClick : undefined}
@@ -432,7 +440,41 @@ export function HomeUniverseScreen() {
           </div>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-2">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+          {/* Time of Day Mode Switcher: Morning / Day / Evening / Night */}
+          <div
+            className="flex items-center border border-white/20 bg-[#0E141E]/88 p-0.5 backdrop-blur-md"
+            role="group"
+            aria-label="Time of Day Mode"
+          >
+            {[
+              { id: "morning", label: "Morning", icon: Sunrise },
+              { id: "day", label: "Day", icon: Sun },
+              { id: "evening", label: "Evening", icon: Sunset },
+              { id: "night", label: "Night", icon: Moon },
+            ].map((m) => {
+              const Icon = m.icon;
+              const active = timeOfDay === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  title={m.label}
+                  aria-label={`${m.label} Mode`}
+                  onClick={() => updateSettings({ timeOfDay: m.id })}
+                  className={`flex items-center gap-1 px-2 py-1 font-mono text-[9px] font-bold uppercase transition-colors ${
+                    active
+                      ? "bg-[#F2A900] text-[#0B0E14]"
+                      : "text-[#CBD5E1] hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-3 w-3" />
+                  <span className="hidden md:inline">{m.label === "Evening" ? "Eve" : m.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
           {/* Coin Balance */}
           <button
             type="button"

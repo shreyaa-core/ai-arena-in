@@ -7,7 +7,7 @@ import { CharacterModel } from "./CharacterModel.jsx";
 import { ModKitProp } from "./ModKitAssets.jsx";
 import { ShooterAssetProp } from "./ShooterLibAssets.jsx";
 import { HouseModel3D } from "./HouseModel3D.jsx";
-import { RealisticSky } from "./RealisticSky.jsx";
+import { RealisticSky, resolveTimeOfDay } from "./RealisticSky.jsx";
 import {
   getArenaBillboardTexture,
   getAsphaltTexture,
@@ -427,8 +427,9 @@ function LobbyGrassField() {
   return <instancedMesh ref={meshRef} args={[bladeGeo, bladeMat, count]} receiveShadow />;
 }
 
-function AlleyLandingStage({ loadout, houseState, keysRef, triggerRef, sprintToggleRef, lobbyTouchRef, orbitRef }) {
+function AlleyLandingStage({ loadout, houseState, timeOfDay = "evening", keysRef, triggerRef, sprintToggleRef, lobbyTouchRef, orbitRef }) {
   const outfit = outfitById(loadout.outfitId);
+  const sky = resolveTimeOfDay(timeOfDay);
 
   const brickTex = useMemo(() => getBrickTexture(6, 2), []);
   const asphaltTex = useMemo(() => getAsphaltTexture(2, 12), []);
@@ -440,19 +441,19 @@ function AlleyLandingStage({ loadout, houseState, keysRef, triggerRef, sprintTog
 
   return (
     <>
-      {/* PUBG-Style Golden-Hour Dusk Tactical Courtyard Lighting & Sky */}
-      <color attach="background" args={["#4A6B8E"]} />
-      <fog attach="fog" args={["#D49A6E", 26, 92]} />
-      <RealisticSky preset="dusk" />
+      {/* Time-of-Day Dynamic Sky & Lighting */}
+      <color attach="background" args={[sky.bg]} />
+      <fog attach="fog" args={[sky.fogColor, sky.fogNear, sky.fogFar]} />
+      <RealisticSky preset={sky.id} />
 
-      {/* Dramatic Rim-Lit Hero Lighting (Warm Golden Key + Cool Steel Fill) */}
-      <ambientLight intensity={0.44} color="#D8C9B8" />
-      <hemisphereLight args={["#A8C4E0", "#2C261F", 0.65]} />
-      <directionalLight position={[-18, 16, -18]} intensity={2.4} castShadow shadow-mapSize={[1024, 1024]} color="#FFC987" />
-      <directionalLight position={[14, 18, 16]} intensity={1.35} color="#B8D4F2" />
-      <spotLight position={[1.8, 5.2, 5.2]} intensity={3.2} angle={0.55} penumbra={0.68} color="#FFF1D0" />
-      <pointLight position={[-4.5, 4.5, -7.8]} intensity={6} distance={14} decay={2} color="#FBBF24" />
-      <pointLight position={[4.5, 4.5, -7.8]} intensity={6} distance={14} decay={2} color="#FBBF24" />
+      {/* Dramatic Rim-Lit Hero Lighting */}
+      <ambientLight intensity={sky.ambient} color={sky.ambientColor} />
+      <hemisphereLight args={[sky.hemiTop, sky.hemiBottom, sky.hemiIntensity]} />
+      <directionalLight position={sky.keyPos} intensity={sky.keyIntensity} castShadow shadow-mapSize={[1024, 1024]} color={sky.keyColor} />
+      <directionalLight position={[14, 18, 16]} intensity={sky.fillIntensity} color={sky.fillColor} />
+      <spotLight position={[1.8, 5.2, 5.2]} intensity={sky.id === "night" ? 4.4 : 3.2} angle={0.55} penumbra={0.68} color="#FFF1D0" />
+      <pointLight position={[-4.5, 4.5, -7.8]} intensity={sky.id === "night" ? 11 : 6} distance={16} decay={2} color="#FBBF24" />
+      <pointLight position={[4.5, 4.5, -7.8]} intensity={sky.id === "night" ? 11 : 6} distance={16} decay={2} color="#FBBF24" />
 
       {/* Cracked Asphalt Street Alley */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -10]} receiveShadow>
@@ -659,6 +660,7 @@ function AlleyLandingStage({ loadout, houseState, keysRef, triggerRef, sprintTog
 export const LobbyScene3D = memo(function LobbyScene3D({
   loadout,
   houseState = null,
+  timeOfDay = "evening",
   graphicsPreset = "high",
   controlsEnabled = true,
   lobbyActionsRef = null,
@@ -752,6 +754,7 @@ export const LobbyScene3D = memo(function LobbyScene3D({
           <AlleyLandingStage
             loadout={loadout}
             houseState={houseState}
+            timeOfDay={timeOfDay}
             keysRef={keysRef}
             triggerRef={triggerRef}
             sprintToggleRef={sprintToggleRef}
