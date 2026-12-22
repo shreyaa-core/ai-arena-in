@@ -368,13 +368,13 @@ export const TouchLobbyOverlay = memo(function TouchLobbyOverlay({
     <div
       data-testid="touch-lobby-controls"
       data-touch-control="true"
-      className="pointer-events-none fixed bottom-12 left-1/2 z-20 flex w-full max-w-[540px] -translate-x-1/2 items-end justify-between px-4 sm:bottom-14 sm:max-w-[520px] sm:px-6 [@media(max-height:480px)]:bottom-9"
+      className="pointer-events-none fixed bottom-11 left-1/2 z-20 flex w-full max-w-[560px] -translate-x-1/2 items-end justify-between px-4 sm:bottom-12 sm:max-w-[600px] sm:px-6 [@media(max-height:480px)]:bottom-9"
     >
       {/* Left Thumbstick in open center-left courtyard */}
       <div className="pointer-events-auto">
         <TouchMoveJoystick
           onMove={onMove}
-          className="h-[104px] w-[104px] sm:h-[116px] sm:w-[116px]"
+          className="h-[88px] w-[88px] sm:h-[96px] sm:w-[96px]"
         />
       </div>
 

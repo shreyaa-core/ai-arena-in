@@ -20,10 +20,10 @@ import {
 } from "./textures3d.js";
 
 const HERO_PATROL_ROUTE = [
-  { x: -0.45, z: 0.2, pauseRotY: 0.28, holdSec: 1.8, action: "inspect", moveAnim: "run", moveSpeed: 2.25 },
-  { x: 0.85, z: -0.65, pauseRotY: -0.32, holdSec: 2.8, action: "reload", moveAnim: "run", moveSpeed: 2.25 },
-  { x: -0.15, z: -1.1, pauseRotY: 0.15, holdSec: 3.0, action: "inspect" },
-  { x: -1.15, z: -0.15, pauseRotY: 0.45, holdSec: 2.6, action: "idle", moveAnim: "run", moveSpeed: 2.15 },
+  { x: 0.0, z: -0.3, pauseRotY: 0.14, holdSec: 3.4, action: "inspect" },
+  { x: 0.32, z: -0.45, pauseRotY: -0.22, holdSec: 3.2, action: "reload", moveAnim: "walk", moveSpeed: 1.05 },
+  { x: 0.0, z: -0.3, pauseRotY: 0.0, holdSec: 3.6, action: "idle", moveAnim: "walk", moveSpeed: 1.05 },
+  { x: -0.32, z: -0.25, pauseRotY: 0.25, holdSec: 3.0, action: "inspect", moveAnim: "walk", moveSpeed: 1.05 },
 ];
 
 const _camFwd = new THREE.Vector3();
@@ -262,8 +262,8 @@ function LobbyPatrolOperator({
       // Smooth cinematic FOV & camera target transitions between Lobby, Customize, and Menus
       const isCustomize = activeMenu === "customize";
       const targetFov = isCustomize ? 36 : activeMenu ? 42 : 44;
-      const targetX = isCustomize ? s.x : activeMenu ? 0.35 : -0.25;
-      const targetY = isCustomize ? 1.18 : 0.92;
+      const targetX = isCustomize ? s.x : activeMenu ? 0.15 : 0.0;
+      const targetY = isCustomize ? 1.18 : 0.94;
       const targetZ = isCustomize ? s.z : -0.3;
       if (Math.abs(camera.fov - targetFov) > 0.08) {
         camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-5 * dt));
@@ -784,7 +784,7 @@ export const LobbyScene3D = memo(function LobbyScene3D({
           toneMappingExposure: 1.16,
         }}
       >
-        <PerspectiveCamera makeDefault position={[0.25, 1.38, 4.55]} fov={44} />
+        <PerspectiveCamera makeDefault position={[0.0, 1.38, 4.7]} fov={44} />
         <Suspense fallback={null}>
           <AlleyLandingStage
             loadout={loadout}
@@ -809,7 +809,7 @@ export const LobbyScene3D = memo(function LobbyScene3D({
           maxDistance={12.5}
           minPolarAngle={Math.PI * 0.22}
           maxPolarAngle={Math.PI * 0.52}
-          target={[-0.25, 0.92, -0.3]}
+          target={[0.0, 0.94, -0.3]}
         />
       </Canvas>
     </div>

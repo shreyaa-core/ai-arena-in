@@ -98,7 +98,15 @@ export function LobbyScreen() {
   const [showAlerts, setShowAlerts] = useState(false);
   const touchEnabled = useIsTouchEnabled(settings.touchControls);
 
-  const currentMode = GAME_MODES.find((m) => m.id === selectedMode) || GAME_MODES[0];
+  const shortPlayLabel =
+    selectedMode === "training-ground"
+      ? "Play Training"
+      : selectedMode === "mission"
+        ? "Play Mission"
+        : selectedMode === "squad"
+          ? "Play Squad Mode"
+          : "Play Solo Survival";
+  const levelXp = (Number(profile.xp) || 0) % 100;
   const activeOp =
     CHARACTER_ARCHETYPES.find((c) => c.id === loadout.characterArchetype) || CHARACTER_ARCHETYPES[0];
   const weapon = weaponById(loadout.primaryWeaponId);
@@ -420,9 +428,9 @@ export function LobbyScreen() {
               <button
                 type="button"
                 onClick={handlePlay}
-                className="lobby-skew-cta lobby-cta-shadow flex h-12 flex-1 items-center justify-center gap-2 bg-gradient-to-r from-[#F2A900] to-[#FFCA2C] px-5 font-display text-sm font-black uppercase tracking-[0.12em] text-[#0B0E14] transition-transform hover:scale-[1.015] active:scale-[0.99]"
+                className="lobby-skew-cta lobby-cta-shadow flex h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap bg-gradient-to-r from-[#F2A900] to-[#FFCA2C] px-4 font-display text-sm font-black uppercase tracking-[0.1em] text-[#0B0E14] transition-transform hover:scale-[1.015] active:scale-[0.99]"
               >
-                <Play className="h-4 w-4 fill-current" /> Play {currentMode.label}
+                <Play className="h-4 w-4 shrink-0 fill-current" /> {shortPlayLabel}
               </button>
               <button
                 type="button"
@@ -474,10 +482,10 @@ export function LobbyScreen() {
                   <div className="font-mono text-[10px] text-emerald-400">Online</div>
                   <div className="mt-1 flex items-center justify-between font-mono text-[9px] text-[#CBD5E1]">
                     <span>Lv. {profile.level}</span>
-                    <span>{profile.xp || 0} / 100 XP</span>
+                    <span>{levelXp} / 100 XP</span>
                   </div>
                   <div className="mt-0.5 h-1 w-full bg-white/15">
-                    <div className="h-full bg-[#F2A900]" style={{ width: `${Math.min(100, profile.xp || 0)}%` }} />
+                    <div className="h-full bg-[#F2A900]" style={{ width: `${levelXp}%` }} />
                   </div>
                 </div>
               </div>
