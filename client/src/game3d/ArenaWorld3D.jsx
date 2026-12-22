@@ -93,6 +93,37 @@ const _fwd = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _moveDir = new THREE.Vector3();
 
+function createInitialVehicles() {
+  return [
+    {
+      id: "veh-suv",
+      name: "Tactical SUV",
+      model: "q-cars-suv",
+      fitSize: 4.35,
+      x: 5.2,
+      y: 0,
+      z: 12.0,
+      rotY: Math.PI,
+      speed: 0,
+      maxSpeed: 13.5,
+      boostSpeed: 19.5,
+    },
+    {
+      id: "veh-sports",
+      name: "Sports Interceptor",
+      model: "q-cars-sportscar",
+      fitSize: 4.25,
+      x: -11.5,
+      y: 0,
+      z: -4.0,
+      rotY: Math.PI * 0.45,
+      speed: 0,
+      maxSpeed: 16.5,
+      boostSpeed: 23.0,
+    },
+  ];
+}
+
 function WeatherParticles({ enabled }) {
   const count = 96;
   const meshRef = useRef(null);
@@ -271,6 +302,9 @@ function ArenaSimulation({
 
   const enemiesRef = useRef(createInitialEnemies(mode));
   const enemyGroupRefs = useRef({});
+  const vehiclesRef = useRef(createInitialVehicles());
+  const vehicleGroupRefs = useRef({});
+  const drivingVehicleIdRef = useRef(null);
   const [enemyRenderList, setEnemyRenderList] = useState(() => enemiesRef.current);
   const lootRef = useRef(createInitialWorldLoot());
   const [lootRenderList, setLootRenderList] = useState(() => lootRef.current);
@@ -895,6 +929,35 @@ function ArenaSimulation({
       return;
     }
 
+    // Enter / Exit driveable playground car with [E]
+    if (drivingVehicleIdRef.current) {
+      const car = vehiclesRef.current.find((v) => v.id === drivingVehicleIdRef.current);
+      drivingVehicleIdRef.current = null;
+      if (car && rigidRef.current) {
+        car.speed = 0;
+        const sideX = Math.cos(car.rotY);
+        const sideZ = -Math.sin(car.rotY);
+        const exitX = THREE.MathUtils.clamp(car.x - sideX * 2.15, -74, 74);
+        const exitZ = THREE.MathUtils.clamp(car.z - sideZ * 2.15, -74, 74);
+        const exitY = sampleArenaGroundY(exitX, exitZ) + 0.1;
+        rigidRef.current.setTranslation({ x: exitX, y: exitY, z: exitZ }, true);
+        rigidRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        if (playerVisualRef.current) playerVisualRef.current.visible = true;
+        gs.lastLootBanner = { text: `EXITED ${car.name.toUpperCase()}`, at: performance.now() };
+      }
+      gs.hudTimer = 0;
+      return;
+    }
+    const nearCar = vehiclesRef.current.find((v) => Math.hypot(p.x - v.x, p.z - v.z) < 4.5);
+    if (nearCar) {
+      drivingVehicleIdRef.current = nearCar.id;
+      yawRef.current = nearCar.rotY + Math.PI;
+      if (playerVisualRef.current) playerVisualRef.current.visible = false;
+      gs.lastLootBanner = { text: `DRIVING ${nearCar.name.toUpperCase()} · [WASD] STEER · [SHIFT] BOOST · [E] EXIT`, at: performance.now() };
+      gs.hudTimer = 0;
+      return;
+    }
+
     const nearest = findNearestTask(p);
     if (nearest) {
       gs.interactUntil = performance.now() + 550;
@@ -1126,6 +1189,115 @@ function ArenaSimulation({
     }
 
     const moveSpeed = isCrouch ? 3.4 : isSprint ? 9.2 : isScopedNow ? 4.2 : 6.1;
+
+    // Driveable Vehicle Mode (smooth steering, acceleration, boost & bridge driving!)
+    if (drivingVehicleIdRef.current) {
+      const car = vehiclesRef.current.find((v) => v.id === drivingVehicleIdRef.current);
+      if (car) {
+        const throttle =
+          (k[settings.keybindings?.forward || "KeyW"] || k.ArrowUp ? 1 : 0) -
+          (k[settings.keybindings?.backward || "KeyS"] || k.ArrowDown ? 1 : 0) +
+          (touchIn.moveY || 0);
+        const steer =
+          (k[settings.keybindings?.left || "KeyA"] || k.ArrowLeft ? 1 : 0) -
+          (k[settings.keybindings?.right || "KeyD"] || k.ArrowRight ? 1 : 0) -
+          (touchIn.moveX || 0);
+        const boosting = Boolean(k.ShiftLeft || k.ShiftRight);
+        const topSpd = boosting ? car.boostSpeed : car.maxSpeed;
+        const targetSpd = throttle > 0.05 ? topSpd * Math.min(1, throttle) : throttle < -0.05 ? -topSpd * 0.45 * Math.min(1, -throttle) : 0;
+        const accelRate = Math.abs(throttle) > 0.05 ? 4.8 : 3.2;
+        car.speed += (targetSpd - car.speed) * (1 - Math.exp(-accelRate * dt));
+        if (Math.abs(car.speed) < 0.08 && Math.abs(throttle) < 0.05) car.speed = 0;
+
+        if (Math.abs(car.speed) > 0.35 && Math.abs(steer) > 0.05) {
+          const dirSign = car.speed >= 0 ? 1 : -1;
+          const turnRate = 1.95 * Math.min(1, Math.abs(car.speed) / 4.5);
+          car.rotY += steer * turnRate * dirSign * dt;
+        }
+
+        const fwdX = Math.sin(car.rotY);
+        const fwdZ = Math.cos(car.rotY);
+        car.x = THREE.MathUtils.clamp(car.x + fwdX * car.speed * dt, -76, 76);
+        car.z = THREE.MathUtils.clamp(car.z + fwdZ * car.speed * dt, -76, 76);
+        car.y = sampleArenaGroundY(car.x, car.z);
+
+        const carGrp = vehicleGroupRefs.current[car.id];
+        if (carGrp) {
+          carGrp.position.set(car.x, car.y, car.z);
+          carGrp.rotation.y = car.rotY;
+        }
+        rigidRef.current.setTranslation({ x: car.x, y: car.y + 0.85, z: car.z }, true);
+        rigidRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        if (playerVisualRef.current) playerVisualRef.current.visible = false;
+
+        // Smooth chase camera trailing behind the car
+        const chaseDist = boosting ? 8.6 : 7.6;
+        const chaseHeight = 3.55;
+        _targetCamPos.set(car.x - fwdX * chaseDist, car.y + chaseHeight, car.z - fwdZ * chaseDist);
+        _lookTarget.set(car.x + fwdX * 3.5, car.y + 1.15, car.z + fwdZ * 3.5);
+        camera.position.lerp(_targetCamPos, 1 - Math.exp(-7 * dt));
+        camera.lookAt(_lookTarget);
+
+        const targetFov = boosting && Math.abs(car.speed) > 4 ? 72 : 62;
+        if (Math.abs(camera.fov - targetFov) > 0.1) {
+          camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-6 * dt));
+          camera.updateProjectionMatrix();
+        }
+        yawRef.current = car.rotY + Math.PI;
+
+        gs.hudTimer -= dt;
+        if (gs.hudTimer <= 0) {
+          gs.hudTimer = 0.12;
+          onHudUpdate({
+            hp: gs.hp,
+            maxHp: gs.maxHp,
+            shield: gs.shield,
+            maxShield: gs.maxShield,
+            mag: gs.mag,
+            reserve: gs.reserve,
+            reloading: false,
+            kills: gs.kills,
+            aliveCount: enemiesRef.current.filter((e) => e.alive).length + 1,
+            playerPos: { x: car.x, y: car.y, z: car.z },
+            headingRad: yawRef.current,
+            activeVehicle: { name: car.name, speedKmh: Math.round(Math.abs(car.speed) * 4.2) },
+            nearestVehicle: null,
+            nearestTask: null,
+            nearestWeaponLoot: null,
+            nearTreasure: false,
+            treasure: {
+              x: TREASURE_CONFIG.x,
+              z: TREASURE_CONFIG.z,
+              unlocked: gs.kills >= treasureKillsRequired,
+              kills: gs.kills,
+              requiredKills: treasureKillsRequired,
+            },
+            lootItems: lootRef.current
+              .filter((l) => l.active)
+              .map((l) => ({ id: l.id, kind: l.kind, x: l.x, z: l.z, label: l.label })),
+            enemies: enemiesRef.current.map((e) => ({ id: e.id, x: e.x, z: e.z, alive: e.alive })),
+            zoneRadius: Math.round(gs.zoneRadius),
+            zoneShrinking: mode !== "training-ground",
+            measuredFps: gs.measuredFps,
+            activeWeaponId: gs.activeWeaponId,
+            activeSlot: activeSlotIdx,
+            weaponSlots: arsenalIds.map((id, idx) => {
+              const def = weaponById(id);
+              const am = ammoByWeaponRef.current[id] || { mag: def.magSize, reserve: def.reserveMax };
+              return { id, slot: idx + 1, name: def.name, kind: def.kind, mag: am.mag, reserve: am.reserve };
+            }),
+            activeScopeId: activeScopeIdRef.current,
+            scoped: false,
+            sprintToggled: false,
+            crouching: false,
+            unlockedCount: unlockedTaskIds.length,
+            totalTasks: CHALLENGE_TASKS.length,
+            lootBanner: `DRIVING ${car.name.toUpperCase()} · ${Math.round(Math.abs(car.speed) * 4.2)} KM/H · [E] EXIT`,
+          });
+        }
+        return;
+      }
+    }
 
     const curVel = curVelPre;
     let targetVx = 0;
@@ -1409,6 +1581,11 @@ function ArenaSimulation({
         headingRad: yawRef.current,
         nearestTask: nearTask,
         nearestWeaponLoot: nearWeaponLoot,
+        activeVehicle: null,
+        nearestVehicle: (() => {
+          const nc = vehiclesRef.current.find((v) => Math.hypot(pos.x - v.x, pos.z - v.z) < 4.5);
+          return nc ? { id: nc.id, name: nc.name } : null;
+        })(),
         nearTreasure,
         treasure: {
           x: TREASURE_CONFIG.x,
@@ -1495,6 +1672,21 @@ function ArenaSimulation({
       >
         <CapsuleCollider args={[0.55, 0.35]} position={[0, 0.9, 0]} friction={0} restitution={0} />
       </RigidBody>
+
+      {/* Driveable Playground Vehicles ([E] Enter / Exit, [WASD] Drive, [Shift] Boost) */}
+      {vehiclesRef.current.map((car) => (
+        <group
+          key={car.id}
+          ref={(el) => {
+            if (el) vehicleGroupRefs.current[car.id] = el;
+            else delete vehicleGroupRefs.current[car.id];
+          }}
+          position={[car.x, car.y, car.z]}
+          rotation={[0, car.rotY, 0]}
+        >
+          <ShooterAssetProp name={car.model} fitSize={car.fitSize} />
+        </group>
+      ))}
 
       {/* Player Real Rigged 3D Human Character */}
       <group ref={playerVisualRef} position={initialSpawn}>

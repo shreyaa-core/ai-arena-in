@@ -462,7 +462,21 @@ export function GameHud3D({
               : `Treasure Locked — Defeat ${Math.max(0, (hud.treasure?.requiredKills ?? 3) - hud.kills)} More Opponent(s)`}
           </button>
         )}
-        {!hud.nearTreasure && hud.nearestWeaponLoot && !paused && (
+        {hud.activeVehicle && !paused && (
+          <div className="pointer-events-auto mt-10 border border-[#F2A900] bg-[#0B1018]/92 px-4 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#FDE68A] shadow-lg">
+            {hud.activeVehicle.name} · {hud.activeVehicle.speedKmh} KM/H · [W/A/S/D] Steer · [Shift] Boost · [E] Exit
+          </div>
+        )}
+        {!hud.activeVehicle && !hud.nearTreasure && !hud.nearestWeaponLoot && hud.nearestVehicle && !paused && (
+          <button
+            type="button"
+            onClick={onInteractOrClaim}
+            className="pointer-events-auto mt-10 border border-[#38BDF8] bg-[#0B1422]/92 px-4 py-1.5 font-mono text-xs font-bold uppercase tracking-wider text-[#BAE6FD] shadow-lg hover:bg-[#1E3A5F]"
+          >
+            [E] Drive {hud.nearestVehicle.name}
+          </button>
+        )}
+        {!hud.activeVehicle && !hud.nearTreasure && hud.nearestWeaponLoot && !paused && (
           <button
             type="button"
             onClick={onInteractOrClaim}
