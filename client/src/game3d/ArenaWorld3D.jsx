@@ -1230,6 +1230,70 @@ function ArenaSimulation({
         rigidRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
         if (playerVisualRef.current) playerVisualRef.current.visible = false;
 
+        // Roadkill / ramming collisions against living hostiles when moving fast enough
+        const absCarSpd = Math.abs(car.speed);
+        if (absCarSpd > 3.2) {
+          let rammedAny = false;
+          for (const en of enemiesRef.current) {
+            if (!en.alive) continue;
+            const dx = en.x - car.x;
+            const dz = en.z - car.z;
+            const dist = Math.hypot(dx, dz);
+            if (dist < 2.35 && now > (en.lastRamAt || 0) + 550) {
+              en.lastRamAt = now;
+              rammedAny = true;
+              const dmg = absCarSpd >= 6.5 ? 100 : 65;
+              en.hp = Math.max(0, en.hp - dmg);
+              en.hitFlashUntil = now + 260;
+              // Knock enemy away from bumper
+              const nx = dist > 0.01 ? dx / dist : fwdX;
+              const nz = dist > 0.01 ? dz / dist : fwdZ;
+              en.x = THREE.MathUtils.clamp(en.x + nx * 2.2, -74, 74);
+              en.z = THREE.MathUtils.clamp(en.z + nz * 2.2, -74, 74);
+              en.y = sampleArenaGroundY(en.x, en.z);
+              const eGrp = enemyGroupRefs.current[en.id];
+              if (eGrp) eGrp.position.set(en.x, en.y, en.z);
+
+              const killedByCar = en.hp <= 0;
+              en.animState = killedByCar ? "defeat" : "hit";
+              setImpactVfx((prev) => [
+                ...prev.slice(-10),
+                {
+                  id: `ram-${now}-${en.id}`,
+                  x: en.x,
+                  y: en.y + (killedByCar ? 0.2 : 1.15),
+                  z: en.z,
+                  kind: killedByCar ? "kill" : "hit",
+                  seed: Math.random() * 10,
+                },
+              ]);
+              if (killedByCar) {
+                en.alive = false;
+                gs.kills += 1;
+                gs.reserve += 12;
+                if (ammoByWeaponRef.current[gs.activeWeaponId]) {
+                  ammoByWeaponRef.current[gs.activeWeaponId].reserve = gs.reserve;
+                }
+                spawnDropForKilledEnemy(en, now);
+                gs.lastLootBanner = {
+                  text:
+                    gs.kills === treasureKillsRequired
+                      ? "ROADKILL! TREASURE UNLOCKED AT NORTH PLAZA [E]"
+                      : `ROADKILL! ELIMINATED ${en.name.toUpperCase()} (+12 AMMO)`,
+                  at: now,
+                };
+                if (gs.kills === treasureKillsRequired) setTreasureUnlockedVisual(true);
+              }
+              playHitmarker();
+              onHitEnemy?.();
+            }
+          }
+          if (rammedAny) {
+            setEnemyRenderList([...enemiesRef.current]);
+            gs.hudTimer = 0;
+          }
+        }
+
         // Smooth chase camera trailing behind the car
         const chaseDist = boosting ? 8.6 : 7.6;
         const chaseHeight = 3.55;
