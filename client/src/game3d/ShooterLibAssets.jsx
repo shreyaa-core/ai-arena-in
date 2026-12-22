@@ -132,6 +132,57 @@ const WEAPON_KIND_GLB = {
   pistol: "q-guns50-pistol-1",
 };
 
+/**
+ * Weapon-specific 3D grip, scale, muzzle offset, and preview turntable sizes
+ * calibrated for Touhid-HZ/shooter-asset-library GLB weapon models.
+ */
+export const WEAPON_GRIP_CONFIG = {
+  rifle: {
+    fitSize: 0.92,
+    offsetRatio: [0, -0.02, -0.18],
+    handOffsetY: 0.01,
+    handOffsetZ: -0.24,
+    muzzleZ: -0.68,
+    previewSize: 2.15,
+  },
+  marksman: {
+    fitSize: 1.14,
+    offsetRatio: [0, -0.015, -0.16],
+    handOffsetY: 0.01,
+    handOffsetZ: -0.26,
+    muzzleZ: -0.82,
+    previewSize: 2.45,
+  },
+  shotgun: {
+    fitSize: 0.96,
+    offsetRatio: [0, -0.02, -0.17],
+    handOffsetY: 0.01,
+    handOffsetZ: -0.24,
+    muzzleZ: -0.7,
+    previewSize: 2.2,
+  },
+  smg: {
+    fitSize: 0.62,
+    offsetRatio: [0, -0.02, -0.16],
+    handOffsetY: 0.01,
+    handOffsetZ: -0.19,
+    muzzleZ: -0.52,
+    previewSize: 1.85,
+  },
+  pistol: {
+    fitSize: 0.34,
+    offsetRatio: [0, -0.02, -0.1],
+    handOffsetY: 0.015,
+    handOffsetZ: -0.12,
+    muzzleZ: -0.34,
+    previewSize: 1.35,
+  },
+};
+
+export function weaponGripForKind(kind) {
+  return WEAPON_GRIP_CONFIG[kind] || WEAPON_GRIP_CONFIG.rifle;
+}
+
 export function weaponGlbForKind(kind) {
   return WEAPON_KIND_GLB[kind] || WEAPON_KIND_GLB.rifle;
 }

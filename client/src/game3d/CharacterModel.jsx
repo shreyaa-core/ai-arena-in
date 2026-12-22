@@ -4,7 +4,7 @@ import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { HAIR_STYLES, HOSTILE_MODEL_URL, archetypeById, weaponById } from "../data/armory.js";
-import { ShooterAssetProp, weaponGlbForKind } from "./ShooterLibAssets.jsx";
+import { ShooterAssetProp, weaponGlbForKind, weaponGripForKind } from "./ShooterLibAssets.jsx";
 
 const OUTFIT_PARTS = {
   original: ["Outfit_original", "Skin_original"],
@@ -996,25 +996,18 @@ const CharacterModelInner = memo(function CharacterModelInner({
       </group>
 
       {/* Real 3D Tactical Firearm aligned cleanly from Right Grip toward Left Hand / Aim */}
-      <group ref={weaponMeshRef}>
-        <group position={[0, 0.01, -weapon.length * 0.24]} rotation={[0, 0, 0]}>
-          <ShooterAssetProp
-            name={weaponGlbForKind(weapon.kind)}
-            innerRotation={[0, Math.PI / 2, 0]}
-            fitSize={
-              weapon.kind === "pistol"
-                ? 0.34
-                : weapon.kind === "smg"
-                  ? 0.62
-                  : weapon.kind === "marksman"
-                    ? 1.14
-                    : weapon.kind === "shotgun"
-                      ? 0.96
-                      : 0.92
-            }
-            centerAll
-            offsetRatio={[0, -0.02, weapon.kind === "pistol" ? -0.1 : -0.18]}
-          />
+      {(() => {
+        const grip = weaponGripForKind(weapon.kind);
+        return (
+          <group ref={weaponMeshRef}>
+            <group position={[0, grip.handOffsetY, -weapon.length * 0.24]} rotation={[0, 0, 0]}>
+              <ShooterAssetProp
+                name={weaponGlbForKind(weapon.kind)}
+                innerRotation={[0, Math.PI / 2, 0]}
+                fitSize={grip.fitSize}
+                centerAll
+                offsetRatio={grip.offsetRatio}
+              />
           {weapon.kind === "pistol" ? null : scopeId === "scope-sniper" || (!scopeId && weapon.kind === "marksman") ? (
             <group position={[0, 0.085, -0.04]}>
               <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
@@ -1061,13 +1054,15 @@ const CharacterModelInner = memo(function CharacterModelInner({
             </group>
           )}
           {isShooting && (
-            <mesh position={[0, 0.02, -weapon.length * 0.68]}>
+            <mesh position={[0, 0.02, grip.muzzleZ]}>
               <sphereGeometry args={[0.068, 8, 8]} />
               <meshBasicMaterial color="#FDE047" transparent opacity={0.92} />
             </mesh>
           )}
-        </group>
-      </group>
+            </group>
+          </group>
+        );
+      })()}
     </group>
   );
 });

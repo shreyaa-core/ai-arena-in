@@ -6,6 +6,7 @@ import { MAP_ZONES } from "../../game3d/mapZones.js";
 import { ControlsGuidePanel, SettingsPanel } from "../lobby/LobbyModals.jsx";
 import { Button } from "../ui/button.jsx";
 import { TouchMatchOverlay, useIsTouchEnabled } from "./TouchNavControls.jsx";
+import { WeaponPreview3D } from "./WeaponPreview3D.jsx";
 
 function compassLabel(rad) {
   const deg = (((-rad * 180) / Math.PI) % 360 + 360) % 360;
@@ -864,6 +865,12 @@ export function GameHud3D({
                 <section className="flex flex-col border border-white/10 bg-[#0F151F]/90 p-3">
                   <div className="mb-2 border-b border-white/10 pb-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.15em] text-[#CBD5E1]">
                     Equipped Weapons
+                  </div>
+                  <div className="mb-2.5">
+                    <WeaponPreview3D
+                      weaponId={hud.activeWeaponId || loadout.primaryWeaponId}
+                      className="h-28 w-full"
+                    />
                   </div>
                   <div className="space-y-2">
                     {weaponSlots.map((slot, idx) => {

@@ -21,6 +21,7 @@ import { Button } from "../ui/button.jsx";
 import { Input } from "../ui/input.jsx";
 import { MultiplayerRoomPanel } from "./MultiplayerRoomPanel.jsx";
 import { HouseBuilderPanel } from "./HouseBuilderModal.jsx";
+import { WeaponPreview3D } from "../game3d/WeaponPreview3D.jsx";
 
 function ModalFrame({ title, subtitle, onClose, children }) {
   return (
@@ -623,7 +624,10 @@ export function LobbyModals() {
           </div>
 
           <div>
-            <p className="mb-2 font-mono text-xs uppercase text-[#8F9AA8]">Primary Weapon</p>
+            <p className="mb-2 font-mono text-xs uppercase text-[#8F9AA8]">Primary Weapon (Live 3D Preview)</p>
+            <div className="mb-3">
+              <WeaponPreview3D weaponId={loadout.primaryWeaponId} className="h-36 w-full sm:h-40" />
+            </div>
             <div className="grid gap-2.5 sm:grid-cols-3">
               {WEAPON_CATALOG.filter((w) => w.slot === "primary_weapon").map((w) => {
                 const equipped = loadout.primaryWeaponId === w.id;
