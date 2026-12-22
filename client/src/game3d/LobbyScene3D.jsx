@@ -1,12 +1,13 @@
 import { Suspense, memo, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, PerspectiveCamera, Sky } from "@react-three/drei";
+import { OrbitControls, PerspectiveCamera } from "@react-three/drei";
 import * as THREE from "three";
 import { outfitById } from "../data/armory.js";
 import { CharacterModel } from "./CharacterModel.jsx";
 import { ModKitProp } from "./ModKitAssets.jsx";
 import { ShooterAssetProp } from "./ShooterLibAssets.jsx";
 import { HouseModel3D } from "./HouseModel3D.jsx";
+import { RealisticSky } from "./RealisticSky.jsx";
 import {
   getArenaBillboardTexture,
   getAsphaltTexture,
@@ -439,10 +440,10 @@ function AlleyLandingStage({ loadout, houseState, keysRef, triggerRef, sprintTog
 
   return (
     <>
-      {/* PUBG-Style Golden-Hour Dusk Tactical Courtyard Lighting */}
-      <color attach="background" args={["#363330"]} />
-      <fog attach="fog" args={["#6E5B49", 18, 72]} />
-      <Sky sunPosition={[-42, 8.5, -56]} turbidity={6.2} rayleigh={1.85} mieCoefficient={0.014} mieDirectionalG={0.86} />
+      {/* PUBG-Style Golden-Hour Dusk Tactical Courtyard Lighting & Sky */}
+      <color attach="background" args={["#4A6B8E"]} />
+      <fog attach="fog" args={["#D49A6E", 26, 92]} />
+      <RealisticSky preset="dusk" />
 
       {/* Dramatic Rim-Lit Hero Lighting (Warm Golden Key + Cool Steel Fill) */}
       <ambientLight intensity={0.44} color="#D8C9B8" />

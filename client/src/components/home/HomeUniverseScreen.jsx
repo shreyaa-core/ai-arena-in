@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, PerspectiveCamera, Sky } from "@react-three/drei";
+import { OrbitControls, PerspectiveCamera } from "@react-three/drei";
 import * as THREE from "three";
 import {
   ArrowDownToLine,
@@ -29,6 +29,7 @@ import { useGame } from "../../context/GameContext.jsx";
 import { CharacterModel } from "../../game3d/CharacterModel.jsx";
 import { BuildBlockMesh, HouseModel3D } from "../../game3d/HouseModel3D.jsx";
 import { getGrassMeadowTexture, getTerrainBumpTexture } from "../../game3d/textures3d.js";
+import { RealisticSky } from "../../game3d/RealisticSky.jsx";
 
 const _camFwd = new THREE.Vector3();
 const _camRight = new THREE.Vector3();
@@ -159,9 +160,9 @@ function HomeWorldTerrain() {
 
   return (
     <>
-      <color attach="background" args={["#93C5FD"]} />
-      <fog attach="fog" args={["#C7DCF2", 26, 86]} />
-      <Sky sunPosition={[32, 18, -28]} turbidity={4.2} rayleigh={1.1} mieCoefficient={0.008} />
+      <color attach="background" args={["#6CB4F5"]} />
+      <fog attach="fog" args={["#CFE5FA", 32, 105]} />
+      <RealisticSky preset="day" />
 
       <ambientLight intensity={0.58} color="#F8FAFC" />
       <hemisphereLight args={["#BAE6FD", "#3B5E2A", 0.72]} />
