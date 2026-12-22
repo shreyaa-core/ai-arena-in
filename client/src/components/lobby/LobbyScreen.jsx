@@ -132,8 +132,13 @@ export function LobbyScreen() {
       <ViewportErrorBoundary>
         <Suspense
           fallback={
-            <div className="fixed inset-0 flex items-center justify-center bg-[#0D1014] font-mono text-xs uppercase tracking-widest text-[#94A3B8]">
-              Loading 3D Hangar...
+            <div className="fixed inset-0 flex flex-col items-center justify-center gap-3 bg-[#070A0F]">
+              <div className="h-2 w-48 -skew-x-20 overflow-hidden border border-[#F2A900]/75 bg-[#0A0E16]">
+                <div className="h-full w-2/3 animate-pulse bg-gradient-to-r from-[#D97706] via-[#F2A900] to-[#FDE047]" />
+              </div>
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#FDE68A]">
+                Loading 3D Hangar...
+              </span>
             </div>
           }
         >
