@@ -1,7 +1,7 @@
 {
   "headers": [
     {
-      "source": "/assets/(.*).(js|css|woff|woff2)",
+      "source": "/assets/(.*)\\.(js|css|woff|woff2)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -10,7 +10,7 @@
       ]
     },
     {
-      "source": "/assets/(.*).(jpg|jpeg|png|webp|svg|glb|gltf)",
+      "source": "/assets/(.*)\\.(jpg|jpeg|png|webp|svg|glb|gltf)",
       "headers": [
         {
           "key": "Cache-Control",
