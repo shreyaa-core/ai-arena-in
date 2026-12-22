@@ -1,4 +1,10 @@
-import { memo } from "react";
+import { memo, useMemo } from "react";
+import {
+  getConcretePanelTexture,
+  getRoofShingleTexture,
+  getTintableMasonryTexture,
+  getWoodPlankTexture,
+} from "./textures3d.js";
 
 const UNIT = 1.0;
 
@@ -14,15 +20,38 @@ export const BuildBlockMesh = memo(function BuildBlockMesh({
   onPointerOver,
   onPointerOut,
 }) {
+  const masonry = useMemo(() => getTintableMasonryTexture(1, 1), []);
+  const shingle = useMemo(() => getRoofShingleTexture(2, 2), []);
+  const woodTex = useMemo(() => getWoodPlankTexture(1, 1), []);
+  const paverTex = useMemo(() => getConcretePanelTexture(1, 1), []);
+
   const { type, x, y, z, color } = block;
   const opacity = ghost ? 0.52 : 1;
   const transparent = ghost || type === "glass";
+  const isWood = type === "stairs" || type === "fence" || type === "table" || type === "door";
+  const isRoof = type === "roof-flat" || type === "roof-slope";
+  const isFloor = type === "floor";
+  const isMasonry = type === "wall" || type === "pillar";
+  const surfaceMap = isWood
+    ? woodTex
+    : isRoof
+      ? shingle.map
+      : isFloor
+        ? paverTex
+        : isMasonry
+          ? masonry.map
+          : null;
+  const surfaceBump = isRoof ? shingle.bumpMap : isMasonry ? masonry.bumpMap : null;
+
   const baseMat = {
     color,
+    map: ghost ? null : surfaceMap,
+    bumpMap: ghost ? null : surfaceBump,
+    bumpScale: isMasonry ? 0.04 : isRoof ? 0.05 : 0,
     opacity: ghost ? 0.5 : type === "glass" ? 0.45 : 1,
     transparent,
-    roughness: type === "glass" || type === "solar" ? 0.18 : 0.78,
-    metalness: type === "solar" ? 0.72 : type === "glass" ? 0.35 : 0.08,
+    roughness: type === "glass" || type === "solar" ? 0.14 : isWood ? 0.84 : isMasonry ? 0.86 : 0.72,
+    metalness: type === "solar" ? 0.78 : type === "glass" ? 0.4 : 0.06,
   };
 
   const eventProps = ghost

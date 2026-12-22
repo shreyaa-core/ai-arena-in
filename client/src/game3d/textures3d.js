@@ -625,3 +625,106 @@ export function getTunnelStencilTexture(label = "B1") {
   }
   return tex;
 }
+
+/**
+ * Neutral grayscale masonry/stucco texture + bumpMap that multiplies cleanly
+ * with any player-selected paint color tint.
+ */
+export function getTintableMasonryTexture(repeatX = 1, repeatY = 1) {
+  const key = `tint-masonry:${repeatX}:${repeatY}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+  const map = makeCanvas(256, (c, s) => {
+    c.fillStyle = "#B8B8B8";
+    c.fillRect(0, 0, s, s);
+    const rows = 8;
+    const cols = 4;
+    const bh = s / rows;
+    const bw = s / cols;
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * (bw * 0.5);
+      for (let col = -1; col <= cols; col++) {
+        const shade = 212 + Math.floor(Math.random() * 34);
+        c.fillStyle = `rgb(${shade},${shade},${shade})`;
+        c.fillRect(col * bw + off + 2, r * bh + 2, bw - 4, bh - 4);
+      }
+    }
+    for (let i = 0; i < 900; i++) {
+      const v = 185 + Math.floor(Math.random() * 65);
+      c.fillStyle = `rgba(${v},${v},${v},0.22)`;
+      c.fillRect(Math.random() * s, Math.random() * s, 2, 2);
+    }
+  });
+  const bumpMap = makeCanvas(256, (c, s) => {
+    c.fillStyle = "#505050";
+    c.fillRect(0, 0, s, s);
+    const rows = 8;
+    const cols = 4;
+    const bh = s / rows;
+    const bw = s / cols;
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * (bw * 0.5);
+      for (let col = -1; col <= cols; col++) {
+        c.fillStyle = "#EAEAEA";
+        c.fillRect(col * bw + off + 2, r * bh + 2, bw - 4, bh - 4);
+      }
+    }
+  });
+  for (const t of [map, bumpMap]) {
+    if (!t) continue;
+    t.repeat.set(repeatX, repeatY);
+    t.anisotropy = 8;
+    if (t !== map) t.colorSpace = THREE.NoColorSpace;
+  }
+  const bundle = { map, bumpMap };
+  textureCache.set(key, bundle);
+  return bundle;
+}
+
+/**
+ * Neutral grayscale staggered roof shingle/tile texture + bumpMap.
+ */
+export function getRoofShingleTexture(repeatX = 2, repeatY = 2) {
+  const key = `roof-shingle:${repeatX}:${repeatY}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+  const map = makeCanvas(256, (c, s) => {
+    c.fillStyle = "#C8C8C8";
+    c.fillRect(0, 0, s, s);
+    const rows = 8;
+    const cols = 6;
+    const rh = s / rows;
+    const cw = s / cols;
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * (cw * 0.5);
+      for (let col = -1; col <= cols; col++) {
+        const shade = 192 + Math.floor(Math.random() * 52);
+        c.fillStyle = `rgb(${shade},${shade},${shade})`;
+        c.fillRect(col * cw + off + 1, r * rh + 1, cw - 2, rh - 2);
+        c.fillStyle = "rgba(0,0,0,0.18)";
+        c.fillRect(col * cw + off + 1, (r + 1) * rh - 3, cw - 2, 3);
+      }
+    }
+  });
+  const bumpMap = makeCanvas(256, (c, s) => {
+    c.fillStyle = "#606060";
+    c.fillRect(0, 0, s, s);
+    const rows = 8;
+    const rh = s / rows;
+    for (let r = 0; r < rows; r++) {
+      const grad = c.createLinearGradient(0, r * rh, 0, (r + 1) * rh);
+      grad.addColorStop(0, "#B8B8B8");
+      grad.addColorStop(0.85, "#F2F2F2");
+      grad.addColorStop(1, "#404040");
+      c.fillStyle = grad;
+      c.fillRect(0, r * rh, s, rh);
+    }
+  });
+  for (const t of [map, bumpMap]) {
+    if (!t) continue;
+    t.repeat.set(repeatX, repeatY);
+    t.anisotropy = 8;
+    if (t !== map) t.colorSpace = THREE.NoColorSpace;
+  }
+  const bundle = { map, bumpMap };
+  textureCache.set(key, bundle);
+  return bundle;
+}

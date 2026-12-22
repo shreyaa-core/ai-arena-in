@@ -290,7 +290,7 @@ export const RealisticSky = memo(function RealisticSky({ preset = "day" }) {
           <group key={c.id} position={[c.x, c.y, c.z]} rotation={[0, c.rotY, 0]} scale={c.scale}>
             {c.puffs.map((pf, idx) => (
               <mesh key={idx} position={[pf.ox, pf.oy, pf.oz]} scale={[pf.rx, pf.ry, pf.rz]}>
-                <sphereGeometry args={[1, 10, 8]} />
+                <sphereGeometry args={[1, 14, 10]} />
                 <meshStandardMaterial
                   color={p.cloudColor}
                   emissive={p.cloudEmissive}

@@ -32,7 +32,12 @@ import { outfitById } from "../../data/armory.js";
 import { useGame } from "../../context/GameContext.jsx";
 import { CharacterModel } from "../../game3d/CharacterModel.jsx";
 import { BuildBlockMesh, HouseModel3D } from "../../game3d/HouseModel3D.jsx";
-import { getGrassMeadowTexture, getTerrainBumpTexture } from "../../game3d/textures3d.js";
+import {
+  getConcretePanelTexture,
+  getGrassMeadowTexture,
+  getTerrainBumpTexture,
+  getWaterTexture,
+} from "../../game3d/textures3d.js";
 import { RealisticSky, resolveTimeOfDay } from "../../game3d/RealisticSky.jsx";
 
 const _camFwd = new THREE.Vector3();
@@ -143,8 +148,23 @@ function HomePlayerAvatar({ loadout, orbitRef, keysRef }) {
  */
 function HomeWorldTerrain({ timeOfDay = "day" }) {
   const sky = resolveTimeOfDay(timeOfDay);
+  const pondTexRef = useRef(null);
   const meadowTex = useMemo(() => getGrassMeadowTexture(28, 28), []);
+  const hillTex = useMemo(() => getGrassMeadowTexture(6, 4), []);
   const bumpTex = useMemo(() => getTerrainBumpTexture(28, 28), []);
+  const paverTex = useMemo(() => getConcretePanelTexture(1, 1), []);
+  const waterTex = useMemo(() => {
+    const t = getWaterTexture(3, 3);
+    pondTexRef.current = t;
+    return t;
+  }, []);
+
+  useFrame((_, delta) => {
+    if (pondTexRef.current) {
+      pondTexRef.current.offset.x += Math.min(delta, 0.05) * 0.035;
+      pondTexRef.current.offset.y += Math.min(delta, 0.05) * 0.015;
+    }
+  });
 
   const trees = useMemo(
     () => [
@@ -194,47 +214,70 @@ function HomeWorldTerrain({ timeOfDay = "day" }) {
 
       {/* Stone Stepping Pathway leading to the front of the house */}
       {[5.8, 7.3, 8.8, 10.3, 11.8].map((pz, i) => (
-        <mesh key={i} position={[i % 2 === 0 ? 0.15 : -0.15, 0.015, pz]} receiveShadow>
-          <boxGeometry args={[1.3, 0.05, 0.9]} />
-          <meshStandardMaterial color="#94A3B8" roughness={0.9} />
+        <mesh key={i} position={[i % 2 === 0 ? 0.14 : -0.14, 0.02, pz]} receiveShadow castShadow>
+          <boxGeometry args={[1.38, 0.07, 0.94]} />
+          <meshStandardMaterial color="#CBD5E1" map={paverTex} bumpMap={bumpTex} bumpScale={0.04} roughness={0.86} />
         </mesh>
       ))}
 
-      {/* Peaceful Blue Pond */}
-      <group position={[10.5, 0.01, 4.5]}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[3.6, 28]} />
-          <meshStandardMaterial color="#0284C7" emissive="#0369A1" emissiveIntensity={0.15} roughness={0.12} metalness={0.4} />
+      {/* Peaceful Shimmering Pond with Textured Pebbled Shoreline & Smooth Stones */}
+      <group position={[10.5, 0.015, 4.5]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <circleGeometry args={[3.7, 42]} />
+          <meshStandardMaterial
+            color="#38BDF8"
+            map={waterTex}
+            emissive="#0369A1"
+            emissiveIntensity={sky.id === "night" ? 0.25 : 0.14}
+            roughness={0.08}
+            metalness={0.55}
+          />
         </mesh>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]}>
-          <ringGeometry args={[3.45, 4.05, 28]} />
-          <meshStandardMaterial color="#78716C" roughness={0.95} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
+          <ringGeometry args={[3.55, 4.28, 42]} />
+          <meshStandardMaterial color="#8A7E6E" bumpMap={bumpTex} bumpScale={0.08} roughness={0.94} />
         </mesh>
+        {[[-3.7, 1.2, 0.45], [3.5, -1.6, 0.55], [0.8, 3.7, 0.4], [-2.2, -3.2, 0.5]].map(([rx, rz, rs], idx) => (
+          <mesh key={idx} position={[rx, 0.14, rz]} scale={[rs * 1.2, rs * 0.65, rs]} castShadow receiveShadow>
+            <sphereGeometry args={[1, 10, 8]} />
+            <meshStandardMaterial color="#6B7280" bumpMap={bumpTex} bumpScale={0.06} roughness={0.9} />
+          </mesh>
+        ))}
       </group>
 
-      {/* Ambient Pine Trees */}
+      {/* Smooth Multi-Tiered Ambient Pine Trees */}
       {trees.map(([tx, tz, sc], i) => (
         <group key={i} position={[tx, 0, tz]} scale={sc}>
-          <mesh position={[0, 0.9, 0]} castShadow>
-            <cylinderGeometry args={[0.18, 0.28, 1.8, 7]} />
-            <meshStandardMaterial color="#5C3D28" roughness={0.95} />
+          <mesh position={[0, 0.9, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.16, 0.27, 1.8, 12]} />
+            <meshStandardMaterial color="#5C3D28" bumpMap={bumpTex} bumpScale={0.08} roughness={0.95} />
           </mesh>
-          <mesh position={[0, 2.3, 0]} castShadow>
-            <coneGeometry args={[1.3, 2.2, 7]} />
-            <meshStandardMaterial color="#2D5A27" roughness={0.86} />
+          <mesh position={[0, 2.05, 0]} castShadow receiveShadow>
+            <coneGeometry args={[1.42, 1.9, 12]} />
+            <meshStandardMaterial color="#254E22" roughness={0.86} />
           </mesh>
-          <mesh position={[0, 3.45, 0]} castShadow>
-            <coneGeometry args={[0.92, 1.8, 7]} />
-            <meshStandardMaterial color="#3A7032" roughness={0.86} />
+          <mesh position={[0, 2.95, 0]} castShadow receiveShadow>
+            <coneGeometry args={[1.12, 1.75, 12]} />
+            <meshStandardMaterial color="#2F622A" roughness={0.84} />
+          </mesh>
+          <mesh position={[0, 3.75, 0]} castShadow>
+            <coneGeometry args={[0.78, 1.45, 12]} />
+            <meshStandardMaterial color="#3B7A33" roughness={0.84} />
           </mesh>
         </group>
       ))}
 
-      {/* Distant Rolling Valley Hills */}
+      {/* Smooth Rolling Valley Hills (high-segment rounded mounds instead of pointy cones) */}
       {hills.map(([hx, hz, rad, h], i) => (
-        <mesh key={i} position={[hx, h * 0.25, hz]}>
-          <coneGeometry args={[rad, h, 8]} />
-          <meshStandardMaterial color={i % 2 === 0 ? "#4D7444" : "#3E623C"} roughness={0.98} />
+        <mesh key={i} position={[hx, -0.6, hz]} scale={[rad * 1.35, h * 0.85, rad * 1.15]} receiveShadow>
+          <sphereGeometry args={[1, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5]} />
+          <meshStandardMaterial
+            color={i % 2 === 0 ? "#8AA87C" : "#739468"}
+            map={hillTex}
+            bumpMap={bumpTex}
+            bumpScale={0.12}
+            roughness={0.96}
+          />
         </mesh>
       ))}
     </>
@@ -379,7 +422,16 @@ export function HomeUniverseScreen() {
   return (
     <div className="relative h-dvh w-screen overflow-hidden bg-[#1A2738] text-white" role="main" aria-label="Home Universe">
       {/* FULL-SCREEN LIVE 3D HOME UNIVERSE */}
-      <Canvas shadows dpr={[1, 1.5]}>
+      <Canvas
+        shadows="soft"
+        dpr={[1, 1.5]}
+        gl={{
+          antialias: true,
+          powerPreference: "high-performance",
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.12,
+        }}
+      >
         <PerspectiveCamera makeDefault position={[8.5, 6.2, 14.5]} fov={46} />
         <Suspense fallback={null}>
           <HomeWorldTerrain timeOfDay={timeOfDay} />
