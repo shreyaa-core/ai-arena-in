@@ -331,7 +331,7 @@ export function GameHud3D({
               <Keyboard className="h-3.5 w-3.5" /> [H] Keys
             </Button>
             <Button size="sm" variant="outline" onClick={onToggleInventory} aria-label="Toggle Inventory">
-              <Package className="h-3.5 w-3.5" /> Tab
+              <Package className="h-3.5 w-3.5" /> Bag [Tab]
             </Button>
             <Button size="sm" variant="outline" onClick={onTogglePause} aria-label="Pause Game">
               <Pause className="h-3.5 w-3.5" /> Esc
@@ -697,29 +697,251 @@ export function GameHud3D({
         </div>
       )}
 
-      {/* Quick In-Game Inventory Drawer */}
-      {showInventory && (
-        <div className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4">
-          <div className="tactical-panel w-full max-w-md space-y-3 p-5">
-            <h3 className="font-display text-lg font-bold uppercase text-white">Field Inventory</h3>
-            <div className="space-y-2 text-xs text-[#CBD5E1]">
-              <div className="flex justify-between border-b border-[#252E39] pb-1.5">
-                <span>Equipped Rifle</span>
-                <strong className="text-white">{weapon.name}</strong>
+      {/* PUBG-Style 3-Column Tactical Backpack / Bag Screen */}
+      {showInventory && (() => {
+        const totalReserve = weaponSlots.reduce((sum, s) => sum + (Number(s.reserve) || 0), 0);
+        const totalMag = weaponSlots.reduce((sum, s) => sum + (Number(s.mag) || 0), 0);
+        const bagMax = 240;
+        const bagUsed = Math.min(
+          bagMax,
+          Math.round(totalReserve * 0.45 + totalMag * 0.5 + (hud.shield > 0 ? 35 : 0) + (hud.unlockedCount || 0) * 15 + 42),
+        );
+        const bagPct = Math.round((bagUsed / bagMax) * 100);
+        const scopeOpts = [
+          { id: "scope-iron", label: "Off" },
+          { id: "scope-reddot", label: "1.2x" },
+          { id: "scope-holo", label: "2x" },
+          { id: "scope-acog", label: "4x" },
+          { id: "scope-sniper", label: "8x" },
+        ];
+        const bagRows = [
+          {
+            id: "ammo",
+            label: `${weapon.kind === "shotgun" ? "12G Shells" : weapon.kind === "pistol" ? "9mm Ammo" : "5.56mm Ammo"}`,
+            sub: `Active Mag: ${hud.mag} · Reserve: ${hud.reserve}`,
+            qty: `${hud.reserve}`,
+            accent: "#F2A900",
+            actionLabel: hud.reserve > 0 ? "Reload [R]" : null,
+            onAction: hud.reserve > 0 ? () => onReloadAction?.() : null,
+          },
+          {
+            id: "shield",
+            label: "Kavach Shield Vest",
+            sub: `Integrity: ${Math.round(hud.shield)} / ${hud.maxShield}`,
+            qty: `${Math.round(hud.shield)}`,
+            accent: "#38BDF8",
+          },
+          {
+            id: "hp",
+            label: "Combat First Aid",
+            sub: `Health Status: ${Math.round(hud.hp)} / ${hud.maxHp}`,
+            qty: `${Math.round(hud.hp)}%`,
+            accent: "#4ADE80",
+          },
+          {
+            id: "keys",
+            label: "Kalash Vault Keys",
+            sub: "Eliminate hostiles to unlock treasure",
+            qty: `${hud.unlockedCount || 0}/${hud.totalTasks || 3}`,
+            accent: "#FBBF24",
+          },
+          {
+            id: "nade",
+            label: "Frag Grenade",
+            sub: "Tactical throwable utility",
+            qty: "x1",
+            accent: "#94A3B8",
+          },
+        ];
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Tactical Backpack Inventory"
+            className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-[#06090F]/82 p-2.5 backdrop-blur-sm sm:p-5"
+          >
+            <div className="flex max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden border border-[#F2A900]/40 bg-[#0C1119]/95 shadow-2xl">
+              {/* Top Bag Header */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/12 bg-[#101620] px-4 py-2.5">
+                <div className="flex items-center gap-3">
+                  <Package className="h-5 w-5 text-[#F2A900]" />
+                  <div>
+                    <h3 className="font-display text-sm font-black uppercase tracking-[0.14em] text-white sm:text-base">
+                      Tactical Backpack <span className="text-[#F2A900]">Lv. 2</span>
+                    </h3>
+                    <div className="flex items-center gap-2 font-mono text-[10px] text-[#94A3B8]">
+                      <span>Capacity: {bagUsed} / {bagMax}</span>
+                      <div className="h-1.5 w-24 overflow-hidden bg-white/10">
+                        <div className="h-full bg-[#F2A900]" style={{ width: `${bagPct}%` }} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onToggleInventory}
+                  className="border border-white/25 bg-black/30 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-white hover:border-[#F2A900] hover:text-[#F2A900]"
+                >
+                  Close [Tab]
+                </button>
               </div>
-              <div className="flex justify-between border-b border-[#252E39] pb-1.5">
-                <span>Ammunition</span>
-                <strong className="text-[#D99B26]">{hud.mag} loaded / {hud.reserve} reserve</strong>
+
+              {/* 3-Column PUBG Bag Body */}
+              <div className="grid flex-1 gap-3 overflow-y-auto p-3 sm:p-4 lg:grid-cols-[0.85fr_1.15fr_1.1fr]">
+                {/* Column 1: VICINITY / GROUND LOOT */}
+                <section className="flex flex-col border border-white/10 bg-[#0F151F]/90 p-3">
+                  <div className="mb-2 border-b border-white/10 pb-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.15em] text-[#94A3B8]">
+                    Vicinity / Ground
+                  </div>
+                  {hud.interactPrompt ? (
+                    <div className="space-y-2.5 border border-[#F2A900]/55 bg-[#F2A900]/10 p-3">
+                      <div className="font-mono text-[11px] font-bold uppercase text-[#FDE68A]">
+                        {hud.interactPrompt}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onInteractOrClaim?.();
+                        }}
+                        className="w-full bg-[#F2A900] py-1.5 font-mono text-[10px] font-black uppercase tracking-wider text-[#0B0E14] hover:bg-[#FFC233]"
+                      >
+                        Pick Up / Equip [E]
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-1 flex-col items-center justify-center py-8 text-center font-mono text-[11px] text-[#64748B]">
+                      <Package className="mb-2 h-6 w-6 opacity-40" />
+                      No weapons or loot directly underneath you.
+                    </div>
+                  )}
+                </section>
+
+                {/* Column 2: INVENTORY / BAG ITEMS */}
+                <section className="flex flex-col border border-white/10 bg-[#0F151F]/90 p-3">
+                  <div className="mb-2 flex items-center justify-between border-b border-white/10 pb-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.15em] text-[#F2A900]">
+                    <span>Bag Contents</span>
+                    <span className="text-[#94A3B8]">{bagPct}% Full</span>
+                  </div>
+                  <div className="space-y-2">
+                    {bagRows.map((row) => (
+                      <div
+                        key={row.id}
+                        className="flex items-center justify-between gap-2 border border-white/10 bg-[#131B27] px-2.5 py-2"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span
+                            className="h-7 w-1 shrink-0 rounded-full"
+                            style={{ backgroundColor: row.accent }}
+                          />
+                          <div className="min-w-0">
+                            <div className="truncate font-display text-xs font-bold uppercase text-white">
+                              {row.label}
+                            </div>
+                            <div className="truncate font-mono text-[9px] text-[#94A3B8]">{row.sub}</div>
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          {row.actionLabel && row.onAction && (
+                            <button
+                              type="button"
+                              onClick={row.onAction}
+                              className="border border-[#F2A900]/60 bg-[#F2A900]/15 px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-[#FDE68A] hover:bg-[#F2A900]/30"
+                            >
+                              {row.actionLabel}
+                            </button>
+                          )}
+                          <span className="min-w-[34px] text-right font-mono text-xs font-black text-white">
+                            {row.qty}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                {/* Column 3: EQUIPPED WEAPONS & SCOPE */}
+                <section className="flex flex-col border border-white/10 bg-[#0F151F]/90 p-3">
+                  <div className="mb-2 border-b border-white/10 pb-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.15em] text-[#CBD5E1]">
+                    Equipped Weapons
+                  </div>
+                  <div className="space-y-2">
+                    {weaponSlots.map((slot, idx) => {
+                      const active = slot.id === (hud.activeWeaponId || loadout.primaryWeaponId);
+                      return (
+                        <button
+                          key={slot.id}
+                          type="button"
+                          onClick={() => onSelectWeapon?.(idx)}
+                          className={`flex w-full items-center justify-between border px-3 py-2 text-left transition-colors ${
+                            active
+                              ? "border-[#F2A900] bg-[#F2A900]/14"
+                              : "border-white/10 bg-[#131B27] hover:border-white/30"
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className={`px-1 font-mono text-[9px] font-black ${active ? "bg-[#F2A900] text-[#0B0E14]" : "bg-white/15 text-[#CBD5E1]"}`}>
+                                {idx + 1}
+                              </span>
+                              <span className="truncate font-display text-xs font-bold uppercase text-white">
+                                {slot.name}
+                              </span>
+                            </div>
+                            <div className="mt-0.5 font-mono text-[9px] uppercase text-[#94A3B8]">
+                              {slot.kind} · {active ? "Equipped" : "Click to Switch"}
+                            </div>
+                          </div>
+                          <div className="shrink-0 text-right font-mono text-xs font-bold text-[#FDE68A]">
+                            {slot.mag} / <span className="text-[#94A3B8]">{slot.reserve}</span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Active Scope Optic Selector */}
+                  <div className="mt-3 border-t border-white/10 pt-2.5">
+                    <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] uppercase text-[#94A3B8]">
+                      <span>Scope Optic</span>
+                      <span className="font-bold text-[#7DD3FC]">{currentScope.name}</span>
+                    </div>
+                    <div className="grid grid-cols-5 gap-1">
+                      {scopeOpts.map((sc) => {
+                        const sel = (hud.activeScopeId || loadout.scopeId) === sc.id;
+                        return (
+                          <button
+                            key={sc.id}
+                            type="button"
+                            onClick={() => onSelectScope?.(sc.id)}
+                            className={`border py-1 font-mono text-[10px] font-bold uppercase ${
+                              sel
+                                ? "border-[#38BDF8] bg-[#38BDF8]/20 text-[#BAE6FD]"
+                                : "border-white/15 bg-black/30 text-[#94A3B8] hover:text-white"
+                            }`}
+                          >
+                            {sc.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </section>
               </div>
-              <div className="flex justify-between">
-                <span>Shield Plating</span>
-                <strong className="text-[#38BDF8]">{hud.shield}/{hud.maxShield}</strong>
+
+              {/* Footer */}
+              <div className="flex items-center justify-between border-t border-white/10 bg-[#101620] px-4 py-2.5">
+                <span className="font-mono text-[10px] text-[#94A3B8]">
+                  Tip: Walk over yellow/green crates to refill ammo &amp; armor · Press <kbd className="border border-white/25 px-1 text-white">Tab</kbd> anytime
+                </span>
+                <Button variant="hero" size="sm" onClick={onToggleInventory}>
+                  Resume Combat
+                </Button>
               </div>
             </div>
-            <Button variant="hero" className="w-full" onClick={onToggleInventory}>Resume Combat</Button>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Pause Menu */}
       {paused && !showInventory && !showInMatchSettings && !showControlsGuide && (
