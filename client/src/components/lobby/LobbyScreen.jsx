@@ -141,6 +141,7 @@ export function LobbyScreen() {
             loadout={loadout}
             houseState={houseState}
             timeOfDay={settings.timeOfDay || "evening"}
+            activeMenu={activeMenu}
             graphicsPreset={settings.graphicsPreset}
             controlsEnabled={!activeMenu}
             lobbyActionsRef={lobbyActionsRef}

@@ -8,6 +8,7 @@ import { ModKitProp } from "./ModKitAssets.jsx";
 import { ShooterAssetProp } from "./ShooterLibAssets.jsx";
 import { HouseModel3D } from "./HouseModel3D.jsx";
 import { RealisticSky, resolveTimeOfDay } from "./RealisticSky.jsx";
+import { AtmosphericMotes } from "./CombatVFX.jsx";
 import {
   getArenaBillboardTexture,
   getAsphaltTexture,
@@ -43,6 +44,7 @@ function LobbyPatrolOperator({
   initialPhaseTime = 0,
   walkSpeed = 1.05,
   interactive = false,
+  activeMenu = null,
   keysRef = null,
   triggerRef = null,
   sprintToggleRef = null,
@@ -252,11 +254,17 @@ function LobbyPatrolOperator({
       opRef.current.rotation.y = s.rotY;
     }
     if (interactive && orbitRef?.current) {
-      if (Math.abs(camera.fov - 44) > 0.08) {
-        camera.fov = THREE.MathUtils.lerp(camera.fov, 44, 1 - Math.exp(-8 * dt));
+      // Smooth cinematic FOV & camera target transitions between Lobby, Customize, and Menus
+      const isCustomize = activeMenu === "customize";
+      const targetFov = isCustomize ? 36 : activeMenu ? 42 : 44;
+      const targetX = isCustomize ? s.x : activeMenu ? 0.35 : -0.25;
+      const targetY = isCustomize ? 1.18 : 0.92;
+      const targetZ = isCustomize ? s.z : -0.3;
+      if (Math.abs(camera.fov - targetFov) > 0.08) {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-5 * dt));
         camera.updateProjectionMatrix();
       }
-      orbitRef.current.target.lerp(_camFwd.set(-0.25, 0.92, -0.3), 1 - Math.exp(-3 * dt));
+      orbitRef.current.target.lerp(_camFwd.set(targetX, targetY, targetZ), 1 - Math.exp(-3.5 * dt));
       orbitRef.current.update();
     }
   });
@@ -427,7 +435,7 @@ function LobbyGrassField() {
   return <instancedMesh ref={meshRef} args={[bladeGeo, bladeMat, count]} receiveShadow />;
 }
 
-function AlleyLandingStage({ loadout, houseState, timeOfDay = "evening", keysRef, triggerRef, sprintToggleRef, lobbyTouchRef, orbitRef }) {
+function AlleyLandingStage({ loadout, houseState, timeOfDay = "evening", activeMenu = null, keysRef, triggerRef, sprintToggleRef, lobbyTouchRef, orbitRef }) {
   const outfit = outfitById(loadout.outfitId);
   const sky = resolveTimeOfDay(timeOfDay);
 
@@ -441,10 +449,17 @@ function AlleyLandingStage({ loadout, houseState, timeOfDay = "evening", keysRef
 
   return (
     <>
-      {/* Time-of-Day Dynamic Sky & Lighting */}
+      {/* Time-of-Day Dynamic Sky, Lighting & Atmospheric Dust Motes */}
       <color attach="background" args={[sky.bg]} />
       <fog attach="fog" args={[sky.fogColor, sky.fogNear, sky.fogFar]} />
       <RealisticSky preset={sky.id} />
+      <AtmosphericMotes
+        count={75}
+        spread={16}
+        height={4.8}
+        color={sky.id === "night" ? "#9CC2FF" : "#FFE8B8"}
+        opacity={sky.id === "night" ? 0.35 : 0.48}
+      />
 
       {/* Dramatic Rim-Lit Hero Lighting */}
       <ambientLight intensity={sky.ambient} color={sky.ambientColor} />
@@ -637,6 +652,7 @@ function AlleyLandingStage({ loadout, houseState, timeOfDay = "evening", keysRef
         initialPhaseTime={1.6}
         walkSpeed={1.05}
         interactive={true}
+        activeMenu={activeMenu}
         keysRef={keysRef}
         triggerRef={triggerRef}
         sprintToggleRef={sprintToggleRef}
@@ -661,6 +677,7 @@ export const LobbyScene3D = memo(function LobbyScene3D({
   loadout,
   houseState = null,
   timeOfDay = "evening",
+  activeMenu = null,
   graphicsPreset = "high",
   controlsEnabled = true,
   lobbyActionsRef = null,
@@ -755,6 +772,7 @@ export const LobbyScene3D = memo(function LobbyScene3D({
             loadout={loadout}
             houseState={houseState}
             timeOfDay={timeOfDay}
+            activeMenu={activeMenu}
             keysRef={keysRef}
             triggerRef={triggerRef}
             sprintToggleRef={sprintToggleRef}

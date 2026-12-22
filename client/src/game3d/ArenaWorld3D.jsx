@@ -7,6 +7,7 @@ import { SCOPE_CATALOG, armorById, buildMatchArsenal, outfitById, scopeById, wea
 import { getSocket } from "../services/socketService.js";
 import { playClick, playFootstep, playGunshot, playHitmarker, playKick, playPunch, playReload, playRewardSound } from "../utils/audio3d.js";
 import { CharacterModel } from "./CharacterModel.jsx";
+import { AtmosphericMotes, CombatVFXLayer } from "./CombatVFX.jsx";
 import { ModKitProp } from "./ModKitAssets.jsx";
 import { ShooterAssetProp, weaponGlbForKind } from "./ShooterLibAssets.jsx";
 import {
@@ -274,6 +275,8 @@ function ArenaSimulation({
   const lootRef = useRef(createInitialWorldLoot());
   const [lootRenderList, setLootRenderList] = useState(() => lootRef.current);
   const [tracers, setTracers] = useState([]);
+  const [impactVfx, setImpactVfx] = useState([]);
+  const [muzzleFlashPos, setMuzzleFlashPos] = useState(null);
   const zoneWallRef = useRef(null);
   const treasureKillsRequired = TREASURE_CONFIG.requiredKillsForMode(mode);
   const [treasureUnlockedVisual, setTreasureUnlockedVisual] = useState(false);
@@ -640,6 +643,8 @@ function ArenaSimulation({
       }
       playGunshot(weapon.damage >= 45 || weapon.kind === "shotgun");
       setPlayerShootingVisual(true);
+      setMuzzleFlashPos({ x: pos.x, y: pos.y + (isCrouch ? 1.05 : 1.45), z: pos.z });
+      setTimeout(() => setMuzzleFlashPos(null), 55);
 
       const isScopedNow = aimingRef.current || scopedToggleRef.current;
       const scopeDefNow = scopeById(activeScopeIdRef.current);
@@ -682,7 +687,19 @@ function ArenaSimulation({
           struckEnemy.hp = Math.max(0, struckEnemy.hp - totalDamage);
           struckEnemy.hitFlashUntil = now + 220;
           struckEnemy.animState = struckEnemy.hp <= 0 ? "defeat" : "hit";
-          if (struckEnemy.hp <= 0 && struckEnemy.alive) {
+          const isKillNow = struckEnemy.hp <= 0 && struckEnemy.alive;
+          setImpactVfx((prev) => [
+            ...prev.slice(-10),
+            {
+              id: `fx-${now}-${Math.random().toString(36).slice(2, 6)}`,
+              x: struckEnemy.x,
+              y: (struckEnemy.y || 0) + (isKillNow ? 0.2 : 1.25),
+              z: struckEnemy.z,
+              kind: isKillNow ? "kill" : "hit",
+              seed: Math.random() * 10,
+            },
+          ]);
+          if (isKillNow) {
             struckEnemy.alive = false;
             gs.kills += 1;
             gs.reserve += 12;
@@ -1524,10 +1541,16 @@ function ArenaSimulation({
         );
       })}
 
-      {/* Ballistic Tracer Streaks & Melee Strike Arcs */}
+      {/* Ballistic Tracer Streaks, Impact Sparks, Elimination Shockwaves & Dynamic Muzzle Light */}
       {tracers.map((t) => (
         <TracerBeam key={t.id} start={t.start} end={t.end} color={t.color} thick={t.thick || 0.025} />
       ))}
+      <CombatVFXLayer
+        effects={impactVfx}
+        muzzleFlash={muzzleFlashPos}
+        onComplete={(doneId) => setImpactVfx((prev) => prev.filter((fx) => fx.id !== doneId))}
+      />
+      <AtmosphericMotes count={110} spread={78} height={9.5} opacity={0.32} size={0.075} />
 
       {/* 3D Field Loots & Opponent Drops (Real 3D Guns & Tactical Supply Crates) */}
       {lootRenderList
