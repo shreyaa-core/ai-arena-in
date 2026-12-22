@@ -144,17 +144,54 @@ function VfxBurstItem({ effect, onDone }) {
 }
 
 /**
- * Renders all active hit sparks, elimination shockwaves, and dynamic muzzle flash light.
+ * Spinning brass shell casing ejected to the shooter's right side on every shot.
+ */
+function ShellCasingItem({ shell, onDone }) {
+  const meshRef = useRef(null);
+  const lifeRef = useRef(0);
+  const maxLife = 0.72;
+
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05);
+    lifeRef.current += dt;
+    const t = lifeRef.current;
+    const mesh = meshRef.current;
+    if (mesh) {
+      const y = Math.max(0.03, shell.y + shell.vy * t - 4.9 * t * t);
+      mesh.position.set(shell.x + shell.vx * t, y, shell.z + shell.vz * t);
+      mesh.rotation.x += dt * 16;
+      mesh.rotation.z += dt * 11;
+      mesh.material.opacity = Math.max(0, 1 - t / maxLife);
+    }
+    if (t >= maxLife) onDone?.(shell.id);
+  });
+
+  return (
+    <mesh ref={meshRef} position={[shell.x, shell.y, shell.z]}>
+      <cylinderGeometry args={[0.014, 0.014, 0.052, 6]} />
+      <meshStandardMaterial color="#F5C542" metalness={0.85} roughness={0.22} transparent opacity={1} />
+    </mesh>
+  );
+}
+
+/**
+ * Renders all active hit sparks, elimination shockwaves, brass shell casings,
+ * and dynamic muzzle flash light.
  */
 export const CombatVFXLayer = memo(function CombatVFXLayer({
   effects = [],
+  shells = [],
   onComplete,
+  onShellComplete,
   muzzleFlash = null,
 }) {
   return (
     <group>
       {effects.map((fx) => (
         <VfxBurstItem key={fx.id} effect={fx} onDone={onComplete} />
+      ))}
+      {shells.map((sh) => (
+        <ShellCasingItem key={sh.id} shell={sh} onDone={onShellComplete} />
       ))}
       {muzzleFlash && (
         <pointLight

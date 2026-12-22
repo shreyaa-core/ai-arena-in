@@ -294,6 +294,8 @@ const CharacterModelInner = memo(function CharacterModelInner({
   const rootVisualRef = useRef(null);
   const weaponMeshRef = useRef(null);
   const packMeshRef = useRef(null);
+  const recoilRef = useRef(0);
+  const wasShootingRef = useRef(false);
   const blinkNextRef = useRef(1.4 + Math.random() * 2.2);
   const faceWeightsRef = useRef({});
   const poseWeightsRef = useRef({
@@ -914,9 +916,20 @@ const CharacterModelInner = memo(function CharacterModelInner({
     }
 
     if (weaponMeshRef.current && rightHandBone && groupRef.current) {
+      // Smooth dynamic recoil kickback + muzzle climb on every shot
+      if (isShooting && !wasShootingRef.current) {
+        recoilRef.current = weapon.kind === "shotgun" ? 1.0 : weapon.kind === "marksman" ? 0.95 : weapon.kind === "pistol" ? 0.55 : 0.72;
+      }
+      wasShootingRef.current = Boolean(isShooting);
+      recoilRef.current *= Math.exp(-15 * stepDt);
+
       rightHandBone.getWorldPosition(_ikH);
       groupRef.current.worldToLocal(_ikH);
-      weaponMeshRef.current.position.copy(_ikH);
+      weaponMeshRef.current.position.set(
+        _ikH.x,
+        _ikH.y + recoilRef.current * 0.018,
+        _ikH.z - recoilRef.current * 0.065,
+      );
 
       if (isDead || isMelee) {
         groupRef.current.getWorldQuaternion(_qGroupWorld).invert();
@@ -944,6 +957,10 @@ const CharacterModelInner = memo(function CharacterModelInner({
         }
         _mLook.lookAt(_ikH, _ikBarrelTarget, _axisY);
         weaponMeshRef.current.quaternion.setFromRotationMatrix(_mLook);
+      }
+      if (recoilRef.current > 0.01 && !isDead && !isMelee) {
+        _qDelta.setFromAxisAngle(_axisX, -recoilRef.current * 0.14);
+        weaponMeshRef.current.quaternion.multiply(_qDelta);
       }
     }
 

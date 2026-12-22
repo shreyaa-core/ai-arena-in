@@ -36,6 +36,7 @@ const ShooterAssetInner = memo(function ShooterAssetInner({
     const tint = tintHex ? new THREE.Color(tintHex) : null;
     const emissive = emissiveHex ? new THREE.Color(emissiveHex) : null;
 
+    const isWeaponGlb = name.startsWith("q-guns50-");
     copy.traverse((child) => {
       if (!child.isMesh) return;
       child.castShadow = castShadow;
@@ -45,11 +46,15 @@ const ShooterAssetInner = memo(function ShooterAssetInner({
       const nextMats = mats.map((mat) => {
         if (!mat) return mat;
         const missingImg = mat.map && (!mat.map.image || mat.map.image.width === 0);
-        if (!tint && !emissive && !missingImg) return mat;
+        if (!tint && !emissive && !missingImg && !isWeaponGlb) return mat;
         const m = mat.clone();
         if (missingImg) {
           m.map = null;
           if (!tint) m.color.set("#8C96A5");
+        }
+        if (isWeaponGlb && "metalness" in m) {
+          m.metalness = Math.max(m.metalness ?? 0.3, 0.58);
+          m.roughness = Math.min(m.roughness ?? 0.65, 0.36);
         }
         if (tint) {
           if (missingImg) m.color.copy(tint);

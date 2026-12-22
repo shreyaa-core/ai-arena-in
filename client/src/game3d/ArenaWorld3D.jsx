@@ -276,6 +276,7 @@ function ArenaSimulation({
   const [lootRenderList, setLootRenderList] = useState(() => lootRef.current);
   const [tracers, setTracers] = useState([]);
   const [impactVfx, setImpactVfx] = useState([]);
+  const [shellCasings, setShellCasings] = useState([]);
   const [muzzleFlashPos, setMuzzleFlashPos] = useState(null);
   const zoneWallRef = useRef(null);
   const treasureKillsRequired = TREASURE_CONFIG.requiredKillsForMode(mode);
@@ -645,6 +646,23 @@ function ArenaSimulation({
       setPlayerShootingVisual(true);
       setMuzzleFlashPos({ x: pos.x, y: pos.y + (isCrouch ? 1.05 : 1.45), z: pos.z });
       setTimeout(() => setMuzzleFlashPos(null), 55);
+      // Eject spinning brass shell casing to the shooter's right side
+      if (settings.graphicsPreset !== "low") {
+        const rightX = Math.cos(yawRef.current);
+        const rightZ = -Math.sin(yawRef.current);
+        setShellCasings((prev) => [
+          ...prev.slice(-10),
+          {
+            id: `sh-${now}-${Math.random().toString(36).slice(2, 6)}`,
+            x: pos.x + rightX * 0.25,
+            y: pos.y + (isCrouch ? 1.02 : 1.38),
+            z: pos.z + rightZ * 0.25,
+            vx: rightX * (1.5 + Math.random() * 0.8),
+            vy: 1.8 + Math.random() * 0.7,
+            vz: rightZ * (1.5 + Math.random() * 0.8),
+          },
+        ]);
+      }
 
       const isScopedNow = aimingRef.current || scopedToggleRef.current;
       const scopeDefNow = scopeById(activeScopeIdRef.current);
@@ -1547,8 +1565,10 @@ function ArenaSimulation({
       ))}
       <CombatVFXLayer
         effects={impactVfx}
+        shells={shellCasings}
         muzzleFlash={muzzleFlashPos}
         onComplete={(doneId) => setImpactVfx((prev) => prev.filter((fx) => fx.id !== doneId))}
+        onShellComplete={(doneId) => setShellCasings((prev) => prev.filter((sh) => sh.id !== doneId))}
       />
       <AtmosphericMotes count={110} spread={78} height={9.5} opacity={0.32} size={0.075} />
 

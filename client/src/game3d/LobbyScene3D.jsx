@@ -1,6 +1,6 @@
 import { Suspense, memo, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, PerspectiveCamera } from "@react-three/drei";
+import { ContactShadows, OrbitControls, PerspectiveCamera } from "@react-three/drei";
 import * as THREE from "three";
 import { outfitById } from "../data/armory.js";
 import { CharacterModel } from "./CharacterModel.jsx";
@@ -435,7 +435,7 @@ function LobbyGrassField() {
   return <instancedMesh ref={meshRef} args={[bladeGeo, bladeMat, count]} receiveShadow />;
 }
 
-function AlleyLandingStage({ loadout, houseState, timeOfDay = "evening", activeMenu = null, keysRef, triggerRef, sprintToggleRef, lobbyTouchRef, orbitRef }) {
+function AlleyLandingStage({ loadout, houseState, timeOfDay = "evening", graphicsPreset = "high", activeMenu = null, keysRef, triggerRef, sprintToggleRef, lobbyTouchRef, orbitRef }) {
   const outfit = outfitById(loadout.outfitId);
   const sky = resolveTimeOfDay(timeOfDay);
 
@@ -470,11 +470,23 @@ function AlleyLandingStage({ loadout, houseState, timeOfDay = "evening", activeM
       <pointLight position={[-4.5, 4.5, -7.8]} intensity={sky.id === "night" ? 11 : 6} distance={16} decay={2} color="#FBBF24" />
       <pointLight position={[4.5, 4.5, -7.8]} intensity={sky.id === "night" ? 11 : 6} distance={16} decay={2} color="#FBBF24" />
 
-      {/* Cracked Asphalt Street Alley */}
+      {/* Cracked Asphalt Street Alley with subtle dusk sheen */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -10]} receiveShadow>
         <planeGeometry args={[14, 56]} />
-        <meshStandardMaterial color={asphaltTex ? "#FFFFFF" : "#2E333B"} map={asphaltTex} roughness={0.92} />
+        <meshStandardMaterial color={asphaltTex ? "#FFFFFF" : "#2E333B"} map={asphaltTex} metalness={0.14} roughness={0.78} />
       </mesh>
+      {/* Grounded Ambient Occlusion Contact Shadows beneath hero launchpad (skipped on Low) */}
+      {graphicsPreset !== "low" && (
+        <ContactShadows
+          position={[0, 0.05, -0.3]}
+          opacity={0.48}
+          scale={11}
+          blur={1.8}
+          far={4}
+          resolution={graphicsPreset === "ultra" ? 512 : 256}
+          color="#090D14"
+        />
+      )}
       {/* Textured Meadow Grass Ground Plane + Instanced 3D Grass Tufts + Concrete Curb */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, -10]} receiveShadow>
         <planeGeometry args={[120, 120]} />
@@ -547,8 +559,9 @@ function AlleyLandingStage({ loadout, houseState, timeOfDay = "evening", activeM
       {/* Right-Side AI ARENA Wall Sign + Left Watchtower Red 'A' Banner (on clean brick bays) */}
       <mesh position={[4.85, 2.35, -3.8]} rotation={[0, -Math.PI / 2, 0]}>
         <planeGeometry args={[5.0, 2.3]} />
-        <meshStandardMaterial map={billboardTex} emissive="#EF4444" emissiveMap={billboardTex} emissiveIntensity={0.35} roughness={0.32} />
+        <meshStandardMaterial map={billboardTex} emissive="#EF4444" emissiveMap={billboardTex} emissiveIntensity={0.42} roughness={0.28} />
       </mesh>
+      <pointLight position={[3.9, 2.6, -3.8]} intensity={graphicsPreset === "low" ? 0 : 4.5} distance={7.5} decay={2} color="#F87171" />
       <mesh position={[-4.82, 2.55, -2.5]} rotation={[0, Math.PI / 2, 0]}>
         <planeGeometry args={[1.45, 2.7]} />
         <meshStandardMaterial map={bannerTex} side={2} roughness={0.6} />
@@ -772,6 +785,7 @@ export const LobbyScene3D = memo(function LobbyScene3D({
             loadout={loadout}
             houseState={houseState}
             timeOfDay={timeOfDay}
+            graphicsPreset={graphicsPreset}
             activeMenu={activeMenu}
             keysRef={keysRef}
             triggerRef={triggerRef}
