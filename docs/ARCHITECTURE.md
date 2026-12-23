@@ -1,50 +1,62 @@
-# AI Arena — System Architecture
+# AI Arena IN — System Architecture
 
-AI Arena is structured as a decoupled pure-JavaScript ES6+ workspace separating the Phaser 3 interactive game client, the Express 5 REST + Socket.IO server, and the 27-table PostgreSQL relational database.
+AI Arena IN is a pure-JavaScript ES6+ monorepo separating the React 19 + Three.js/R3F 3D client (`client/`), the Express 5 + Socket.IO server (`server/`), and the PostgreSQL relational database (`database/`).
 
 ## 1. Repository Layout
 
 ```text
 ai-arena/
-├── client/                  # React 19 + Phaser 3 + Vite 6 + Tailwind CSS v4
-│   ├── public/              # Static mission visuals & icons
+├── client/                          # React 19 + Vite 6 + Three.js + R3F + Drei + Rapier
+│   ├── index.html                   # Full-screen #ai-arena-loader splash markup
+│   ├── vercel.json                  # Cache headers (immutable hashed assets, revalidate media/GLB)
+│   ├── public/assets/               # Logo, loading-bg.jpg, character GLBs, shooter-lib GLBs
 │   └── src/
-│       ├── components/
-│       │   ├── game/        # PhaserViewport, TitleScreen, GameHUD, Onboarding, NOVA, Settings
-│       │   ├── modes/       # MissionModal, GameplayModesModal, ProgressionModals
-│       │   └── ui/          # Button, Input, Textarea, Progress, Sonner
-│       ├── context/         # GameContext (bridging localStorage + backend sync + i18n)
-│       ├── data/            # Worlds, Challenges, Characters, Tutorials, Skill Tree, Shop
-│       ├── engine/          # Scoring rubrics, AEI calculator, Hybrid evaluator, Simulator
-│       ├── game/            # Phaser config, gameEvents bus, Title/WorldMap/Territory scenes
-│       ├── i18n/            # English (en), Bengali (bn), Hindi (hi)
-│       ├── services/        # apiClient.js (CSRF + cookies) & socketService.js
-│       └── utils/           # storage.js (v1->v2 migration), sound.js (Web Audio), speech.js
-├── server/                  # Node.js + Express 5 + Socket.IO + pg
-│   ├── config/              # env.js, db.js (graceful unconfigured/error reporting)
-│   ├── controllers/         # auth, game, ai, passport, admin
-│   ├── middleware/          # JWT auth/RBAC, CSRF double-submit, rateLimit, helmet/CORS
-│   ├── repositories/        # SQL data access (userRepository, gameRepository)
-│   ├── routes/              # /api/{auth,game,ai,passport,admin}
-│   ├── services/
-│   │   ├── ai/              # groqAdapter, geminiAdapter, aiGateway, hybridEvaluator
-│   │   ├── progression/     # progressionService (attempts, AEI, formal assessments, skills)
-│   │   └── rewards/         # rewardService (FOR UPDATE coin shop & daily bonuses)
-│   ├── sockets/             # socketHandler.js (Prompt Duel / Co-op rooms)
-│   └── validators/          # Zod request validation schemas
-├── database/                # schema.sql, migrations/, seeds/, pgadmin_full_setup.sql, migrate/seed JS
-├── tests/                   # client/ (Vitest), server/ (node --test), e2e/ (Playwright)
-└── docs/                    # Architecture, Game Design, API, Database, Deployment, Testing
+│       ├── App.jsx                  # Screen router: lobby | playing | home (lazy-loaded)
+│       ├── main.jsx                 # Entry point + loader progress bar & close-zoom exit
+│       ├── styles/index.css         # Tailwind v4 + lobby glass/skew + loader zoom CSS
+│       ├── context/GameContext.jsx  # Auth, profile, XP, Wallet/Vault coins, houseState, settings
+│       ├── data/
+│       │   ├── armory.js            # Operators, modes, weapons, scopes, armor, outfits
+│       │   └── houseCatalog.js      # 16 manual build blocks, 10 paint colors, 9x9x4 grid config
+│       ├── game3d/
+│       │   ├── LobbyScene3D.jsx     # Rapier-free 3D lobby, launchpad, free-roam hero, meadow house
+│       │   ├── ArenaWorld3D.jsx     # Rapier 3D combat loop, AI, ground sampling, driveable cars/roadkill
+│       │   ├── WorldEnvironment.jsx # Battlefield terrain, bridge, buildings, instanced forest
+│       │   ├── ArenaSixZones.jsx    # Six connected tactical map zones
+│       │   ├── ArenaLandmarks.jsx   # Orbital spire, dropship, barricades, towers
+│       │   ├── CharacterModel.jsx   # Rigged GLB characters, IK arms, animations, recoil, shadows
+│       │   ├── ShooterLibAssets.jsx # CC0 GLB loader, metallic weapon PBR, WEAPON_GRIP_CONFIG
+│       │   ├── HouseModel3D.jsx     # Textured modular block renderer (reused in Lobby & Home Universe)
+│       │   ├── RealisticSky.jsx     # Procedural Morning/Day/Evening/Night sky dome, stars & clouds
+│       │   ├── CombatVFX.jsx        # Dust motes, hit sparks, kill shockwaves, brass shell casings
+│       │   └── textures3d.js        # Cached procedural PBR canvas textures (grass, brick, shingle, water)
+│       └── components/
+│           ├── home/HomeUniverseScreen.jsx   # Full-screen playable 3D Home Universe + Build & Vault
+│           ├── lobby/LobbyScreen.jsx         # Reference-matched HUD + simplified 3-mode selector
+│           ├── lobby/LobbyModals.jsx         # Customize (with 3D gun preview), Rooms, Bag, Settings
+│           └── game3d/
+│               ├── ArenaMatchContainer.jsx   # Match lifecycle & HUD bridge
+│               ├── GameHud3D.jsx             # Tactical HUD, minimap, drive prompts, 3-col Bag [Tab]
+│               ├── TouchNavControls.jsx      # PUBG-style translucent thumbstick & circular buttons
+│               └── WeaponPreview3D.jsx       # Live rotating 3D GLB gunsmith turntable
+├── server/                          # Node.js + Express 5 + Socket.IO + pg
+├── database/                        # schema.sql, migrations/, seeds/, pgadmin_full_setup.sql
+├── tests/                           # client/ (Vitest: 12 tests), server/ (node --test: 16 tests)
+└── docs/                            # Architecture, Game Design, API, Database, Testing
 ```
 
-## 2. Phaser 3 & React Bridge
+## 2. Three Lazy-Loaded 3D Universes
 
-- **Rendering & Movement:** `PhaserViewport.jsx` mounts a `Phaser.Game` (`TitleScene`, `WorldMapScene`, `TerritoryScene`) with Arcade physics (`WASD`, Arrow keys, click-to-move, `[E]` interaction prompts).
-- **Event Bus:** Scenes communicate with React overlays via `gameEvents` (`world:select`, `station:activate`) rather than coupling Phaser internals to React state.
-- **Keyboard Safety:** `TerritoryScene` calls `disableGlobalCapture()`, `clearCaptures()`, and registers movement keys with `enableCapture = false`. While any modal is open or an input/textarea/select is focused, scene keyboard movement pauses so typing never gets intercepted.
+| Route State (`screen`) | Component | Physics | Purpose |
+| :--- | :--- | :--- | :--- |
+| `"lobby"` | `LobbyScene3D` + `LobbyScreen` | None (lightweight) | Showcase, free-roam courtyard & meadow, mode selection, customization, rooms |
+| `"playing"` | `ArenaMatchContainer` + `ArenaWorld3D` | Rapier 3D | Tactical combat, loot, shrinking zone, driveable cars & roadkill, treasure |
+| `"home"` | `HomeUniverseScreen` | Lightweight custom | Sunlit free-roam valley, live manual block-by-block house builder, Coin Vault |
 
-## 3. Core Separation Rules
+## 3. Performance & Grounding Design
 
-1. **Deterministic Gameplay vs. External AI:** Core rubric scoring (`client/src/engine/scoring.js`) and Simulation Mode (`simulator.js`) run locally without network dependencies. When `GROQ_API_KEY` or `GEMINI_API_KEY` are absent, live AI endpoints return HTTP `503` (`status: "unavailable"`) rather than fabricating live AI responses.
-2. **Gameplay Progression vs. Formal AEI Assessment:** Training/campaign missions grant XP and Coins (with repeat diminishing returns), while baseline/checkpoint assessments (`mode: "assessment"`) are stored separately so diagnostic runs never inflate XP.
-3. **Human Players vs. Bot Opponents:** Multiplayer matches and leaderboards explicitly flag AI bots (`isBot: true` / `is_bot_opponent`) alongside verified human entries.
+- **Zero Rapier in Lobby & Home Universe:** Keeps initial lobby bundle fast (`LobbyScene3D` `~19 kB`, `HomeUniverseScreen` `~19 kB`, `CombatVFX` `~4.2 kB`, `RealisticSky` `~5.8 kB`).
+- **GPU Instancing:** 2,200 lobby grass clumps (`LobbyGrassField`), outer forest batches, and perimeter buttresses use single-draw-call `InstancedMesh`.
+- **Cached Procedural PBR Textures:** `textures3d.js` caches all generated canvas textures (`meadow`, `brick`, `asphalt`, `stone`, `wood`, `water`, `tint-masonry`, `roof-shingle`) with anisotropy.
+- **Exact Ground Height Sampling:** `sampleArenaGroundY(x, z)` keeps non-Rapier AI enemies and driveable vehicles smoothly flush on top of the stone creek bridge (`y = 0.50` / `0.53`) and both ramps (`z = 25.8..29.5` and `z = 38.5..42.2`).
+- **Local Persistence:** `GameContext.jsx` persists alias, level, XP, Wallet coins, Vault-stored coins, daily reward claim date, custom 3D house blocks, loadout, unlocked items, `timeOfDay`, and settings in `localStorage`.
