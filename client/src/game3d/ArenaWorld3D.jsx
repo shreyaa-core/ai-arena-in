@@ -19,8 +19,7 @@ import {
   MELEE_MOVES,
   TREASURE_CONFIG,
 } from "./combatUtils.js";
-import { WORLD_TASKS } from "./WorldEnvironment.jsx";
-import { NeonDistrict3D } from "../game/maps/NeonDistrict3D.tsx";
+import { WORLD_TASKS, WorldEnvironment } from "./WorldEnvironment.jsx";
 
 /**
  * Exact surface height for non-Rapier AI enemies & remote characters so their
@@ -1912,14 +1911,7 @@ function ArenaSimulation({
         </mesh>
       )}
 
-      {/* Solid Rapier ground collider so player, enemies, and vehicles never fall through */}
-      <RigidBody type="fixed" colliders={false}>
-        <CuboidCollider args={[90, 1, 90]} position={[0, -1, 0]} />
-      </RigidBody>
-
-      <Suspense fallback={null}>
-        <NeonDistrict3D quality={settings.graphicsPreset === "ultra" ? "high" : settings.graphicsPreset || "medium"} />
-      </Suspense>
+      <WorldEnvironment unlockedTaskIds={unlockedTaskIds} graphicsPreset={settings.graphicsPreset} />
     </>
   );
 }
