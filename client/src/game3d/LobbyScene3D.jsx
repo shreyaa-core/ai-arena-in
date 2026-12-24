@@ -71,6 +71,8 @@ function LobbyPatrolOperator({
     z: route[0].z,
     rotY: route[0].pauseRotY,
     curSpeed: 0,
+    vx: 0,
+    vz: 0,
     manualUntil: 0,
     manualAction: "idle",
     manualActionUntil: 0,
@@ -139,6 +141,8 @@ function LobbyPatrolOperator({
       const isJumping = now < s.jumpUntil;
       const jumpArcY = isJumping ? Math.sin(((0.58 - (s.jumpUntil - now)) / 0.58) * Math.PI) * 0.62 : 0;
 
+      const dtSafe = Math.min(delta, 0.04);
+      const touchMag = Math.hypot(touchState.fwd || 0, touchState.strafe || 0);
       if (Math.abs(forwardIn) > 0.08 || Math.abs(strafeIn) > 0.08) {
         camera.getWorldDirection(_camFwd);
         _camFwd.y = 0;
@@ -152,21 +156,25 @@ function LobbyPatrolOperator({
         const nx = moveX / mag;
         const nz = moveZ / mag;
 
-        const touchMag = Math.hypot(touchState.fwd || 0, touchState.strafe || 0);
         const isSprinting =
           !isCrouching && Boolean(keys.ShiftLeft || keys.ShiftRight || sprintToggleRef?.current || touchMag > 0.78);
-        const targetSpeed = isCrouching ? 1.25 : isSprinting ? 4.2 : 2.35;
-        s.curSpeed += (targetSpeed - s.curSpeed) * (1 - Math.exp(-10 * dt));
-        if (Math.abs(camera.fov - (isSprinting ? 48.5 : 44)) > 0.08) {
-          camera.fov = THREE.MathUtils.lerp(camera.fov, isSprinting ? 48.5 : 44, 1 - Math.exp(-8 * dt));
+        const targetSpeed = isCrouching ? 1.35 : isSprinting ? 4.4 : 2.5;
+        const accel = 1 - Math.exp(-10 * dtSafe);
+        s.vx += (nx * targetSpeed - s.vx) * accel;
+        s.vz += (nz * targetSpeed - s.vz) * accel;
+        s.curSpeed = Math.hypot(s.vx, s.vz);
+
+        const targetFov = isSprinting ? 48.5 : 44;
+        if (Math.abs(camera.fov - targetFov) > 0.06) {
+          camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-7 * dtSafe));
           camera.updateProjectionMatrix();
         }
-        let nextX = s.x + nx * s.curSpeed * dt;
-        let nextZ = THREE.MathUtils.clamp(s.z + nz * s.curSpeed * dt, -36.0, 34.0);
+        let nextX = s.x + s.vx * dtSafe;
+        let nextZ = THREE.MathUtils.clamp(s.z + s.vz * dtSafe, -36.0, 34.0);
 
-        // Inside the brick warehouse corridor stay between walls; outside roam the entire grass ground
+        // Inside the brick warehouse corridor stay between sidewalks; outside roam entire grass ground
         const inAlleyCorridor = nextZ >= -27.5 && nextZ <= 5.0;
-        const maxX = inAlleyCorridor ? 4.15 : 28.0;
+        const maxX = inAlleyCorridor ? 4.0 : 28.0;
         nextX = THREE.MathUtils.clamp(nextX, -maxX, maxX);
 
         // Keep clear of parked 4x4 vehicle footprint in midground right
@@ -180,7 +188,9 @@ function LobbyPatrolOperator({
 
         s.x = nextX;
         s.z = nextZ;
-        s.rotY = lerpAngle(s.rotY, Math.atan2(nx, nz), 1 - Math.exp(-11 * dt));
+        if (s.curSpeed > 0.12) {
+          s.rotY = lerpAngle(s.rotY, Math.atan2(s.vx, s.vz), 1 - Math.exp(-11 * dtSafe));
+        }
         s.manualUntil = now + 18.0;
         s.manualActionUntil = 0;
         syncAnim(isJumping ? "jump" : isCrouching ? "crouch_walk" : isSprinting ? "sprint" : "walk");
@@ -191,12 +201,28 @@ function LobbyPatrolOperator({
         }
         if (orbitRef?.current) {
           orbitRef.current.target.lerp(
-            _camFwd.set(s.x, 0.92, s.z),
-            1 - Math.exp(-6 * dt),
+            _camFwd.set(s.x, 0.94, s.z),
+            1 - Math.exp(-7 * dtSafe),
           );
           orbitRef.current.update();
         }
         return;
+      }
+
+      // Smooth natural deceleration / coasting when releasing movement keys
+      if (Math.abs(s.vx) > 0.03 || Math.abs(s.vz) > 0.03) {
+        const decel = Math.exp(-10 * dtSafe);
+        s.vx *= decel;
+        s.vz *= decel;
+        s.curSpeed = Math.hypot(s.vx, s.vz);
+        s.z = THREE.MathUtils.clamp(s.z + s.vz * dtSafe, -36.0, 34.0);
+        const maxX = s.z >= -27.5 && s.z <= 5.0 ? 4.0 : 28.0;
+        s.x = THREE.MathUtils.clamp(s.x + s.vx * dtSafe, -maxX, maxX);
+        if (opRef.current) opRef.current.position.set(s.x, jumpArcY, s.z);
+        if (orbitRef?.current) {
+          orbitRef.current.target.lerp(_camFwd.set(s.x, 0.94, s.z), 1 - Math.exp(-7 * dtSafe));
+          orbitRef.current.update();
+        }
       }
 
       if (now < s.manualUntil || isCrouching || isJumping) {
@@ -507,6 +533,45 @@ function AlleyLandingStage({ loadout, houseState, timeOfDay = "evening", graphic
         <boxGeometry args={[14.3, 0.12, 0.28]} />
         <meshStandardMaterial color="#68727E" roughness={0.86} />
       </mesh>
+      {/* Raised Concrete Sidewalks along both brick warehouse walls */}
+      <mesh position={[-4.55, 0.075, -12]} receiveShadow>
+        <boxGeometry args={[0.85, 0.15, 34]} />
+        <meshStandardMaterial color="#7C8591" roughness={0.88} />
+      </mesh>
+      <mesh position={[4.55, 0.075, -12]} receiveShadow>
+        <boxGeometry args={[0.85, 0.15, 34]} />
+        <meshStandardMaterial color="#7C8591" roughness={0.88} />
+      </mesh>
+      {/* Dashed Amber Tactical Road Center Markings */}
+      {[-22, -18, -14, -10, -6, 6, 10, 14].map((rz) => (
+        <mesh key={`road-dash-${rz}`} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, rz]}>
+          <planeGeometry args={[0.22, 1.85]} />
+          <meshBasicMaterial color="#F2A900" transparent opacity={0.68} />
+        </mesh>
+      ))}
+      {/* Glowing Courtyard Bollard Lights leading toward Rear Meadow & Home */}
+      {[[-2.6, 14.5], [2.6, 14.5], [-2.6, 17.6], [2.6, 17.6]].map(([bx, bz], i) => (
+        <group key={`bollard-${i}`} position={[bx, 0, bz]}>
+          <mesh position={[0, 0.36, 0]} castShadow>
+            <cylinderGeometry args={[0.07, 0.09, 0.72, 10]} />
+            <meshStandardMaterial color="#1E293B" metalness={0.55} roughness={0.4} />
+          </mesh>
+          <mesh position={[0, 0.72, 0]}>
+            <cylinderGeometry args={[0.065, 0.065, 0.12, 10]} />
+            <meshBasicMaterial color="#FDE047" />
+          </mesh>
+        </group>
+      ))}
+      {/* Distant Smooth Horizon Mountain Ridges */}
+      {[[-46, -54, 34, 18], [0, -64, 42, 22], [48, -52, 36, 19], [-52, 46, 36, 17], [0, 62, 44, 21], [50, 48, 38, 18]].map(([hx, hz, rad, h], i) => (
+        <mesh key={`ridge-${i}`} position={[hx, -1.2, hz]} scale={[rad, h, rad * 0.75]}>
+          <sphereGeometry args={[1, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.5]} />
+          <meshStandardMaterial
+            color={sky.id === "night" ? "#101B2E" : sky.id === "evening" ? "#4B4A58" : "#5B7664"}
+            roughness={0.98}
+          />
+        </mesh>
+      ))}
       <LobbyGrassField />
 
       {/* Left Brick Garage Row with Concrete Parapet & Blue Doors */}

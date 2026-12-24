@@ -8,6 +8,7 @@ import { getSocket } from "../services/socketService.js";
 import { playClick, playFootstep, playGunshot, playHitmarker, playKick, playPunch, playReload, playRewardSound } from "../utils/audio3d.js";
 import { CharacterModel } from "./CharacterModel.jsx";
 import { AtmosphericMotes, CombatVFXLayer } from "./CombatVFX.jsx";
+import { RealisticSky, resolveTimeOfDay } from "./RealisticSky.jsx";
 import { ModKitProp } from "./ModKitAssets.jsx";
 import { ShooterAssetProp, weaponGlbForKind } from "./ShooterLibAssets.jsx";
 import {
@@ -1687,9 +1688,16 @@ function ArenaSimulation({
 
   return (
     <>
-      <color attach="background" args={["#5C9DE2"]} />
-      <fog attach="fog" args={["#8DB9E5", 98, 255]} />
-      <Sky sunPosition={[62, 54, 42]} turbidity={1.4} rayleigh={0.48} mieCoefficient={0.004} mieDirectionalG={0.78} />
+      {(() => {
+        const sky = resolveTimeOfDay(settings.timeOfDay || "day");
+        return (
+          <>
+            <color attach="background" args={[sky.bg]} />
+            <fog attach="fog" args={[sky.fogColor, sky.fogNear * 2.2, sky.fogFar * 2.4]} />
+            <RealisticSky preset={sky.id} />
+          </>
+        );
+      })()}
 
       {/* Local Procedural IBL Reflections (zero remote HDRI fetches) for Water, Steel & Weapons */}
       <Environment resolution={128} frames={1}>

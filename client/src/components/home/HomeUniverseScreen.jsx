@@ -60,7 +60,8 @@ function HomePlayerAvatar({ loadout, orbitRef, keysRef }) {
     x: 0,
     z: 6.8,
     rotY: Math.PI,
-    speed: 0,
+    vx: 0,
+    vz: 0,
     jumpUntil: 0,
   });
   const [animState, setAnimState] = useState("idle");
@@ -74,7 +75,7 @@ function HomePlayerAvatar({ loadout, orbitRef, keysRef }) {
   };
 
   useFrame((root, delta) => {
-    const dt = Math.min(delta, 0.05);
+    const dt = Math.min(delta, 0.04);
     const now = root.clock.elapsedTime;
     const keys = keysRef.current || {};
     const s = stateRef.current;
@@ -103,23 +104,40 @@ function HomePlayerAvatar({ loadout, orbitRef, keysRef }) {
       const nx = mx / mag;
       const nz = mz / mag;
 
-      const targetSpeed = isCrouching ? 1.8 : isSprinting ? 5.6 : 3.2;
-      s.speed += (targetSpeed - s.speed) * (1 - Math.exp(-10 * dt));
-      s.x = THREE.MathUtils.clamp(s.x + nx * s.speed * dt, -26, 26);
-      s.z = THREE.MathUtils.clamp(s.z + nz * s.speed * dt, -26, 26);
-      s.rotY = lerpAngle(s.rotY, Math.atan2(nx, nz), 1 - Math.exp(-12 * dt));
+      const targetSpeed = isCrouching ? 2.0 : isSprinting ? 6.0 : 3.4;
+      const accel = 1 - Math.exp(-10 * dt);
+      s.vx += (nx * targetSpeed - s.vx) * accel;
+      s.vz += (nz * targetSpeed - s.vz) * accel;
+      const spd = Math.hypot(s.vx, s.vz);
+      if (spd > 0.12) {
+        s.rotY = lerpAngle(s.rotY, Math.atan2(s.vx, s.vz), 1 - Math.exp(-12 * dt));
+      }
+      const targetFov = isSprinting ? 50 : 46;
+      if (Math.abs(camera.fov - targetFov) > 0.08) {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-7 * dt));
+        camera.updateProjectionMatrix();
+      }
       syncAnim(isJumping ? "jump" : isCrouching ? "crouch_walk" : isSprinting ? "sprint" : "walk");
     } else {
-      s.speed *= Math.exp(-10 * dt);
+      const decel = Math.exp(-10 * dt);
+      s.vx *= decel;
+      s.vz *= decel;
+      if (Math.abs(camera.fov - 46) > 0.08) {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, 46, 1 - Math.exp(-7 * dt));
+        camera.updateProjectionMatrix();
+      }
       syncAnim(isJumping ? "jump" : isCrouching ? "crouch" : "idle");
     }
+
+    s.x = THREE.MathUtils.clamp(s.x + s.vx * dt, -26, 26);
+    s.z = THREE.MathUtils.clamp(s.z + s.vz * dt, -26, 26);
 
     if (groupRef.current) {
       groupRef.current.position.set(s.x, jumpY, s.z);
       groupRef.current.rotation.y = s.rotY;
     }
     if (orbitRef.current) {
-      orbitRef.current.target.lerp(_camFwd.set(s.x, 1.05 + jumpY * 0.3, s.z), 1 - Math.exp(-5 * dt));
+      orbitRef.current.target.lerp(_camFwd.set(s.x, 1.05 + jumpY * 0.3, s.z), 1 - Math.exp(-6.5 * dt));
       orbitRef.current.update();
     }
   });
