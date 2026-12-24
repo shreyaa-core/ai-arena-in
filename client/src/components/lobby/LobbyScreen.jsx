@@ -78,8 +78,11 @@ class ViewportErrorBoundary extends React.Component {
 export function LobbyScreen() {
   const {
     setScreen,
+    authUser,
+    socketStatus,
     profile,
     bankedCoins,
+    dailyClaimedToday,
     houseState,
     loadout,
     settings,
@@ -107,6 +110,14 @@ export function LobbyScreen() {
           ? "Play Squad Mode"
           : "Play Solo Survival";
   const levelXp = (Number(profile.xp) || 0) % 100;
+  const rankTitle =
+    profile.level >= 8 ? "Commander" : profile.level >= 5 ? "Sergeant" : profile.level >= 3 ? "Corporal" : "Recruit";
+  const secondaryWeapon = weaponById(loadout.secondaryWeaponId);
+  const houseBlockCount = houseState?.customBlocks?.length || 0;
+  const liveConnected = socketStatus === "connected";
+  const roomCountLabel = multiplayerRoom?.players?.length
+    ? `${multiplayerRoom.players.length} In Room`
+    : "Solo / Local";
   const activeOp =
     CHARACTER_ARCHETYPES.find((c) => c.id === loadout.characterArchetype) || CHARACTER_ARCHETYPES[0];
   const weapon = weaponById(loadout.primaryWeaponId);
@@ -311,8 +322,8 @@ export function LobbyScreen() {
               <div className="flex items-center gap-2 border-r border-white/15 pr-3">
                 <Shield className="h-5 w-5 text-[#F2A900]" />
                 <div className="leading-tight">
-                  <div className="font-bold uppercase tracking-wider text-white">Season 1</div>
-                  <div className="font-mono text-[9px] text-[#94A3B8]">Ends in: 27d 14h</div>
+                  <div className="font-bold uppercase tracking-wider text-white">Bharat Sector</div>
+                  <div className="font-mono text-[9px] text-[#94A3B8]">{houseBlockCount} Home Blocks</div>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -444,20 +455,24 @@ export function LobbyScreen() {
 
           {/* RIGHT COLUMN */}
           <div className="pointer-events-auto flex w-full flex-col gap-2 lg:w-[270px]">
-            {/* Daily Mission Card */}
+            {/* Daily Vault Stash Card (Real localStorage status) */}
             <button
               type="button"
-              onClick={() => { playClick(); setActiveMenu("missions"); }}
+              onClick={() => { playClick(); setActiveMenu(null); setScreen("home"); }}
               className="lobby-glass flex items-center justify-between gap-2 border-l-2 border-l-[#F2A900] px-3 py-2 text-left transition-colors hover:border-[#F2A900]"
             >
               <div>
                 <div className="flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#F2A900]">
-                  <Star className="h-3 w-3 fill-current" /> Daily Mission
+                  <Star className="h-3 w-3 fill-current" /> Daily Vault Coins
                 </div>
-                <div className="mt-0.5 text-xs font-bold text-white">Win 1 Match</div>
+                <div className="mt-0.5 text-xs font-bold text-white">
+                  {dailyClaimedToday ? "Claimed Today" : "Claim +150 Coins"}
+                </div>
               </div>
               <div className="flex items-center gap-2">
-                <span className="font-mono text-[11px] text-[#CBD5E1]">0 / 1</span>
+                <span className="font-mono text-[11px] text-[#CBD5E1]">
+                  {dailyClaimedToday ? "1 / 1" : "0 / 1"}
+                </span>
                 <Gift className="h-6 w-6 text-[#F2A900]" />
               </div>
             </button>
@@ -477,9 +492,11 @@ export function LobbyScreen() {
                     <span className="truncate font-display text-sm font-black uppercase tracking-wider text-white">
                       {profile.alias}
                     </span>
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_6px_#34D399]" />
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${authUser ? "bg-emerald-400 shadow-[0_0_6px_#34D399]" : "bg-[#F2A900]"}`} />
                   </div>
-                  <div className="font-mono text-[10px] text-emerald-400">Online</div>
+                  <div className={`font-mono text-[10px] ${authUser ? "text-emerald-400" : "text-[#FDE68A]"}`}>
+                    {authUser ? "Signed In" : "Local Profile"}
+                  </div>
                   <div className="mt-1 flex items-center justify-between font-mono text-[9px] text-[#CBD5E1]">
                     <span>Lv. {profile.level}</span>
                     <span>{levelXp} / 100 XP</span>
@@ -492,8 +509,8 @@ export function LobbyScreen() {
               <div className="mt-2 flex items-center gap-2.5 border-t border-white/10 pt-2">
                 <Shield className="h-6 w-6 text-[#D99B26]" />
                 <div className="leading-tight">
-                  <div className="font-display text-xs font-black uppercase tracking-wider text-white">Bronze I</div>
-                  <div className="font-mono text-[9px] text-[#94A3B8]">Next Rank: 100 XP</div>
+                  <div className="font-display text-xs font-black uppercase tracking-wider text-white">{rankTitle}</div>
+                  <div className="font-mono text-[9px] text-[#94A3B8]">{100 - levelXp} XP to Lv. {profile.level + 1}</div>
                 </div>
               </div>
             </div>
@@ -528,8 +545,8 @@ export function LobbyScreen() {
                   <span className="truncate font-bold text-[#7DD3FC]">{scope.name}</span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] text-[#94A3B8]">Grenade</span>
-                  <span className="truncate font-bold text-white">Frag Grenade</span>
+                  <span className="font-mono text-[10px] text-[#94A3B8]">Sidearm</span>
+                  <span className="truncate font-bold text-white">{secondaryWeapon.name}</span>
                 </div>
               </div>
               <button
@@ -554,13 +571,11 @@ export function LobbyScreen() {
         <footer className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-[#0A0E16]/88 px-3 py-1.5 font-mono text-[10px] text-[#CBD5E1] backdrop-blur-md sm:px-5">
           <div className="flex items-center gap-2.5 whitespace-nowrap">
             <span className="inline-flex items-end gap-0.5" aria-hidden="true">
-              <span className="h-1.5 w-0.5 bg-emerald-400" />
-              <span className="h-2 w-0.5 bg-emerald-400" />
-              <span className="h-3 w-0.5 bg-emerald-400" />
+              <span className={`h-1.5 w-0.5 ${liveConnected ? "bg-emerald-400" : "bg-[#F2A900]"}`} />
+              <span className={`h-2 w-0.5 ${liveConnected ? "bg-emerald-400" : "bg-[#F2A900]/70"}`} />
+              <span className={`h-3 w-0.5 ${liveConnected ? "bg-emerald-400" : "bg-white/25"}`} />
             </span>
-            <span>Server: India</span>
-            <span className="text-white/25">|</span>
-            <span>Ping: <strong className="text-emerald-400">32ms</strong></span>
+            <span>{liveConnected ? "Server: Connected" : "Mode: Local / Offline Ready"}</span>
           </div>
 
           <div className="hidden items-center gap-3 uppercase tracking-wider text-[#CBD5E1]/90 md:flex">
@@ -608,7 +623,7 @@ export function LobbyScreen() {
               })}
             </div>
             <Users className="h-3.5 w-3.5 text-[#F2A900]" />
-            <span>1,248 Players Online</span>
+            <span>{roomCountLabel}</span>
           </div>
         </footer>
       </div>
