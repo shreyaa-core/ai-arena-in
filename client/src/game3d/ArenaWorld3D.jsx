@@ -1,7 +1,7 @@
 import { Suspense, memo, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, Sky } from "@react-three/drei";
-import { CapsuleCollider, Physics, RigidBody } from "@react-three/rapier";
+import { CapsuleCollider, CuboidCollider, Physics, RigidBody } from "@react-three/rapier";
 import * as THREE from "three";
 import { SCOPE_CATALOG, armorById, buildMatchArsenal, outfitById, scopeById, weaponById } from "../data/armory.js";
 import { getSocket } from "../services/socketService.js";
@@ -1912,7 +1912,14 @@ function ArenaSimulation({
         </mesh>
       )}
 
-      <NeonDistrict3D quality={settings.graphicsPreset === "ultra" ? "high" : settings.graphicsPreset || "medium"} />
+      {/* Solid Rapier ground collider so player, enemies, and vehicles never fall through */}
+      <RigidBody type="fixed" colliders={false}>
+        <CuboidCollider args={[90, 1, 90]} position={[0, -1, 0]} />
+      </RigidBody>
+
+      <Suspense fallback={null}>
+        <NeonDistrict3D quality={settings.graphicsPreset === "ultra" ? "high" : settings.graphicsPreset || "medium"} />
+      </Suspense>
     </>
   );
 }
