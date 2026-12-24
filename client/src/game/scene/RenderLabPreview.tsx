@@ -42,6 +42,12 @@ export function RenderLabPreview() {
 
       {/* Top preset & FPS bar */}
       <div className="pointer-events-auto absolute left-3 top-3 flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-[#0b1120]/80 px-3 py-2 backdrop-blur-md">
+        <a
+          href="/"
+          className="rounded border border-amber-400/50 bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300 hover:bg-amber-400 hover:text-slate-950"
+        >
+          ← Lobby
+        </a>
         <span className="text-xs font-bold tracking-wider text-amber-400">
           RENDER &amp; CHAR LAB
         </span>

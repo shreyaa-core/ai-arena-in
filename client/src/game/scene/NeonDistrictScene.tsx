@@ -275,7 +275,13 @@ export function NeonDistrictScene() {
       </div>
 
       {/* Top map & zone HUD */}
-      <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-[#0b1120]/85 px-3 py-2 text-[11px] font-semibold backdrop-blur-md">
+      <div className="pointer-events-auto absolute left-3 top-3 flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-[#0b1120]/85 px-3 py-2 text-[11px] font-semibold backdrop-blur-md">
+        <a
+          href="/"
+          className="rounded border border-amber-400/50 bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300 hover:bg-amber-400 hover:text-slate-950"
+        >
+          ← Lobby
+        </a>
         <span className="text-amber-400">NEON DISTRICT</span>
         <span className="rounded bg-white/10 px-1.5 py-0.5 text-sky-300">{hud.zoneName}</span>
         <span className="rounded bg-white/10 px-1.5 py-0.5 uppercase text-purple-300">

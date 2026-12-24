@@ -282,7 +282,13 @@ export function MovementTestScene() {
         <MovementLabRig onTelemetry={setT} />
       </GameCanvas>
 
-      <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap gap-2 rounded-lg border border-white/10 bg-[#0b1120]/85 px-3 py-2 font-mono text-[11px] backdrop-blur-md">
+      <div className="pointer-events-auto absolute left-3 top-3 flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-[#0b1120]/85 px-3 py-2 font-mono text-[11px] backdrop-blur-md">
+        <a
+          href="/"
+          className="rounded border border-amber-400/50 bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300 hover:bg-amber-400 hover:text-slate-950"
+        >
+          ← Lobby
+        </a>
         <span className="font-bold text-amber-400">MOVEMENT LAB</span>
         <span className="text-sky-300">{t.mode}</span>
         <span className="text-emerald-300">{t.speed} m/s</span>
