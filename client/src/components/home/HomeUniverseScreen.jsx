@@ -129,8 +129,8 @@ function HomePlayerAvatar({ loadout, orbitRef, keysRef }) {
       syncAnim(isJumping ? "jump" : isCrouching ? "crouch" : "idle");
     }
 
-    s.x = THREE.MathUtils.clamp(s.x + s.vx * dt, -26, 26);
-    s.z = THREE.MathUtils.clamp(s.z + s.vz * dt, -26, 26);
+    s.x = THREE.MathUtils.clamp(s.x + s.vx * dt, -19, 19);
+    s.z = THREE.MathUtils.clamp(s.z + s.vz * dt, -19, 19);
 
     if (groupRef.current) {
       groupRef.current.position.set(s.x, jumpY, s.z);
@@ -195,8 +195,8 @@ function HomeWorldTerrain({ timeOfDay = "day" }) {
 
   const hills = useMemo(
     () => [
-      [-34, -38, 16, 11], [0, -46, 22, 14], [34, -36, 17, 10],
-      [-42, 4, 15, 9], [44, 6, 16, 10], [0, 46, 20, 11],
+      [-48, -50, 18, 9], [0, -58, 24, 11], [48, -48, 18, 9],
+      [-56, 4, 17, 8], [58, 6, 17, 8], [0, 58, 22, 9],
     ],
     [],
   );
