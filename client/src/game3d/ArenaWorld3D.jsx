@@ -20,6 +20,7 @@ import {
   TREASURE_CONFIG,
 } from "./combatUtils.js";
 import { WORLD_TASKS, WorldEnvironment } from "./WorldEnvironment.jsx";
+import { NeonDistrictOverlay } from "../game/maps/NeonDistrictOverlay.tsx";
 
 /**
  * Exact surface height for non-Rapier AI enemies & remote characters so their
@@ -1912,6 +1913,7 @@ function ArenaSimulation({
       )}
 
       <WorldEnvironment unlockedTaskIds={unlockedTaskIds} graphicsPreset={settings.graphicsPreset} />
+      <NeonDistrictOverlay />
     </>
   );
 }
