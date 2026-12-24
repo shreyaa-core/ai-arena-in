@@ -19,7 +19,8 @@ import {
   MELEE_MOVES,
   TREASURE_CONFIG,
 } from "./combatUtils.js";
-import { WORLD_TASKS, WorldEnvironment } from "./WorldEnvironment.jsx";
+import { WORLD_TASKS } from "./WorldEnvironment.jsx";
+import { NeonDistrict3D } from "../game/maps/NeonDistrict3D.tsx";
 
 /**
  * Exact surface height for non-Rapier AI enemies & remote characters so their
@@ -1911,7 +1912,7 @@ function ArenaSimulation({
         </mesh>
       )}
 
-      <WorldEnvironment unlockedTaskIds={unlockedTaskIds} graphicsPreset={settings.graphicsPreset} />
+      <NeonDistrict3D quality={settings.graphicsPreset === "ultra" ? "high" : settings.graphicsPreset || "medium"} />
     </>
   );
 }

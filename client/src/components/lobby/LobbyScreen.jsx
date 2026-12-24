@@ -1,5 +1,4 @@
 import React, { Suspense, lazy, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import {
   Bell,
   Briefcase,
@@ -100,7 +99,6 @@ export function LobbyScreen() {
     multiplayerRoom,
   } = useGame();
 
-  const navigate = useNavigate();
   const lobbyActionsRef = useRef(null);
   const [touchRun, setTouchRun] = useState(false);
   const [touchCrouch, setTouchCrouch] = useState(false);
@@ -583,43 +581,6 @@ export function LobbyScreen() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-[10px] text-[#94A3B8]">Sidearm</span>
                   <span className="truncate font-bold text-white">{secondaryWeapon.name}</span>
-                </div>
-              </div>
-              {/* Direct Live 3D Map & Lab Launchers */}
-              <div className="space-y-1.5 pt-1" role="group" aria-label="Upgraded 3D Arenas">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playClick();
-                    navigate("/neon-district");
-                  }}
-                  className="flex w-full items-center justify-between border border-[#F2A900] bg-gradient-to-r from-[#F2A900]/25 via-[#1A1F2B]/90 to-[#12161E]/95 px-3 py-2 text-left transition-all hover:bg-[#F2A900] hover:text-[#0B0E14]"
-                >
-                  <span className="flex items-center gap-2 font-display text-[11px] font-black uppercase tracking-[0.12em]">
-                    <Target className="h-3.5 w-3.5 text-[#F2A900]" /> Neon District (10P 3D)
-                  </span>
-                  <span className="rounded bg-[#F2A900] px-1.5 py-0.5 font-mono text-[8px] font-black text-[#0B0E14]">
-                    NEW
-                  </span>
-                </button>
-                <div className="grid grid-cols-3 gap-1">
-                  {[
-                    { path: "/shooting-range", label: "Range" },
-                    { path: "/movement-lab", label: "Move Lab" },
-                    { path: "/render-lab", label: "Char Lab" },
-                  ].map((item) => (
-                    <button
-                      key={item.path}
-                      type="button"
-                      onClick={() => {
-                        playClick();
-                        navigate(item.path);
-                      }}
-                      className="border border-white/15 bg-[#121720]/85 py-1.5 font-mono text-[9px] font-bold uppercase tracking-wider text-[#CBD5E1] transition-colors hover:border-[#F2A900] hover:text-white"
-                    >
-                      {item.label}
-                    </button>
-                  ))}
                 </div>
               </div>
               <div className="mt-2 grid grid-cols-2 gap-1.5 border-t border-white/10 pt-2">
