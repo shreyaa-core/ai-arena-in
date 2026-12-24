@@ -16,6 +16,36 @@ const HomeUniverseScreen = lazy(() =>
   })),
 );
 
+const RenderLabPreview = lazy(() =>
+  import("./game/scene/RenderLabPreview.tsx").then((m) => ({
+    default: m.RenderLabPreview,
+  })),
+);
+
+const TrainingScene = lazy(() =>
+  import("./game/scene/TrainingScene.tsx").then((m) => ({
+    default: m.TrainingScene,
+  })),
+);
+
+const ShootingRangeScene = lazy(() =>
+  import("./game/scene/ShootingRangeScene.tsx").then((m) => ({
+    default: m.ShootingRangeScene,
+  })),
+);
+
+const NeonDistrictScene = lazy(() =>
+  import("./game/scene/NeonDistrictScene.tsx").then((m) => ({
+    default: m.NeonDistrictScene,
+  })),
+);
+
+const MovementTestScene = lazy(() =>
+  import("./game/scene/MovementTestScene.tsx").then((m) => ({
+    default: m.MovementTestScene,
+  })),
+);
+
 function MatchLoadingFallback({ label = "Deploying to Bharat Sector..." }) {
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-[#070A0F]">
@@ -63,6 +93,46 @@ export function App() {
         <Toaster position="top-right" />
         <Routes>
           <Route path="/" element={<GameViewportRouter />} />
+          <Route
+            path="/render-lab"
+            element={
+              <Suspense fallback={<MatchLoadingFallback label="Loading 3D Render Lab..." />}>
+                <RenderLabPreview />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/training"
+            element={
+              <Suspense fallback={<MatchLoadingFallback label="Loading Training Ground..." />}>
+                <TrainingScene />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/shooting-range"
+            element={
+              <Suspense fallback={<MatchLoadingFallback label="Loading Shooting Range..." />}>
+                <ShootingRangeScene />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/neon-district"
+            element={
+              <Suspense fallback={<MatchLoadingFallback label="Deploying to NEON DISTRICT..." />}>
+                <NeonDistrictScene />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/movement-lab"
+            element={
+              <Suspense fallback={<MatchLoadingFallback label="Loading Movement Lab..." />}>
+                <MovementTestScene />
+              </Suspense>
+            }
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </GameProvider>

@@ -30,6 +30,10 @@ import { CHARACTER_ARCHETYPES, GAME_MODES, armorById, scopeById, weaponById } fr
 import { useGame } from "../../context/GameContext.jsx";
 import { playClick } from "../../utils/audio3d.js";
 import { getSocket } from "../../services/socketService.js";
+import {
+  MATCH_LAUNCH_LABELS,
+  executeMatchLaunch,
+} from "../../game/multiplayer/MatchLaunchOrchestrator.ts";
 import { TouchLobbyOverlay, useIsTouchEnabled } from "../game3d/TouchNavControls.jsx";
 import { LobbyModals } from "./LobbyModals.jsx";
 
@@ -99,7 +103,10 @@ export function LobbyScreen() {
   const [touchRun, setTouchRun] = useState(false);
   const [touchCrouch, setTouchCrouch] = useState(false);
   const [showAlerts, setShowAlerts] = useState(false);
+  const [launchStep, setLaunchStep] = useState("idle");
   const touchEnabled = useIsTouchEnabled(settings.touchControls);
+  const graphicsPref = settings.graphicsQuality || "medium";
+  const cameraPref = settings.cameraMode || "tps";
 
   const shortPlayLabel =
     selectedMode === "training-ground"
@@ -124,10 +131,22 @@ export function LobbyScreen() {
   const armor = armorById(loadout.armorId);
   const scope = scopeById(loadout.scopeId);
 
-  const handlePlay = () => {
+  const handlePlay = async () => {
     playClick();
     if (multiplayerRoom?.code) {
       if (multiplayerRoom.isLocal) {
+        await executeMatchLaunch({
+          alias: profile.alias,
+          isAuthenticated: Boolean(authUser),
+          isBusyInMatch: false,
+          mode: multiplayerRoom.mode || selectedMode,
+          existingRoomCode: multiplayerRoom.code,
+          serverConnected: false,
+          cameraPreference: cameraPref,
+          graphicsQuality: graphicsPref,
+          onStep: setLaunchStep,
+        });
+        setLaunchStep("idle");
         launchMatch(multiplayerRoom.mode || selectedMode);
         return;
       }
@@ -142,7 +161,22 @@ export function LobbyScreen() {
       }
       return;
     }
-    launchMatch(selectedMode);
+
+    const result = await executeMatchLaunch({
+      alias: profile.alias,
+      isAuthenticated: Boolean(authUser),
+      isBusyInMatch: false,
+      mode: selectedMode,
+      existingRoomCode: null,
+      serverConnected: liveConnected,
+      cameraPreference: cameraPref,
+      graphicsQuality: graphicsPref,
+      onStep: setLaunchStep,
+    });
+    setLaunchStep("idle");
+    if (result.ok) {
+      launchMatch(selectedMode);
+    }
   };
 
   return (
@@ -549,6 +583,41 @@ export function LobbyScreen() {
                   <span className="truncate font-bold text-white">{secondaryWeapon.name}</span>
                 </div>
               </div>
+              <div className="mt-2 grid grid-cols-2 gap-1.5 border-t border-white/10 pt-2">
+                <div className="flex items-center gap-0.5 rounded-xs border border-white/10 bg-black/30 p-0.5" role="group" aria-label="Graphics Quality">
+                  {["low", "medium", "high"].map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => { playClick(); updateSettings({ graphicsQuality: q }); }}
+                      className={`flex-1 py-0.5 font-mono text-[8px] font-bold uppercase transition-colors ${
+                        graphicsPref === q ? "bg-[#F2A900] text-[#0B0E14]" : "text-[#94A3B8] hover:text-white"
+                      }`}
+                    >
+                      {q === "medium" ? "MED" : q.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-0.5 rounded-xs border border-white/10 bg-black/30 p-0.5" role="group" aria-label="Camera Perspective">
+                  {["tps", "fps"].map((cm) => (
+                    <button
+                      key={cm}
+                      type="button"
+                      onClick={() => { playClick(); updateSettings({ cameraMode: cm }); }}
+                      className={`flex-1 py-0.5 font-mono text-[8px] font-bold uppercase transition-colors ${
+                        cameraPref === cm ? "bg-sky-400 text-[#0B0E14]" : "text-[#94A3B8] hover:text-white"
+                      }`}
+                    >
+                      {cm.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {launchStep !== "idle" && (
+                <div className="mt-1.5 rounded-xs border border-[#F2A900]/40 bg-[#F2A900]/10 px-2 py-1 text-center font-mono text-[9px] font-bold uppercase tracking-wider text-[#FDE68A]">
+                  {MATCH_LAUNCH_LABELS[launchStep]}
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => { playClick(); setActiveMenu("customize"); }}
