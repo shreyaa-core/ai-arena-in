@@ -12,6 +12,7 @@ import {
   GraduationCap,
   Home,
   Keyboard,
+  Menu,
   Moon,
   Play,
   Plus,
@@ -103,6 +104,7 @@ export function LobbyScreen() {
   const [touchRun, setTouchRun] = useState(false);
   const [touchCrouch, setTouchCrouch] = useState(false);
   const [showAlerts, setShowAlerts] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [launchStep, setLaunchStep] = useState("idle");
   const touchEnabled = useIsTouchEnabled(settings.touchControls);
   const graphicsPref = settings.graphicsQuality || "medium";
@@ -304,7 +306,11 @@ export function LobbyScreen() {
             <button
               type="button"
               aria-label="Notifications"
-              onClick={() => { playClick(); setShowAlerts((v) => !v); }}
+              onClick={() => {
+                playClick();
+                setShowProfileMenu(false);
+                setShowAlerts((v) => !v);
+              }}
               className="relative flex h-8 w-8 items-center justify-center border border-white/15 bg-[#121720]/85 text-white hover:border-[#F2A900]"
             >
               <Bell className="h-4 w-4" />
@@ -315,7 +321,31 @@ export function LobbyScreen() {
 
             <button
               type="button"
-              onClick={() => { playClick(); setShowAlerts(false); setActiveMenu("auth"); }}
+              aria-label="Player Profile Menu"
+              aria-expanded={showProfileMenu}
+              onClick={() => {
+                playClick();
+                setShowAlerts(false);
+                setShowProfileMenu((v) => !v);
+              }}
+              className={`flex h-8 w-8 items-center justify-center border transition-colors ${
+                showProfileMenu
+                  ? "border-[#F2A900] bg-[#F2A900] text-[#0B0E14]"
+                  : "border-white/20 bg-[#121720]/85 text-white hover:border-[#F2A900]"
+              }`}
+              title="Player Details & Daily Vault"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                playClick();
+                setShowAlerts(false);
+                setShowProfileMenu(false);
+                setActiveMenu("auth");
+              }}
               className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border-2 border-[#F2A900]/80 bg-[#121720] hover:border-white"
               aria-label={profile.alias}
             >
@@ -325,6 +355,92 @@ export function LobbyScreen() {
                 <span className="text-xs font-bold">{profile.alias.slice(0, 1)}</span>
               )}
             </button>
+
+            {showProfileMenu && (
+              <div
+                className="lobby-glass absolute right-0 top-11 z-40 w-[276px] space-y-2 p-2.5 text-left shadow-2xl"
+                role="region"
+                aria-label="Player Details Menu"
+              >
+                {/* Daily Vault Stash Card (moved into navbar hamburger menu) */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClick();
+                    setShowProfileMenu(false);
+                    setActiveMenu(null);
+                    setScreen("home");
+                  }}
+                  className="flex w-full items-center justify-between gap-2 border border-white/10 border-l-2 border-l-[#F2A900] bg-black/35 px-3 py-2 text-left transition-colors hover:border-[#F2A900]"
+                >
+                  <div>
+                    <div className="flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#F2A900]">
+                      <Star className="h-3 w-3 fill-current" /> Daily Vault Coins
+                    </div>
+                    <div className="mt-0.5 text-xs font-bold text-white">
+                      {dailyClaimedToday ? "Claimed Today" : "Claim +150 Coins"}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[11px] text-[#CBD5E1]">
+                      {dailyClaimedToday ? "1 / 1" : "0 / 1"}
+                    </span>
+                    <Gift className="h-5 w-5 text-[#F2A900]" />
+                  </div>
+                </button>
+
+                {/* Profile & Rank Card (moved into navbar hamburger menu) */}
+                <div className="border border-white/10 bg-black/35 p-2.5">
+                  <div className="flex items-center gap-2.5">
+                    {activeOp.thumbUrl && (
+                      <img
+                        src={activeOp.thumbUrl}
+                        alt={profile.alias}
+                        className="h-12 w-12 shrink-0 rounded-xs border-2 border-[#A855F7]/70 bg-[#0A0D12] object-cover"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate font-display text-sm font-black uppercase tracking-wider text-white">
+                          {profile.alias}
+                        </span>
+                        <span className={`h-2 w-2 shrink-0 rounded-full ${authUser ? "bg-emerald-400 shadow-[0_0_6px_#34D399]" : "bg-[#F2A900]"}`} />
+                      </div>
+                      <div className={`font-mono text-[10px] ${authUser ? "text-emerald-400" : "text-[#FDE68A]"}`}>
+                        {authUser ? "Signed In" : "Local Profile"}
+                      </div>
+                      <div className="mt-1 flex items-center justify-between font-mono text-[9px] text-[#CBD5E1]">
+                        <span>Lv. {profile.level}</span>
+                        <span>{levelXp} / 100 XP</span>
+                      </div>
+                      <div className="mt-0.5 h-1 w-full bg-white/15">
+                        <div className="h-full bg-[#F2A900]" style={{ width: `${levelXp}%` }} />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-2">
+                    <div className="flex items-center gap-2">
+                      <Shield className="h-5 w-5 text-[#D99B26]" />
+                      <div className="leading-tight">
+                        <div className="font-display text-xs font-black uppercase tracking-wider text-white">{rankTitle}</div>
+                        <div className="font-mono text-[9px] text-[#94A3B8]">{100 - levelXp} XP to Lv. {profile.level + 1}</div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClick();
+                        setShowProfileMenu(false);
+                        setActiveMenu("auth");
+                      }}
+                      className="border border-white/20 bg-white/5 px-2 py-1 font-mono text-[9px] font-bold uppercase text-[#FDE68A] hover:border-[#F2A900] hover:text-white"
+                    >
+                      {authUser ? "Account" : "Sign In"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {showAlerts && (
               <div className="lobby-glass absolute right-0 top-11 z-40 w-64 p-3 text-left shadow-2xl" role="region" aria-label="Notifications Panel">
@@ -347,8 +463,8 @@ export function LobbyScreen() {
           </div>
         </header>
 
-        {/* MIDDLE AREA: LEFT SEASON + MODES | OPEN 3D HERO | RIGHT DAILY + PROFILE + LOADOUT */}
-        <div className="flex flex-1 flex-col justify-between gap-3 px-3 py-1 sm:px-5 lg:flex-row lg:items-center">
+        {/* MIDDLE AREA: LEFT MODES (BOTTOM-ANCHORED) | OPEN 3D HERO | RIGHT LOADOUT (BOTTOM-ANCHORED) */}
+        <div className="flex flex-1 flex-col justify-end gap-3 px-3 pb-3 pt-1 sm:px-5 lg:flex-row lg:items-end lg:justify-between">
           {/* LEFT COLUMN */}
           <div className="pointer-events-auto flex w-full flex-col gap-2.5 lg:w-[330px]">
             {/* Season / Level Strip */}
@@ -487,68 +603,8 @@ export function LobbyScreen() {
             </div>
           </div>
 
-          {/* RIGHT COLUMN */}
+          {/* RIGHT COLUMN (Loadout anchored at bottom-right; player details live in top navbar hamburger menu) */}
           <div className="pointer-events-auto flex w-full flex-col gap-2 lg:w-[270px]">
-            {/* Daily Vault Stash Card (Real localStorage status) */}
-            <button
-              type="button"
-              onClick={() => { playClick(); setActiveMenu(null); setScreen("home"); }}
-              className="lobby-glass flex items-center justify-between gap-2 border-l-2 border-l-[#F2A900] px-3 py-2 text-left transition-colors hover:border-[#F2A900]"
-            >
-              <div>
-                <div className="flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#F2A900]">
-                  <Star className="h-3 w-3 fill-current" /> Daily Vault Coins
-                </div>
-                <div className="mt-0.5 text-xs font-bold text-white">
-                  {dailyClaimedToday ? "Claimed Today" : "Claim +150 Coins"}
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-[11px] text-[#CBD5E1]">
-                  {dailyClaimedToday ? "1 / 1" : "0 / 1"}
-                </span>
-                <Gift className="h-6 w-6 text-[#F2A900]" />
-              </div>
-            </button>
-
-            {/* Profile & Rank Card */}
-            <div className="lobby-glass p-2.5">
-              <div className="flex items-center gap-2.5">
-                {activeOp.thumbUrl && (
-                  <img
-                    src={activeOp.thumbUrl}
-                    alt={profile.alias}
-                    className="h-12 w-12 shrink-0 rounded-xs border-2 border-[#A855F7]/70 bg-[#0A0D12] object-cover"
-                  />
-                )}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate font-display text-sm font-black uppercase tracking-wider text-white">
-                      {profile.alias}
-                    </span>
-                    <span className={`h-2 w-2 shrink-0 rounded-full ${authUser ? "bg-emerald-400 shadow-[0_0_6px_#34D399]" : "bg-[#F2A900]"}`} />
-                  </div>
-                  <div className={`font-mono text-[10px] ${authUser ? "text-emerald-400" : "text-[#FDE68A]"}`}>
-                    {authUser ? "Signed In" : "Local Profile"}
-                  </div>
-                  <div className="mt-1 flex items-center justify-between font-mono text-[9px] text-[#CBD5E1]">
-                    <span>Lv. {profile.level}</span>
-                    <span>{levelXp} / 100 XP</span>
-                  </div>
-                  <div className="mt-0.5 h-1 w-full bg-white/15">
-                    <div className="h-full bg-[#F2A900]" style={{ width: `${levelXp}%` }} />
-                  </div>
-                </div>
-              </div>
-              <div className="mt-2 flex items-center gap-2.5 border-t border-white/10 pt-2">
-                <Shield className="h-6 w-6 text-[#D99B26]" />
-                <div className="leading-tight">
-                  <div className="font-display text-xs font-black uppercase tracking-wider text-white">{rankTitle}</div>
-                  <div className="font-mono text-[9px] text-[#94A3B8]">{100 - levelXp} XP to Lv. {profile.level + 1}</div>
-                </div>
-              </div>
-            </div>
-
             {/* Loadout Card */}
             <div className="lobby-glass p-2.5">
               <div className="mb-2 flex items-center justify-between border-b border-white/10 pb-1">
