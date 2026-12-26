@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Shield, Heart, Crosshair, Pause, Package, Compass, Target, Settings, X, Map as MapIcon, ZoomIn, ZoomOut, Keyboard, Gamepad2 } from "lucide-react";
+import { Shield, Heart, Armchair, BriefcaseMedical, Crosshair, Pause, Package, Compass, Target, Settings, X, Map as MapIcon, ZoomIn, ZoomOut, Keyboard, Gamepad2 } from "lucide-react";
 import { SCOPE_CATALOG, buildMatchArsenal, scopeById, weaponById } from "../../data/armory.js";
 import { projectMapCoords, TREASURE_CONFIG } from "../../game3d/combatUtils.js";
 import { MAP_ZONES } from "../../game3d/mapZones.js";
@@ -207,6 +207,7 @@ export function GameHud3D({
   onSetMapZoom,
   onTriggerNearestTask,
   onInteractOrClaim,
+  onUseMedkit,
   onMeleeAction,
   onFireAction,
   onReloadAction,
@@ -474,7 +475,7 @@ export function GameHud3D({
             {hud.activeVehicle.name} · {hud.activeVehicle.speedKmh} KM/H · [W/A/S/D] Steer · [Shift] Boost · [E] Exit
           </div>
         )}
-        {!hud.activeVehicle && !hud.nearTreasure && !hud.nearestWeaponLoot && hud.nearestVehicle && !paused && (
+        {!hud.activeVehicle && !hud.nearTreasure && !hud.nearestWeaponLoot && !hud.nearestSeat && !hud.seated && hud.nearestVehicle && !paused && (
           <button
             type="button"
             onClick={onInteractOrClaim}
@@ -492,7 +493,16 @@ export function GameHud3D({
             [E] Equip &amp; Replace Gun: {hud.nearestWeaponLoot.label}
           </button>
         )}
-        {!hud.nearTreasure && !hud.nearestWeaponLoot && hud.nearestTask && !paused && (
+        {!hud.activeVehicle && (hud.seated || (hud.nearestSeat && !hud.nearTreasure && !hud.nearestWeaponLoot)) && !paused && (
+          <button
+            type="button"
+            onClick={onInteractOrClaim}
+            className="pointer-events-auto mt-10 flex items-center gap-2 border border-[#F2A900] bg-[#10141A]/95 px-4 py-1.5 font-mono text-xs font-bold uppercase tracking-wider text-[#FDE68A] hover:bg-[#2A2210]"
+          >
+            <Armchair className="h-4 w-4" /> {hud.seated ? "[E] Stand Up" : `[E] Sit on ${hud.nearestSeat.label}`}
+          </button>
+        )}
+        {!hud.nearTreasure && !hud.nearestWeaponLoot && !hud.nearestSeat && !hud.seated && hud.nearestTask && !paused && (
           <button
             type="button"
             onClick={onTriggerNearestTask}
@@ -524,6 +534,19 @@ export function GameHud3D({
               <div className="h-full bg-[#22C55E] transition-all" style={{ width: `${(hud.hp / Math.max(1, hud.maxHp)) * 100}%` }} />
             </div>
           </div>
+          <button
+            type="button"
+            data-touch-control="true"
+            onClick={onUseMedkit}
+            disabled={!hud.medkits}
+            aria-label={`Use medkit, ${hud.medkits || 0} in bag`}
+            className={`pointer-events-auto flex w-full items-center justify-between border px-2 py-1 font-mono text-[10px] font-bold uppercase sm:text-[11px] ${
+              hud.medkits ? "border-[#4ADE80]/70 bg-[#0F2417] text-[#BBF7D0]" : "border-[#2B3440] bg-[#141920] text-[#64748B]"
+            }`}
+          >
+            <span className="flex items-center gap-1.5"><BriefcaseMedical className="h-3.5 w-3.5" /> Medkit</span>
+            <span>{hud.medkits ? `x${hud.medkits} [G]` : "x0"}</span>
+          </button>
         </div>
 
         <div className="tactical-panel ui-3d w-52 p-2 text-right sm:w-auto sm:min-w-64 sm:p-3 [@media(max-height:480px)]:w-56 [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:p-1.5">
@@ -711,7 +734,7 @@ export function GameHud3D({
               <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#EF4444]" /> Opponent</span>
               <span className="flex items-center gap-1.5"><span className="h-2 w-2 bg-[#F59E0B]" /> Gun Loot</span>
               <span className="flex items-center gap-1.5"><span className="h-2 w-2 bg-[#38BDF8]" /> Ammo/Mag</span>
-              <span className="flex items-center gap-1.5"><span className="h-2 w-2 bg-[#22C55E]" /> Medkit</span>
+              <span className="flex items-center gap-1.5"><span className="font-bold leading-none text-[#22C55E]">✚</span> Health Kit</span>
               <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rotate-45 bg-[#FACC15]" /> Treasure</span>
               <span className="text-[#38BDF8]">Blue Ring = Shrinking Zone</span>
             </div>
@@ -755,10 +778,12 @@ export function GameHud3D({
           },
           {
             id: "hp",
-            label: "Combat First Aid",
-            sub: `Health Status: ${Math.round(hud.hp)} / ${hud.maxHp}`,
-            qty: `${Math.round(hud.hp)}%`,
+            label: "Health Kits",
+            sub: `Health: ${Math.round(hud.hp)} / ${hud.maxHp} · Each kit +40 HP`,
+            qty: `x${hud.medkits || 0}`,
             accent: "#4ADE80",
+            actionLabel: hud.medkits ? "Use [G]" : null,
+            onAction: hud.medkits ? () => onUseMedkit?.() : null,
           },
           {
             id: "keys",

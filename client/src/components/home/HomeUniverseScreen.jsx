@@ -41,6 +41,7 @@ import {
 import { RealisticSky, resolveTimeOfDay } from "../../game3d/RealisticSky.jsx";
 import { buildGrassClumpGeometry } from "../../game3d/GrassClump.js";
 import { ShooterAssetProp } from "../../game3d/ShooterLibAssets.jsx";
+import { LushTrees } from "../../game3d/LushTrees.jsx";
 import { RippleWater, StudioReflections } from "../../game3d/Signage3D.jsx";
 import { Item3D, Item3DStage } from "../game3d/Item3D.jsx";
 
@@ -300,7 +301,13 @@ function HomeWorldTerrain({ timeOfDay = "day" }) {
       [-14, -10, 1.15], [-18, 4, 1.3], [-12, 16, 1.1], [15, -12, 1.25],
       [19, 6, 1.35], [14, 17, 1.05], [-6, -18, 1.2], [7, -19, 1.15],
       [-22, -16, 1.5], [22, -17, 1.45], [0, -24, 1.4], [-24, 14, 1.35],
-    ],
+    ].map(([x, z, scale], i) => ({
+      x,
+      z,
+      rotY: i * 1.3,
+      height: scale * 4.9,
+      species: ["oak", "gulmohar", "pine", "birch"][i % 4],
+    })),
     [],
   );
 
@@ -374,27 +381,7 @@ function HomeWorldTerrain({ timeOfDay = "day" }) {
         ))}
       </group>
 
-      {/* Smooth Multi-Tiered Ambient Pine Trees */}
-      {trees.map(([tx, tz, sc], i) => (
-        <group key={i} position={[tx, 0, tz]} scale={sc}>
-          <mesh position={[0, 0.9, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.16, 0.27, 1.8, 12]} />
-            <meshStandardMaterial color="#5C3D28" bumpMap={bumpTex} bumpScale={0.08} roughness={0.95} />
-          </mesh>
-          <mesh position={[0, 2.05, 0]} castShadow receiveShadow>
-            <coneGeometry args={[1.42, 1.9, 12]} />
-            <meshStandardMaterial color="#254E22" roughness={0.86} />
-          </mesh>
-          <mesh position={[0, 2.95, 0]} castShadow receiveShadow>
-            <coneGeometry args={[1.12, 1.75, 12]} />
-            <meshStandardMaterial color="#2F622A" roughness={0.84} />
-          </mesh>
-          <mesh position={[0, 3.75, 0]} castShadow>
-            <coneGeometry args={[0.78, 1.45, 12]} />
-            <meshStandardMaterial color="#3B7A33" roughness={0.84} />
-          </mesh>
-        </group>
-      ))}
+      <LushTrees items={trees} />
 
       {/* Smooth Rolling Valley Hills (high-segment rounded mounds instead of pointy cones) */}
       {hills.map(([hx, hz, rad, h], i) => (

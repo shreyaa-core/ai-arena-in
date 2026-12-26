@@ -154,4 +154,36 @@ describe("Multiplayer Room Socket.IO Lifecycle", () => {
     assert.equal(transferred.hostSocketId, p2.id);
     assert.equal(transferred.players.length, 1);
   });
+
+  it("heals a hurt player by a fixed amount and ignores rapid repeats", async () => {
+    const host = await connectClient(baseUrl);
+    const rival = await connectClient(baseUrl);
+    openClients.push(host, rival);
+    const { room } = await emitAck(host, "room:create", { alias: "Medic", mode: "solo", maxPlayers: 4 });
+    const code = room.code;
+    await emitAck(rival, "room:join", { code, alias: "Rival" });
+    await emitAck(rival, "room:ready", { code, ready: true });
+    assert.equal((await emitAck(host, "room:start", { code })).ok, true);
+
+    const nextUpdate = () => new Promise((resolve) => host.once("room:update", resolve));
+    const vitals = (r) => {
+      const { hp, shield } = r.players.find((p) => p.socketId === host.id);
+      return { hp, shield };
+    };
+
+    let update = nextUpdate();
+    rival.emit("player:hit", { code, targetSocketId: host.id, damage: 80 });
+    assert.deepEqual(vitals(await update), { hp: 68, shield: 2 });
+
+    update = nextUpdate();
+    host.emit("player:heal", { code });
+    host.emit("player:heal", { code });
+    assert.deepEqual(vitals(await update), { hp: 100, shield: 37 });
+
+    // Had the repeat been accepted, shield would have been full (50) before this last scratch
+    await emitAck(host, "room:list");
+    update = nextUpdate();
+    rival.emit("player:hit", { code, targetSocketId: host.id, damage: 1 });
+    assert.deepEqual(vitals(await update), { hp: 100, shield: 36 });
+  });
 });

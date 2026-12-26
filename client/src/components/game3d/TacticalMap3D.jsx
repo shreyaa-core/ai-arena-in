@@ -141,7 +141,14 @@ function Markers({ hud, scale }) {
       )}
       {(hud.lootItems || []).map((item) => (
         <group key={item.id} position={[item.x, 2.2, item.z]} scale={scale}>
-          <Box p={[0, 0, 0]} s={[3, 3, 3]} color={LOOT_COLOR[item.kind] || "#22C55E"} emissive={0.5} />
+          {item.kind === "medkit" ? (
+            <>
+              <Box p={[0, 0, 0]} s={[5, 2, 1.7]} color="#22C55E" emissive={0.7} />
+              <Box p={[0, 0, 0]} s={[1.7, 2.1, 5]} color="#22C55E" emissive={0.7} />
+            </>
+          ) : (
+            <Box p={[0, 0, 0]} s={[3, 3, 3]} color={LOOT_COLOR[item.kind] || "#22C55E"} emissive={0.5} />
+          )}
         </group>
       ))}
       <mesh position={[treasure.x, 9, treasure.z]} scale={scale}>

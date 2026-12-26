@@ -92,6 +92,39 @@ export const TREASURE_CONFIG = {
   },
 };
 
+export const MEDKIT = { hpBonus: 40, shieldBonus: 35, maxCarry: 5, cooldownMs: 1200 };
+
+const MEDKIT_SPOTS = [
+  [-3.2, 13], [-5, 24], [6, -16], [22, 4], [-22, 5.5],
+  [-17, -7], [27.5, -26], [4, 45], [-12, -26], [12, -28],
+];
+
+function createMedkit(id, x, z) {
+  return { id, kind: "medkit", hpBonus: MEDKIT.hpBonus, shieldBonus: MEDKIT.shieldBonus, label: "Health Kit", x, y: 0.3, z, active: true };
+}
+
+/** Every other elimination drops a health kit, starting with the first. */
+export function createMedkitDrop(enemy, kills, stamp = Date.now()) {
+  if (kills % 2 !== 1) return [];
+  return [createMedkit(`drop-m-${enemy.id}-${stamp}`, enemy.x, enemy.z + 0.9)];
+}
+
+export function applyMedkit(vitals) {
+  return {
+    hp: Math.min(vitals.maxHp, vitals.hp + MEDKIT.hpBonus),
+    shield: Math.min(vitals.maxShield, vitals.shield + MEDKIT.shieldBonus),
+  };
+}
+
+/**
+ * What happens when the player touches a health kit: used at once when properly hurt,
+ * otherwise saved in the bag, or left on the ground when the bag is full.
+ */
+export function resolveMedkitPickup(vitals, carried) {
+  if (vitals.maxHp - vitals.hp >= MEDKIT.hpBonus / 2) return "use";
+  return carried < MEDKIT.maxCarry ? "carry" : "leave";
+}
+
 export function createInitialWorldLoot() {
   return [
     // Replaceable Weapon Crates across Sector Zero
@@ -104,9 +137,8 @@ export function createInitialWorldLoot() {
     { id: "loot-ammo-2", kind: "ammo", ammoBonus: 60, label: "Ammo & Mag Refill", x: -10, y: 0.3, z: 12, active: true },
     { id: "loot-ammo-3", kind: "ammo", ammoBonus: 60, label: "Ammo & Mag Refill", x: -4.5, y: 0.3, z: 40, active: true },
     { id: "loot-ammo-4", kind: "ammo", ammoBonus: 60, label: "Ammo & Mag Refill", x: 12, y: 0.3, z: -20, active: true },
-    // Field Medkit & Shield Restores
-    { id: "loot-med-1", kind: "medkit", hpBonus: 40, shieldBonus: 35, label: "Medkit & Shield Pack", x: -5, y: 0.3, z: 24, active: true },
-    { id: "loot-med-2", kind: "medkit", hpBonus: 40, shieldBonus: 35, label: "Medkit & Shield Pack", x: 6, y: 0.3, z: -16, active: true },
+    // Health kits: along the roads, inside both compounds and by the helipad
+    ...MEDKIT_SPOTS.map(([x, z], i) => createMedkit(`loot-med-${i + 1}`, x, z)),
   ];
 }
 

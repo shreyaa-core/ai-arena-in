@@ -6,7 +6,6 @@ import { ModKitColliderProp, ModKitStairsRun, ModKitWallSegment } from "./ModKit
 import { ShooterAssetProp } from "./ShooterLibAssets.jsx";
 import { ShooterColliderProp } from "./ShooterColliderProp.jsx";
 import {
-  InstancedForestBatch,
   InstancedPerimeterButtresses,
   InstancedTacticalCrates,
 } from "./InstancedEnvProps.jsx";
@@ -20,6 +19,9 @@ import {
 } from "./ArenaLandmarks.jsx";
 import { ArenaSixZones } from "./ArenaSixZones.jsx";
 import { RippleWater } from "./Signage3D.jsx";
+import { LushTrees } from "./LushTrees.jsx";
+import { ParkBench3D } from "./PickupsAndSeats3D.jsx";
+import { ARENA_BENCHES, ARENA_CHAIRS } from "./seats.js";
 import {
   getAsphaltTexture,
   getBrickTexture,
@@ -302,29 +304,35 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
     [],
   );
 
-  // GPU-instanced outer forest batches (56 trees across 4 instanced GLB batches)
-  const instancedForest = useMemo(() => {
-    const pine = [];
-    const oak = [];
-    const birch = [];
-    const willow = [];
-    for (let i = 0; i < 56; i++) {
-      const a = (i / 56) * Math.PI * 2;
-      const dist = 89 + (i % 3) * 6.5;
-      const item = {
-        x: Math.cos(a) * dist,
-        y: 0,
-        z: Math.sin(a) * dist,
-        size: 12.2 + (i % 4) * 2.1,
-        rotY: i * 0.85,
-      };
-      if (i % 4 === 0) oak.push(item);
-      else if (i % 4 === 1) pine.push(item);
-      else if (i % 4 === 2) birch.push(item);
-      else willow.push(item);
-    }
-    return { pine, oak, birch, willow };
-  }, []);
+  const playfieldTrees = useMemo(
+    () =>
+      trees.map(([x, z], idx) => ({
+        x,
+        z,
+        rotY: idx * 0.9,
+        height: 8.6 + (idx % 3) * 1.2,
+        // Willows by the river, flowering gulmohars scattered among the rest
+        species: Math.abs(z - 34) < 12 && idx % 2 === 0 ? "willow" : ["oak", "pine", "gulmohar", "birch", "pine"][idx % 5],
+      })),
+    [trees],
+  );
+
+  // Forest ring beyond the perimeter wall
+  const outerForest = useMemo(
+    () =>
+      Array.from({ length: 56 }, (_, i) => {
+        const a = (i / 56) * Math.PI * 2;
+        const dist = 89 + (i % 3) * 6.5;
+        return {
+          x: Math.cos(a) * dist,
+          z: Math.sin(a) * dist,
+          height: 12.2 + (i % 4) * 2.1,
+          rotY: i * 0.85,
+          species: ["oak", "pine", "birch", "pine"][i % 4],
+        };
+      }),
+    [],
+  );
 
   // GPU-instanced tactical cover crates safely positioned off patrol & road paths
   const instancedCrates = useMemo(
@@ -636,7 +644,6 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
           halfExtents={[0.65, 0.44, 0.84]}
           colliderOffset={[0, 0.44, 0]}
         />
-        <ShooterAssetProp name="k-furniture-chairdesk" position={[3.15, 0, -5.8]} rotation={[0, -Math.PI / 2, 0]} fitSize={1.05} />
         <ShooterAssetProp name="k-furniture-computerscreen" position={[2.0, 0.87, -5.8]} rotation={[0, Math.PI / 2, 0]} fitSize={0.58} />
         <ShooterAssetProp name="k-furniture-computerkeyboard" position={[2.32, 0.87, -5.8]} rotation={[0, Math.PI / 2, 0]} fitSize={0.44} />
         <ShooterColliderProp
@@ -702,7 +709,6 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
           halfExtents={[0.85, 0.44, 0.65]}
           colliderOffset={[0, 0.44, 0]}
         />
-        <ShooterAssetProp name="k-furniture-chairdesk" position={[2.4, 0, -9.15]} rotation={[0, Math.PI, 0]} fitSize={1.05} />
         <ShooterAssetProp name="k-furniture-computerscreen" position={[2.2, 0.88, -10.35]} fitSize={0.62} />
         <ShooterAssetProp name="k-furniture-computerkeyboard" position={[2.2, 0.88, -9.95]} fitSize={0.44} />
         <ShooterAssetProp name="k-furniture-radio" position={[2.95, 0.88, -10.25]} fitSize={0.4} />
@@ -956,10 +962,8 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
         <group>
           <ShooterAssetProp name="k-city-commercial-building-a" position={[-18, 0, -92]} fitSize={22} tintHex="#5B6777" receiveShadow={false} />
           <ShooterAssetProp name="k-city-industrial-building-a" position={[16, 0, -93]} rotation={[0, 0.2, 0]} fitSize={23} tintHex="#4E5864" receiveShadow={false} />
-          <InstancedForestBatch url="/assets/shooter-lib/q-nature150-pinetree-1.glb" items={instancedForest.pine} />
-          <InstancedForestBatch url="/assets/shooter-lib/q-nature150-commontree-1.glb" items={instancedForest.oak} />
-          <InstancedForestBatch url="/assets/shooter-lib/q-nature150-birchtree-1.glb" items={instancedForest.birch} />
-          <InstancedForestBatch url="/assets/shooter-lib/q-nature150-willow-1.glb" items={instancedForest.willow} />
+
+          <LushTrees items={outerForest} castShadow={false} variants={1} />
 
           {/* Distant Futuristic Megacity Towers Beyond the Forest Valley */}
           {distantSkyline.map((sk, idx) => (
@@ -998,30 +1002,25 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
         </group>
       )}
 
-      {/* Multi-Species Forest Cover inside Playfield (Pine, Broadleaf Oak, Birch, Willow) */}
-      {trees.map(([tx, tz], idx) => {
-        const treeModel =
-          Math.abs(tz - 34) < 12 && idx % 2 === 0
-            ? "q-nature150-willow-1"
-            : idx % 5 === 0
-              ? "q-nature150-commontree-1"
-              : idx % 4 === 0
-                ? "q-nature150-birchtree-1"
-                : idx % 2 === 0
-                  ? "q-nature150-pinetree-2"
-                  : "q-nature150-pinetree-1";
-        return (
-          <ShooterColliderProp
-            key={idx}
-            name={treeModel}
-            position={[tx, 0, tz]}
-            rotation={[0, idx * 0.9, 0]}
-            fitSize={8.6 + (idx % 3) * 1.2}
-            halfExtents={[0.55, 2.8, 0.55]}
-            colliderOffset={[0, 2.8, 0]}
-          />
-        );
-      })}
+      {/* Trees inside the playfield, with solid trunks */}
+      <LushTrees items={playfieldTrees} />
+      <RigidBody type="fixed" colliders={false}>
+        {playfieldTrees.map((t) => (
+          <CuboidCollider key={`${t.x}:${t.z}`} args={[0.45, 2.8, 0.45]} position={[t.x, 2.8, t.z]} />
+        ))}
+      </RigidBody>
+
+      {/* Benches and chairs the player can sit on */}
+      {ARENA_BENCHES.map((b) => (
+        <RigidBody key={b.id} type="fixed" colliders={false} position={[b.x, 0, b.z]} rotation={[0, b.rotY, 0]}>
+          <CuboidCollider args={[0.95, 0.25, 0.25]} position={[0, 0.25, 0]} />
+          <CuboidCollider args={[0.95, 0.46, 0.06]} position={[0, 0.46, -0.32]} />
+          <ParkBench3D />
+        </RigidBody>
+      ))}
+      {ARENA_CHAIRS.map((c) => (
+        <ShooterAssetProp key={c.id} name="k-furniture-chairdesk" position={[c.x, 0, c.z]} rotation={[0, c.faceYaw, 0]} fitSize={1.05} />
+      ))}
 
       {/* Interactive Gameplay Task Stations */}
       {WORLD_TASKS.map((task) => {

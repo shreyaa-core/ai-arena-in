@@ -5,8 +5,18 @@ import {
   getTintableMasonryTexture,
   getWoodPlankTexture,
 } from "./textures3d.js";
+import { LushTrees } from "./LushTrees.jsx";
 
 const UNIT = 1.0;
+const DEFAULT_TREE_HEX = "#2D5A27";
+
+function YardTree({ color }) {
+  const items = useMemo(
+    () => [{ x: 0, z: 0, height: 1.75, species: "pine", tint: color && color !== DEFAULT_TREE_HEX ? color : null }],
+    [color],
+  );
+  return <LushTrees items={items} variants={1} />;
+}
 
 /**
  * Renders a single player-placed modular block (floor, wall, pillar, stairs,
@@ -215,7 +225,8 @@ export const BuildBlockMesh = memo(function BuildBlockMesh({
         </>
       )}
 
-      {type === "tree" && (
+      {type === "tree" && !ghost && <YardTree color={block.color} />}
+      {type === "tree" && ghost && (
         <>
           <mesh position={[0, 0.32, 0]} castShadow={!ghost}>
             <cylinderGeometry args={[0.08, 0.12, 0.64, 7]} />

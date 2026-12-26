@@ -321,6 +321,7 @@ export function ArenaMatchContainer() {
           onToggleInventory={() => setShowInventory((v) => !v)}
           onTriggerNearestTask={() => handleActivateFieldTask(hud.nearestTask)}
           onInteractOrClaim={() => combatActionsRef.current?.interactOrClaim?.()}
+          onUseMedkit={() => combatActionsRef.current?.useMedkit?.()}
           onMeleeAction={(kind) => combatActionsRef.current?.[kind]?.()}
           onFireAction={() => combatActionsRef.current?.fireShot?.()}
           onReloadAction={() => combatActionsRef.current?.reloadMag?.()}

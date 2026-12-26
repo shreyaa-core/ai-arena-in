@@ -7,6 +7,9 @@ import { CharacterModel } from "./CharacterModel.jsx";
 import { ModKitProp } from "./ModKitAssets.jsx";
 import { ShooterAssetProp } from "./ShooterLibAssets.jsx";
 import { HouseModel3D } from "./HouseModel3D.jsx";
+import { LushTrees } from "./LushTrees.jsx";
+import { ParkBench3D } from "./PickupsAndSeats3D.jsx";
+import { LOBBY_BENCHES, LOBBY_CHAIRS, LOBBY_SEATS, findNearestSeat } from "./seats.js";
 import { buildGrassClumpGeometry } from "./GrassClump.js";
 import { ArenaSign3D, HangingBanner3D, StudioReflections } from "./Signage3D.jsx";
 import { RealisticSky, resolveTimeOfDay } from "./RealisticSky.jsx";
@@ -35,6 +38,11 @@ function lerpAngle(current, target, alpha) {
   return current + diff * Math.min(1, alpha);
 }
 
+const LOBBY_TREES = [
+  [-10, -24, "oak"], [-8, -16, "gulmohar"], [9, -22, "birch"], [11, -14, "oak"],
+  [4, -30, "pine"], [-6, -34, "pine"], [-9, 25, "gulmohar"], [10.5, 24, "oak"],
+].map(([x, z, species], i) => ({ x, z, species, rotY: i * 1.1, height: 8.4 + (i % 3) }));
+
 /**
  * Animates a lobby operator through an autonomous patrol + gun-check routine,
  * yielding cleanly to WASD / Arrow player movement & manual gun checks when interactive.
@@ -60,6 +68,7 @@ function LobbyPatrolOperator({
   accentHex,
   weaponId,
   scopeId,
+  onSeatPrompt = null,
 }) {
   const { camera } = useThree();
   const opRef = useRef(null);
@@ -78,9 +87,17 @@ function LobbyPatrolOperator({
     manualAction: "idle",
     manualActionUntil: 0,
     jumpUntil: 0,
+    seat: null,
   });
   const [animState, setAnimState] = useState(route[0].action);
   const lastAnimRef = useRef(route[0].action);
+
+  const leaveSeat = (s, now) => {
+    s.x = s.seat.exit.x;
+    s.z = s.seat.exit.z;
+    s.seat = null;
+    s.manualUntil = now + 18;
+  };
 
   const syncAnim = (nextAnim) => {
     if (lastAnimRef.current !== nextAnim) {
@@ -112,7 +129,46 @@ function LobbyPatrolOperator({
         Math.abs(strafeIn) < 0.05;
       const forwardIn = autoLobbyRun ? 1 : rawForwardIn;
 
-      if (triggerRef?.current === "inspect" || keys.KeyG || keys.KeyE) {
+      // [E]: sit when next to a seat, stand when seated, otherwise check the gun
+      if (triggerRef?.current === "use") {
+        const target = s.seat ? null : findNearestSeat(s, LOBBY_SEATS);
+        triggerRef.current = s.seat || target ? null : "inspect";
+        if (s.seat) leaveSeat(s, now);
+        else if (target) {
+          s.seat = target;
+          s.vx = 0;
+          s.vz = 0;
+          s.curSpeed = 0;
+          if (sprintToggleRef) sprintToggleRef.current = false;
+        }
+      }
+      if (s.seat) {
+        const wantsUp =
+          Math.abs(forwardIn) > 0.08 ||
+          Math.abs(strafeIn) > 0.08 ||
+          isCrouching ||
+          Boolean(triggerRef?.current) ||
+          activeMenu === "customize";
+        if (wantsUp) leaveSeat(s, now);
+      }
+      onSeatPrompt?.(s.seat ? "stand" : now < s.manualUntil ? findNearestSeat(s, LOBBY_SEATS)?.label || null : null);
+      if (s.seat) {
+        s.x = s.seat.x;
+        s.z = s.seat.z;
+        s.rotY = lerpAngle(s.rotY, s.seat.faceYaw, 1 - Math.exp(-10 * dt));
+        syncAnim("sit");
+        if (opRef.current) {
+          opRef.current.position.set(s.x, 0, s.z);
+          opRef.current.rotation.y = s.rotY;
+        }
+        if (orbitRef?.current) {
+          orbitRef.current.target.lerp(_camFwd.set(s.x, 0.8, s.z), 1 - Math.exp(-5 * dt));
+          orbitRef.current.update();
+        }
+        return;
+      }
+
+      if (triggerRef?.current === "inspect" || keys.KeyG) {
         if (triggerRef) triggerRef.current = null;
         s.manualAction = "inspect";
         s.manualActionUntil = now + 3.4;
@@ -431,7 +487,7 @@ function LobbyGrassField() {
   return <instancedMesh ref={meshRef} args={[bladeGeo, bladeMat, count]} receiveShadow />;
 }
 
-function AlleyLandingStage({ loadout, houseState, timeOfDay = "evening", graphicsPreset = "high", activeMenu = null, keysRef, triggerRef, sprintToggleRef, lobbyTouchRef, orbitRef }) {
+function AlleyLandingStage({ loadout, houseState, timeOfDay = "evening", graphicsPreset = "high", activeMenu = null, keysRef, triggerRef, sprintToggleRef, lobbyTouchRef, orbitRef, onSeatPrompt }) {
   const outfit = outfitById(loadout.outfitId);
   const sky = resolveTimeOfDay(timeOfDay);
 
@@ -637,12 +693,19 @@ function AlleyLandingStage({ loadout, houseState, timeOfDay = "evening", graphic
       <ShooterAssetProp name="k-watercraft-cargo-container-a" position={[-3.4, 0, -21.5]} rotation={[0, 0.15, 0]} fitSize={5.4} tintHex="#2E5468" />
       <group position={[-4.2, 0, -0.8]}>
         <ShooterAssetProp name="k-furniture-desk" position={[0, 0, 0]} rotation={[0, Math.PI / 2, 0]} fitSize={1.6} />
-        <ShooterAssetProp name="k-furniture-chairdesk" position={[0.85, 0, 0]} rotation={[0, -Math.PI / 2, 0]} fitSize={1.0} />
         <ShooterAssetProp name="k-furniture-computerscreen" position={[0, 0.84, -0.2]} rotation={[0, Math.PI / 2, 0]} fitSize={0.58} />
         <ShooterAssetProp name="k-furniture-radio" position={[0, 0.84, 0.42]} rotation={[0, Math.PI / 2, 0]} fitSize={0.38} />
       </group>
 
-      {/* Distant Outpost Compound, City Buildings & Low-Poly Trees */}
+      {/* Seats the operator can use */}
+      {LOBBY_CHAIRS.map((c) => (
+        <ShooterAssetProp key={c.id} name="k-furniture-chairdesk" position={[c.x, 0, c.z]} rotation={[0, c.faceYaw, 0]} fitSize={1.05} />
+      ))}
+      {LOBBY_BENCHES.map((b) => (
+        <ParkBench3D key={b.id} position={[b.x, 0, b.z]} rotation={[0, b.rotY, 0]} />
+      ))}
+
+      {/* Distant Outpost Compound, City Buildings & Trees */}
       <group position={[-6.5, 0, -24]}>
         <ModKitProp name="SM_Wall_Window_4m" position={[0, 0, 0]} />
         <ModKitProp name="SM_Wall_Arch_4m" position={[4, 0, 0]} />
@@ -663,15 +726,7 @@ function AlleyLandingStage({ loadout, houseState, timeOfDay = "evening", graphic
       <ShooterAssetProp name="k-city-industrial-building-a" position={[-15.5, 0, -28]} rotation={[0, 0.25, 0]} fitSize={10.5} tintHex="#6E7B8B" />
       <ShooterAssetProp name="k-city-commercial-building-a" position={[14.5, 0, -30]} rotation={[0, -0.3, 0]} fitSize={11.5} tintHex="#7B6B5A" />
       <ShooterAssetProp name="k-city-commercial-building-e" position={[2.5, 0, -38]} fitSize={12.0} tintHex="#5B6777" />
-      {[[-10, -24], [-8, -16], [9, -22], [11, -14], [4, -30], [-6, -34], [-9, 25], [10.5, 24]].map(([tx, tz], i) => (
-        <ShooterAssetProp
-          key={i}
-          name={i % 3 === 0 ? "q-nature150-birchtree-1" : i % 2 === 0 ? "q-nature150-pinetree-2" : "q-nature150-pinetree-1"}
-          position={[tx, 0, tz]}
-          rotation={[0, i * 1.1, 0]}
-          fitSize={8.4 + (i % 3) * 1.0}
-        />
-      ))}
+      <LushTrees items={LOBBY_TREES} castShadow={false} variants={1} />
 
       {/* Player's Own Custom-Built 3D House in the Rear Grass Meadow */}
       {houseState && (
@@ -703,6 +758,7 @@ function AlleyLandingStage({ loadout, houseState, timeOfDay = "evening", graphic
         initialPhaseTime={1.6}
         walkSpeed={1.05}
         interactive={true}
+        onSeatPrompt={onSeatPrompt}
         activeMenu={activeMenu}
         keysRef={keysRef}
         triggerRef={triggerRef}
@@ -740,6 +796,7 @@ export const LobbyScene3D = memo(function LobbyScene3D({
   const sprintToggleRef = useRef(false);
   const lobbyTouchRef = useRef({ fwd: 0, strafe: 0, crouch: false });
   const orbitRef = useRef(null);
+  const [seatPrompt, setSeatPrompt] = useState(null);
 
   useEffect(() => {
     if (!lobbyActionsRef) return;
@@ -776,7 +833,8 @@ export const LobbyScene3D = memo(function LobbyScene3D({
       const tag = document.activeElement?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.code.startsWith("Arrow")) e.preventDefault();
-      if (e.code === "KeyG" || e.code === "KeyE") triggerRef.current = "inspect";
+      if (e.code === "KeyG") triggerRef.current = "inspect";
+      if (e.code === "KeyE" && !e.repeat) triggerRef.current = "use";
       if (e.code === "KeyR") triggerRef.current = "reload";
       if (e.code === "KeyP" && !e.repeat) triggerRef.current = "punch";
       if (e.code === "KeyK" && !e.repeat) triggerRef.current = "kick";
@@ -830,6 +888,7 @@ export const LobbyScene3D = memo(function LobbyScene3D({
             sprintToggleRef={sprintToggleRef}
             lobbyTouchRef={lobbyTouchRef}
             orbitRef={orbitRef}
+            onSeatPrompt={setSeatPrompt}
           />
         </Suspense>
         <OrbitControls
@@ -845,6 +904,17 @@ export const LobbyScene3D = memo(function LobbyScene3D({
           target={[0.0, 0.94, -0.3]}
         />
       </Canvas>
+      {seatPrompt && !activeMenu && (
+        <button
+          type="button"
+          onClick={() => {
+            triggerRef.current = "use";
+          }}
+          className="btn-3d fixed bottom-28 left-1/2 z-20 -translate-x-1/2 border border-[#F2A900] bg-[#10141A] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#FDE68A]"
+        >
+          {seatPrompt === "stand" ? "[E] Stand Up" : `[E] Sit on ${seatPrompt}`}
+        </button>
+      )}
     </div>
   );
 });

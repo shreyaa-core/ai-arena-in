@@ -50,6 +50,7 @@ const DEFAULT_SETTINGS = {
     crouch: "KeyC",
     jump: "Space",
     interact: "KeyE",
+    heal: "KeyG",
     reload: "KeyR",
     shoot: "KeyF",
     scope: "KeyV",

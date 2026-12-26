@@ -116,29 +116,6 @@ const GlbInstancedBatch = memo(function GlbInstancedBatch({
 });
 
 /**
- * GPU-instanced outer forest tree ring (renders ~50+ GLB trees in 4 instanced draw calls).
- */
-export const InstancedForestBatch = memo(function InstancedForestBatch({
-  url,
-  items,
-  castShadow = false,
-  receiveShadow = false,
-}) {
-  return (
-    <InstanceBoundary>
-      <Suspense fallback={null}>
-        <GlbInstancedBatch
-          url={url}
-          items={items}
-          castShadow={castShadow}
-          receiveShadow={receiveShadow}
-        />
-      </Suspense>
-    </InstanceBoundary>
-  );
-});
-
-/**
  * GPU-instanced tactical supply crates with matching fixed Rapier CuboidColliders.
  */
 export const InstancedTacticalCrates = memo(function InstancedTacticalCrates({

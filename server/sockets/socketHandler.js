@@ -524,6 +524,18 @@ export function registerSocketHandlers(io) {
       io.to(room.code).emit("room:update", sanitizeRoomForClient(room));
     });
 
+    // Health kit used: fixed amount and rate-limited so clients cannot heal at will
+    socket.on("player:heal", ({ code } = {}) => {
+      const room = rooms.get(String(code || "").trim().toUpperCase());
+      if (!room || room.status !== "active") return;
+      const p = room.players.find((x) => x.socketId === socket.id);
+      if (!p || !p.alive || Date.now() - (p.lastHealAt || 0) < 1000) return;
+      p.lastHealAt = Date.now();
+      p.hp = Math.min(100, p.hp + 40);
+      p.shield = Math.min(50, p.shield + 35);
+      io.to(room.code).emit("room:update", sanitizeRoomForClient(room));
+    });
+
     socket.on("player:task_unlocked", ({ code, taskType } = {}) => {
       const room = rooms.get(String(code || "").trim().toUpperCase());
       if (!room) return;

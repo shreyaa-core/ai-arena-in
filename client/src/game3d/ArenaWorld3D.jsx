@@ -11,12 +11,18 @@ import { AtmosphericMotes, CombatVFXLayer } from "./CombatVFX.jsx";
 import { RealisticSky, resolveTimeOfDay } from "./RealisticSky.jsx";
 import { ModKitProp } from "./ModKitAssets.jsx";
 import { ShooterAssetProp, weaponGlbForKind } from "./ShooterLibAssets.jsx";
+import { HealthKit3D } from "./PickupsAndSeats3D.jsx";
+import { ARENA_SEATS, findNearestSeat } from "./seats.js";
 import {
+  applyMedkit,
   createEnemyDropLoot,
   createInitialWorldLoot,
+  createMedkitDrop,
   evaluateMeleeStrike,
   evaluateWeaponShot,
+  MEDKIT,
   MELEE_MOVES,
+  resolveMedkitPickup,
   TREASURE_CONFIG,
 } from "./combatUtils.js";
 import { WORLD_TASKS, WorldEnvironment } from "./WorldEnvironment.jsx";
@@ -239,6 +245,7 @@ function ArenaSimulation({
   const fireSingleShotRef = useRef(null);
   const reloadRef = useRef(null);
   const interactRef = useRef(null);
+  const useMedkitRef = useRef(null);
   const pausedRef = useRef(paused);
   const settingsRef = useRef(settings);
   const activeSlotRef = useRef(0);
@@ -288,6 +295,9 @@ function ArenaSimulation({
     meleeLungeZ: 0,
     lastMeleeEvent: null,
     kills: 0,
+    medkits: 0,
+    nextMedkitAt: 0,
+    vitalsGraceUntil: 0,
     zoneRadius: 78,
     nextZoneTick: 0,
     stepTimer: 0,
@@ -307,6 +317,7 @@ function ArenaSimulation({
   const vehiclesRef = useRef(createInitialVehicles());
   const vehicleGroupRefs = useRef({});
   const drivingVehicleIdRef = useRef(null);
+  const seatedRef = useRef(null);
   const [enemyRenderList, setEnemyRenderList] = useState(() => enemiesRef.current);
   const lootRef = useRef(createInitialWorldLoot());
   const [lootRenderList, setLootRenderList] = useState(() => lootRef.current);
@@ -459,6 +470,7 @@ function ArenaSimulation({
       },
       switchWeapon: (slotIdx) => switchWeaponRef.current?.(slotIdx),
       interactOrClaim: () => interactRef.current?.(),
+      useMedkit: () => useMedkitRef.current?.(),
     };
   }, [combatActionsRef, weapon]);
 
@@ -471,7 +483,7 @@ function ArenaSimulation({
       if (e.code === kb.reload && !curPaused) {
         reloadRef.current?.();
       }
-      if (e.code === kb.interact && !curPaused && rigidRef.current) {
+      if (e.code === kb.interact && !e.repeat && !curPaused && rigidRef.current) {
         interactRef.current?.();
       }
       if (!curPaused && !e.repeat) {
@@ -483,7 +495,9 @@ function ArenaSimulation({
         const keyLower = (e.key || "").toLowerCase();
         const slots = arsenalIdsRef.current;
 
-        if (e.code === shootKey || (shootKey === "KeyF" && keyLower === "f")) {
+        if (e.code === (kb.heal || "KeyG")) {
+          useMedkitRef.current?.();
+        } else if (e.code === shootKey || (shootKey === "KeyF" && keyLower === "f")) {
           e.preventDefault();
           fireSingleShotRef.current?.();
         } else if (e.code === "Digit1" || e.key === "1") {
@@ -807,9 +821,68 @@ function ArenaSimulation({
   };
 
   function spawnDropForKilledEnemy(en, now) {
-    const drops = createEnemyDropLoot(en, now);
+    const drops = [...createEnemyDropLoot(en, now), ...createMedkitDrop(en, gameStateRef.current.kills, now)];
     lootRef.current = [...lootRef.current, ...drops];
     setLootRenderList([...lootRef.current]);
+  }
+
+  function healWithMedkit() {
+    const gs = gameStateRef.current;
+    const now = performance.now();
+    Object.assign(gs, applyMedkit(gs));
+    gs.nextMedkitAt = now + MEDKIT.cooldownMs;
+    gs.lastLootBanner = { text: `HEALTH KIT USED · +${MEDKIT.hpBonus} HP · +${MEDKIT.shieldBonus} SHIELD`, at: now };
+    gs.hudTimer = 0;
+    playRewardSound();
+    if (multiplayerRoom?.code && !multiplayerRoom?.isLocal) {
+      // The room keeps its own copy of our health; ignore its old value until it answers
+      gs.vitalsGraceUntil = now + 800;
+      getSocket().emit("player:heal", { code: multiplayerRoom.code });
+    }
+  }
+
+  useMedkitRef.current = () => {
+    const gs = gameStateRef.current;
+    const now = performance.now();
+    if (gs.ended || gs.hp <= 0 || now < gs.nextMedkitAt) return;
+    const full = gs.hp >= gs.maxHp && gs.shield >= gs.maxShield;
+    if (gs.medkits <= 0 || full) {
+      gs.lastLootBanner = { text: full ? "HEALTH ALREADY FULL" : "NO HEALTH KITS IN BAG", at: now };
+      gs.hudTimer = 0;
+      return;
+    }
+    gs.medkits -= 1;
+    healWithMedkit();
+  };
+
+  function sitDown(seat) {
+    const gs = gameStateRef.current;
+    const body = rigidRef.current;
+    seatedRef.current = seat;
+    sprintToggleRef.current = false;
+    scopedToggleRef.current = false;
+    touchInputRef.current.crouch = false;
+    gs.velX = 0;
+    gs.velZ = 0;
+    // Physics is off while seated, otherwise the desk would push the operator away
+    body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    body.setEnabled(false);
+    body.setTranslation({ x: seat.x, y: 0, z: seat.z }, true);
+    // Look from behind one shoulder so the seated operator stays in view
+    const lookYaw = seat.faceYaw + Math.PI + 0.55;
+    targetYawRef.current = yawRef.current + Math.atan2(Math.sin(lookYaw - yawRef.current), Math.cos(lookYaw - yawRef.current));
+    gs.hudTimer = 0;
+    playClick();
+  }
+
+  function standUp() {
+    const seat = seatedRef.current;
+    if (!seat) return;
+    seatedRef.current = null;
+    rigidRef.current.setEnabled(true);
+    rigidRef.current.setTranslation({ x: seat.exit.x, y: 0.1, z: seat.exit.z }, true);
+    rigidRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    gameStateRef.current.hudTimer = 0;
   }
 
   function applyAmmoAndMagRefill(bonusAmount = 60, customLabel = null) {
@@ -898,6 +971,10 @@ function ArenaSimulation({
   };
   interactRef.current = () => {
     if (!rigidRef.current) return;
+    if (seatedRef.current) {
+      standUp();
+      return;
+    }
     const p = rigidRef.current.translation();
     const gs = gameStateRef.current;
     const distTreasure = Math.hypot(p.x - TREASURE_CONFIG.x, p.z - TREASURE_CONFIG.z);
@@ -950,6 +1027,11 @@ function ArenaSimulation({
       gs.hudTimer = 0;
       return;
     }
+    const nearSeat = findNearestSeat(p, ARENA_SEATS);
+    if (nearSeat) {
+      sitDown(nearSeat);
+      return;
+    }
     const nearCar = vehiclesRef.current.find((v) => Math.hypot(p.x - v.x, p.z - v.z) < 4.5);
     if (nearCar) {
       drivingVehicleIdRef.current = nearCar.id;
@@ -974,6 +1056,7 @@ function ArenaSimulation({
     const now = performance.now();
     if (!cfg || paused || gs.ended || !rigidRef.current) return;
     if (now - gs.lastMeleeAt < cfg.cooldownMs) return;
+    standUp();
 
     const p = rigidRef.current.translation();
     const fwdX = -Math.sin(yawRef.current);
@@ -1125,7 +1208,7 @@ function ArenaSimulation({
       camera.updateProjectionMatrix();
     }
 
-    const crouchCamOffset = isCrouch ? -0.36 : 0;
+    const crouchCamOffset = isCrouch || seatedRef.current ? -0.36 : 0;
     const curVelPre = rigidRef.current.linvel();
     const groundedPre = Math.abs(curVelPre.y) < 0.35;
     const bobStrength = !isScopedNow && groundedPre ? THREE.MathUtils.clamp((curSpeed - 0.5) / 3.8, 0, 1) : 0;
@@ -1323,11 +1406,14 @@ function ArenaSimulation({
             reserve: gs.reserve,
             reloading: false,
             kills: gs.kills,
+            medkits: gs.medkits,
             aliveCount: enemiesRef.current.filter((e) => e.alive).length + 1,
             playerPos: { x: car.x, y: car.y, z: car.z },
             headingRad: yawRef.current,
             activeVehicle: { name: car.name, speedKmh: Math.round(Math.abs(car.speed) * 4.2) },
             nearestVehicle: null,
+            seated: false,
+            nearestSeat: null,
             nearestTask: null,
             nearestWeaponLoot: null,
             nearTreasure: false,
@@ -1357,13 +1443,24 @@ function ArenaSimulation({
             sprintToggled: false,
             crouching: false,
             unlockedCount: unlockedTaskIds.length,
-            totalTasks: CHALLENGE_TASKS.length,
+            totalTasks: WORLD_TASKS.length,
             lootBanner: `DRIVING ${car.name.toUpperCase()} · ${Math.round(Math.abs(car.speed) * 4.2)} KM/H · [E] EXIT`,
           });
         }
         return;
       }
     }
+
+    // Any movement, jump, crouch or shot gets the operator out of the seat
+    const jumpWanted = Boolean(k[settings.keybindings?.jump || "Space"] || touchIn.jumpPressed);
+    const shootWanted = Boolean(shootingRef.current || k[settings.keybindings?.shoot || "KeyF"]);
+    const leavingSeat =
+      Boolean(seatedRef.current) && (moveDir.lengthSq() > 0.001 || jumpWanted || shootWanted || isCrouch);
+    if (leavingSeat) {
+      standUp();
+      touchIn.jumpPressed = false;
+    }
+    const seat = seatedRef.current;
 
     const curVel = curVelPre;
     let targetVx = 0;
@@ -1391,11 +1488,11 @@ function ArenaSimulation({
 
     let vy = curVel.y;
     const grounded = Math.abs(curVel.y) < 0.35;
-    if ((k[settings.keybindings?.jump || "Space"] || touchIn.jumpPressed) && grounded && !isCrouch) {
+    if ((k[settings.keybindings?.jump || "Space"] || touchIn.jumpPressed) && grounded && !isCrouch && !leavingSeat) {
       vy = 7.8;
     }
     touchIn.jumpPressed = false;
-    rigidRef.current.setLinvel({ x: vx, y: vy, z: vz }, true);
+    if (!seat) rigidRef.current.setLinvel({ x: vx, y: vy, z: vz }, true);
 
     const shootKey = settings.keybindings?.shoot || "KeyF";
     const isFiringNow = Boolean(shootingRef.current || k[shootKey] || now < gs.muzzleFlashUntil);
@@ -1405,8 +1502,9 @@ function ArenaSimulation({
 
     // Face movement direction naturally when walking/running; face crosshair aim when aiming/firing/melee
     const combatFacing = isScopedNow || isFiringNow || now < gs.meleeUntil;
-    const targetBodyYaw =
-      !combatFacing && moveDir.lengthSq() > 0.001
+    const targetBodyYaw = seat
+      ? seat.faceYaw
+      : !combatFacing && moveDir.lengthSq() > 0.001
         ? Math.atan2(moveDir.x, moveDir.z)
         : yawRef.current + Math.PI;
     const yawDiff = Math.atan2(Math.sin(targetBodyYaw - bodyYawRef.current), Math.cos(targetBodyYaw - bodyYawRef.current));
@@ -1420,6 +1518,7 @@ function ArenaSimulation({
     // Determine exact skeletal animation state cleanly
     let nextAnim = "idle";
     if (now < gs.meleeUntil && gs.meleeType) nextAnim = gs.meleeType;
+    else if (seat) nextAnim = "sit";
     else if (now < gs.reloadingUntil) nextAnim = "reload";
     else if (now < gs.interactUntil) nextAnim = "interact";
     else if (!grounded) nextAnim = "jump";
@@ -1451,8 +1550,10 @@ function ArenaSimulation({
       gs.zoneRadius = serverZoneRadius;
     }
     if (serverPlayerVitals && multiplayerRoom?.code && !gs.ended) {
-      gs.hp = Math.min(gs.hp, serverPlayerVitals.hp);
-      gs.shield = Math.min(gs.shield, serverPlayerVitals.shield);
+      if (now > gs.vitalsGraceUntil) {
+        gs.hp = Math.min(gs.hp, serverPlayerVitals.hp);
+        gs.shield = Math.min(gs.shield, serverPlayerVitals.shield);
+      }
       if (serverPlayerVitals.alive === false) {
         gs.hp = 0;
         gs.ended = true;
@@ -1482,14 +1583,17 @@ function ArenaSimulation({
     for (const item of lootRef.current) {
       if (!item.active || item.kind === "weapon") continue;
       if (Math.hypot(pos.x - item.x, pos.z - item.z) < 1.9) {
+        const medkitAction = item.kind === "medkit" ? resolveMedkitPickup(gs, gs.medkits) : null;
+        if (medkitAction === "leave") continue;
         item.active = false;
         lootMutated = true;
         if (item.kind === "ammo") {
           applyAmmoAndMagRefill(item.ammoBonus || 60);
-        } else if (item.kind === "medkit") {
-          gs.hp = Math.min(gs.maxHp, gs.hp + (item.hpBonus || 35));
-          gs.shield = Math.min(gs.maxShield, gs.shield + (item.shieldBonus || 30));
-          gs.lastLootBanner = { text: `+${item.hpBonus || 35} HP · +${item.shieldBonus || 30} SHIELD`, at: now };
+        } else if (medkitAction === "use") {
+          healWithMedkit();
+        } else if (medkitAction === "carry") {
+          gs.medkits += 1;
+          gs.lastLootBanner = { text: `HEALTH KIT COLLECTED (${gs.medkits}/${MEDKIT.maxCarry}) · PRESS [G] TO USE`, at: now };
           playRewardSound();
           gs.hudTimer = 0;
         }
@@ -1642,6 +1746,9 @@ function ArenaSimulation({
         reserve: gs.reserve,
         reloading: now < gs.reloadingUntil,
         kills: gs.kills,
+        medkits: gs.medkits,
+        seated: Boolean(seat),
+        nearestSeat: seat ? null : findNearestSeat(pos, ARENA_SEATS),
         aliveCount: enemiesRef.current.filter((e) => e.alive).length + 1,
         playerPos: { x: pos.x, y: pos.y, z: pos.z },
         headingRad: yawRef.current,
@@ -1866,10 +1973,12 @@ function ArenaSimulation({
                     emissiveIntensity={0.22}
                   />
                 </>
+              ) : item.kind === "medkit" ? (
+                <HealthKit3D />
               ) : (
                 <ShooterAssetProp
-                  name={item.kind === "ammo" ? "k-survival-box" : "k-survival-barrel"}
-                  fitSize={item.kind === "ammo" ? 0.62 : 0.68}
+                  name="k-survival-box"
+                  fitSize={0.62}
                   tintHex={badgeColor}
                   emissiveHex={badgeColor}
                   emissiveIntensity={0.24}

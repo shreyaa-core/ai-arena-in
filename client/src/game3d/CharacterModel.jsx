@@ -260,6 +260,9 @@ class CharacterErrorBoundary extends React.Component {
   }
 }
 
+// How far the hips sink to rest on a 0.5 m seat
+const SIT_HIP_DROP = -0.4;
+
 /**
  * Renders realistic Microsoft Rocketbox human avatars from Avatar Studio
  * with embedded mocap clips, modular outfits, ARKit expressions/blinking, and 2-bone weapon IK.
@@ -300,6 +303,7 @@ const CharacterModelInner = memo(function CharacterModelInner({
   const faceWeightsRef = useRef({});
   const poseWeightsRef = useRef({
     crouch: 0,
+    sit: 0,
     jump: 0,
     sprint: 0,
     run: 0,
@@ -521,6 +525,7 @@ const CharacterModelInner = memo(function CharacterModelInner({
       sprint: ["walk", "idle"],
       jump: ["idle"],
       crouch: ["idle"],
+      sit: ["idle"],
       crouch_walk: ["walk", "idle"],
       aim: ["idle"],
       shoot: ["idle"],
@@ -591,6 +596,7 @@ const CharacterModelInner = memo(function CharacterModelInner({
     const isCrouching = animState === "crouch" || animState === "crouch_walk";
     const isMelee = animState === "punch" || animState === "kick";
     lerpW("crouch", isCrouching);
+    lerpW("sit", animState === "sit");
     lerpW("jump", animState === "jump");
     lerpW("sprint", animState === "sprint");
     lerpW("run", animState === "run");
@@ -672,7 +678,7 @@ const CharacterModelInner = memo(function CharacterModelInner({
         : 0;
 
     const hipTarget =
-      (animState === "jump" ? 0.14 : isCrouching ? -0.34 : animState === "interact" ? -0.18 : 0) +
+      (animState === "jump" ? 0.14 : animState === "sit" ? SIT_HIP_DROP : isCrouching ? -0.34 : animState === "interact" ? -0.18 : 0) +
       runBounce +
       pw.defeatFall * 0.16;
     pw.hipDrop += (hipTarget - pw.hipDrop) * (1 - Math.exp(-16 * stepDt));
@@ -765,6 +771,14 @@ const CharacterModelInner = memo(function CharacterModelInner({
         applyCharSpaceBoneRotation(leftLegBone, groupRef.current, _axisX, 1.24 * pw.crouch);
         applyCharSpaceBoneRotation(rightFootBone, groupRef.current, _axisX, -0.45 * pw.crouch);
         applyCharSpaceBoneRotation(leftFootBone, groupRef.current, _axisX, -0.45 * pw.crouch);
+      }
+      if (pw.sit > 0.02) {
+        // Thighs level on the seat, shins straight down, feet flat
+        applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisX, -0.04 * pw.sit);
+        applyCharSpaceBoneRotation(rightUpLegBone, groupRef.current, _axisX, -1.5 * pw.sit);
+        applyCharSpaceBoneRotation(leftUpLegBone, groupRef.current, _axisX, -1.5 * pw.sit);
+        applyCharSpaceBoneRotation(rightLegBone, groupRef.current, _axisX, 1.5 * pw.sit);
+        applyCharSpaceBoneRotation(leftLegBone, groupRef.current, _axisX, 1.5 * pw.sit);
       }
       if (pw.jump > 0.02) {
         applyCharSpaceBoneRotation(spineBone, groupRef.current, _axisX, 0.18 * pw.jump);

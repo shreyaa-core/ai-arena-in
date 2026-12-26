@@ -91,7 +91,9 @@ export function ControlsGuidePanel() {
       title: "Loot, Treasure & Map",
       rows: [
         { keys: "E", desc: "Replace Gun Loot / Claim Golden Kalash / Unlock Crate" },
-        { keys: "Walk Over Crates", desc: "Auto-Collect Ammo & Mag Refills and Medkits" },
+        { keys: "Walk Over Crates", desc: "Auto-Collect Ammo, Mags & Health Kits" },
+        { keys: "G", desc: "Use a Health Kit From Your Bag (+40 HP)" },
+        { keys: "E Near a Chair or Bench", desc: "Sit Down / Stand Up" },
         { keys: "M", desc: "Open / Close Full Sector Tactical Map" },
         { keys: "[ / ] or - / +", desc: "Zoom Map Out / In (1.0x to 4.0x)" },
         { keys: "Tab / H / Esc", desc: "Field Inventory / This Keys Guide / Pause Match" },
