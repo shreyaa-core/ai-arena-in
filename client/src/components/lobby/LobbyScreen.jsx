@@ -607,6 +607,13 @@ export function LobbyScreen() {
               </button>
               </div>
             </div>
+            <button
+              type="button"
+              onClick={() => { playClick(); setActiveMenu(null); setScreen("city"); }}
+              className="flat-btn mt-1 flex h-11 w-full items-center justify-center border border-[#F2A900]/70 bg-[#121822]/88 font-display text-xs font-bold uppercase tracking-wider text-[#F2A900] hover:bg-[#1B2433]"
+            >
+              Kolkata Battle · 10 players
+            </button>
           </div>
 
           {/* RIGHT COLUMN (Loadout anchored at bottom-right; player details live in top navbar hamburger menu) */}

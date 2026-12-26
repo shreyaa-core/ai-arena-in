@@ -14,6 +14,9 @@ extends Control
 @onready var _quit: Button = %Quit
 
 
+static var _asked_website := false
+
+
 func _ready() -> void:
 	if "--server" in OS.get_cmdline_user_args(): # The finished game can also run a match
 		get_tree().change_scene_to_file.call_deferred("res://net/server.tscn")
@@ -21,6 +24,14 @@ func _ready() -> void:
 	if "--matchmaker" in OS.get_cmdline_user_args(): # or send people to matches
 		get_tree().change_scene_to_file.call_deferred("res://net/matchmaker.tscn")
 		return
+	var wishes := Website.read(Website.query()) if not _asked_website else {}
+	_asked_website = true # Only when the page opens, not on every return to this menu
+	if wishes.has("character"):
+		Settings.set_character(wishes["character"])
+	if wishes.has("name") or wishes.has("match"):
+		Settings.set_match(wishes.get("name", Settings.player_name), wishes.get("match", Settings.match_address))
+	if wishes.has("match"):
+		_open_3d.call_deferred(_online, "res://net/online_match.tscn")
 	for id: Settings.Quality in Settings.PRESETS:
 		_quality.add_item(Settings.PRESETS[id].label, id)
 	_quality.select(_quality.get_item_index(Settings.quality))

@@ -2,7 +2,7 @@
 
 The 10-player battle game set in Esplanade and Park Street, Kolkata. It lives beside the React + Vite website in this repository and shares no code with it.
 
-**Status:** Phases 1 (project setup), 2 (map import), 3 (3D roads and buildings), 4 (textures, trees, lamps, sky), 5 (player and camera), 6 (weapons and combat), 7 (vehicles), 8 (multiplayer networking) and 9 (rounds, loot and matchmaking) are done. You can explore the whole district on foot or by car as one of five characters, and fight practice opponents with five guns. Over the network, ten fighters play rounds: find guns in the streets, stay in the shrinking safe zone, and be the last one standing. The website is connected in Phase 10.
+**Status:** Phases 1 (project setup), 2 (map import), 3 (3D roads and buildings), 4 (textures, trees, lamps, sky), 5 (player and camera), 6 (weapons and combat), 7 (vehicles), 8 (multiplayer networking) and 9 (rounds, loot and matchmaking) are done. You can explore the whole district on foot or by car as one of five characters, and fight practice opponents with five guns. Over the network, ten fighters play rounds: find guns in the streets, stay in the shrinking safe zone, and be the last one standing. The website opens the browser build (Phase 10, partly done).
 
 ## Run it
 
@@ -211,6 +211,12 @@ This replaces the Colyseus plan in `docs/GAME_ARCHITECTURE.md` for this game onl
 **Try a slow connection:** `godot --path godot res://net/online_match.tscn -- --join=127.0.0.1 --lag=200`.
 
 **Not in yet:** sign-in, encrypted connections and a hosted server (Phase 10).
+
+## On the website
+
+The lobby button "Kolkata Battle" opens the browser build at `/city-game/`, which `client/vite.config.js` serves from `build/web` and copies into the finished site. The page hands over name, character and matchmaker in the address (`client/src/utils/cityGame.js`); `ui/website.gd` checks them. Export the browser build first, and run a matchmaker: on http pages it is expected on port 4190 of the same computer.
+
+A hosted site needs `VITE_MATCHMAKER_URL` (a `wss://` address) and, if the build is kept elsewhere, `VITE_CITY_GAME_URL`. The build is not in git. Still to do: a hosted server with a certificate, and sign-in checked by the match.
 
 ## Matchmaking
 

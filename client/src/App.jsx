@@ -16,6 +16,12 @@ const HomeUniverseScreen = lazy(() =>
   })),
 );
 
+const CityGameScreen = lazy(() =>
+  import("./components/game3d/CityGameScreen.jsx").then((m) => ({
+    default: m.CityGameScreen,
+  })),
+);
+
 const RenderLabPreview = lazy(() =>
   import("./game/scene/RenderLabPreview.tsx").then((m) => ({
     default: m.RenderLabPreview,
@@ -80,6 +86,13 @@ function GameViewportRouter() {
     return (
       <Suspense fallback={<MatchLoadingFallback label="Entering Home Universe..." />}>
         <HomeUniverseScreen />
+      </Suspense>
+    );
+  }
+  if (screen === "city") {
+    return (
+      <Suspense fallback={<MatchLoadingFallback label="Opening the city..." />}>
+        <CityGameScreen />
       </Suspense>
     );
   }
