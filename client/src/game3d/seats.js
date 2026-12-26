@@ -18,10 +18,10 @@ function makeSeat({ id, label, x, z, faceYaw, seatY, exitDistance }) {
 }
 
 // Desk chairs face a desk, so the sitter steps out backwards
-const chairSeat = (c) => makeSeat({ ...c, label: "Chair", seatY: 0.5, exitDistance: -0.8 });
+export const chairSeat = (c) => makeSeat({ ...c, label: "Chair", seatY: 0.5, exitDistance: -0.8 });
 
 // Each bench has two places, left and right of its middle
-const benchSeats = (b) =>
+export const benchSeats = (b) =>
   [-0.45, 0.45].map((side, i) =>
     makeSeat({
       id: `${b.id}-${i + 1}`,

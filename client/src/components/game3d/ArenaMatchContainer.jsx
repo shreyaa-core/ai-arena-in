@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Award, CheckCircle2, RotateCcw } from "lucide-react";
 import { useGame } from "../../context/GameContext.jsx";
+import { CITY } from "../../game3d/city.js";
 import { ArenaWorld3D } from "../../game3d/ArenaWorld3D.jsx";
 import { getSocket } from "../../services/socketService.js";
 import { playMatchOutcome, playRewardSound, startAmbientMusic, stopAmbientMusic } from "../../utils/audio3d.js";
@@ -52,12 +53,12 @@ export function ArenaMatchContainer() {
     reserve: 120,
     reloading: false,
     kills: 0,
-    aliveCount: 7,
-    playerPos: { x: 0, y: 0, z: 20 },
-    headingRad: Math.PI,
+    aliveCount: CITY.enemies.length + 1,
+    playerPos: { x: CITY.spawn.x, y: 0, z: CITY.spawn.z },
+    headingRad: CITY.spawn.rotY + Math.PI,
     nearestTask: null,
     enemies: [],
-    zoneRadius: 78,
+    zoneRadius: CITY.zone.start,
     measuredFps: 60,
     sprinting: false,
     activeScopeId: loadout.scopeId || "scope-holo",
@@ -266,7 +267,7 @@ export function ArenaMatchContainer() {
   const objectiveText =
     activeMission?.objectiveSummary ||
     (treasureReady
-      ? "GOLDEN KALASH UNLOCKED! Follow the Golden Beacon to North Chowk and press [E] to claim it!"
+      ? `GOLDEN KALASH UNLOCKED! Follow the Golden Beacon to ${CITY.treasure.street} and press [E] to claim it!`
       : selectedMode === "training-ground"
         ? `Pokhran Drill (${hud.kills}/${requiredTreasureKills} kill), collect Loots & claim the Golden Kalash [E].`
         : `Mission: Defeat hostiles (${hud.kills}/${requiredTreasureKills}) to unlock the Golden Kalash Treasure, loot guns/mags & stay inside shrinking zone.`);

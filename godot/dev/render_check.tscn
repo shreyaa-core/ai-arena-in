@@ -1,0 +1,40 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://dev/render_check.gd" id="1"]
+[ext_resource type="PackedScene" path="res://map/daylight.tscn" id="2"]
+
+[sub_resource type="StandardMaterial3D" id="ground_material"]
+albedo_color = Color(0.36, 0.35, 0.33, 1)
+
+[sub_resource type="PlaneMesh" id="ground_mesh"]
+material = SubResource("ground_material")
+size = Vector2(2000, 2000)
+
+[sub_resource type="StandardMaterial3D" id="building_material"]
+vertex_color_use_as_albedo = true
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="building_mesh"]
+material = SubResource("building_material")
+
+[node name="RenderCheck" type="Node3D"]
+script = ExtResource("1")
+block_mesh = SubResource("building_mesh")
+
+[node name="Daylight" parent="." instance=ExtResource("2")]
+
+[node name="Ground" type="MeshInstance3D" parent="."]
+mesh = SubResource("ground_mesh")
+
+[node name="Camera" type="Camera3D" parent="."]
+physics_interpolation_mode = 2
+fov = 72.0
+
+[node name="Overlay" type="Label" parent="."]
+offset_left = 20.0
+offset_top = 16.0
+offset_right = 620.0
+offset_bottom = 200.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 18

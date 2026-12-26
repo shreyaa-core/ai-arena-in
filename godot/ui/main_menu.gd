@@ -1,0 +1,51 @@
+extends Control
+## First screen of the game.
+
+@onready var _quality: OptionButton = %Quality
+@onready var _character: OptionButton = %Character
+@onready var _look_speed: HSlider = %LookSpeed
+@onready var _fight: Button = %Fight
+@onready var _drive: Button = %Drive
+@onready var _walk: Button = %Walk
+@onready var _map_check: Button = %MapCheck
+@onready var _city_check: Button = %CityCheck
+@onready var _render_check: Button = %RenderCheck
+@onready var _quit: Button = %Quit
+
+
+func _ready() -> void:
+	for id: Settings.Quality in Settings.PRESETS:
+		_quality.add_item(Settings.PRESETS[id].label, id)
+	_quality.select(_quality.get_item_index(Settings.quality))
+	_quality.item_selected.connect(
+		func(index: int) -> void: Settings.set_quality(_quality.get_item_id(index) as Settings.Quality)
+	)
+	for person: String in Character.PEOPLE:
+		_character.add_item(Character.PEOPLE[person].label)
+		_character.set_item_metadata(-1, person)
+	_character.select(maxi(Character.PEOPLE.keys().find(Settings.character), 0))
+	_character.item_selected.connect(
+		func(index: int) -> void: Settings.set_character(_character.get_item_metadata(index))
+	)
+	_look_speed.min_value = Settings.SLOWEST_LOOK
+	_look_speed.max_value = Settings.FASTEST_LOOK
+	_look_speed.set_value_no_signal(Settings.look_speed)
+	_look_speed.value_changed.connect(Settings.set_look_speed)
+	_fight.pressed.connect(_open_3d.bind(_fight, "res://dev/combat_check.tscn"))
+	_drive.pressed.connect(_open_3d.bind(_drive, "res://dev/drive_check.tscn"))
+	_walk.pressed.connect(_open_3d.bind(_walk, "res://dev/walk_check.tscn"))
+	_map_check.pressed.connect(get_tree().change_scene_to_file.bind("res://dev/map_check.tscn"))
+	_city_check.pressed.connect(_open_3d.bind(_city_check, "res://dev/city_check.tscn"))
+	_render_check.pressed.connect(_open_3d.bind(_render_check, "res://dev/render_check.tscn"))
+	_quit.pressed.connect(get_tree().quit)
+	_quit.visible = not OS.has_feature("web") # A browser tab cannot close itself
+	_fight.grab_focus()
+
+
+func _open_3d(button: Button, scene: String) -> void:
+	# The first 3D frame can take seconds in a browser while shaders compile, so say so first
+	button.text = "Loading…"
+	button.disabled = true
+	for i in 2:
+		await RenderingServer.frame_post_draw
+	get_tree().change_scene_to_file(scene)

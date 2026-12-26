@@ -1,4 +1,4 @@
-import { Suspense, memo, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, memo, use, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, Sky } from "@react-three/drei";
 import { CapsuleCollider, CuboidCollider, Physics, RigidBody } from "@react-three/rapier";
@@ -12,11 +12,12 @@ import { RealisticSky, resolveTimeOfDay } from "./RealisticSky.jsx";
 import { ModKitProp } from "./ModKitAssets.jsx";
 import { ShooterAssetProp, weaponGlbForKind } from "./ShooterLibAssets.jsx";
 import { HealthKit3D } from "./PickupsAndSeats3D.jsx";
-import { ARENA_SEATS, findNearestSeat } from "./seats.js";
+import { CITY, CITY_SEATS, CITY_TASKS, PLAYER_RADIUS, loadCity } from "./city.js";
+import { findNearestSeat } from "./seats.js";
 import {
   applyMedkit,
+  createCityLoot,
   createEnemyDropLoot,
-  createInitialWorldLoot,
   createMedkitDrop,
   evaluateMeleeStrike,
   evaluateWeaponShot,
@@ -25,74 +26,41 @@ import {
   resolveMedkitPickup,
   TREASURE_CONFIG,
 } from "./combatUtils.js";
-import { WORLD_TASKS, WorldEnvironment } from "./WorldEnvironment.jsx";
-import { NeonDistrictOverlay } from "../game/maps/NeonDistrictOverlay.tsx";
+import { GameMap } from "../components/GameMap.jsx";
 
-/**
- * Exact surface height for non-Rapier AI enemies & remote characters so their
- * feet always rest cleanly on top of raised stone bridges, wood runners, and ramps.
- */
-function sampleArenaGroundY(x, z) {
-  // Creek bridge central stone deck (x in [-5.5, 5.5], z in [29.5, 38.5])
-  if (Math.abs(x) <= 5.5) {
-    if (z >= 29.5 && z <= 38.5) {
-      return Math.abs(x) <= 3.2 ? 0.53 : 0.5;
-    }
-    // North access ramp sloping 0.0 -> 0.50
-    if (z >= 25.8 && z < 29.5) {
-      return ((z - 25.8) / (29.5 - 25.8)) * 0.5;
-    }
-    // South access ramp sloping 0.50 -> 0.0
-    if (z > 38.5 && z <= 42.2) {
-      return ((42.2 - z) / (42.2 - 38.5)) * 0.5;
-    }
-  }
-  return 0;
-}
+const TREASURE = CITY.treasure;
+const TREASURE_PLACE = TREASURE.street.toUpperCase();
+const LIMIT = CITY.playRadius;
+const SUN_OFFSET = [58, 72, 34];
+const ENEMY_WEAPONS = ["weapon-mk18", "weapon-ak74m", "weapon-m870", "weapon-vector"];
 
 function createInitialEnemies(mode) {
-  const spawns =
-    mode === "training-ground"
-      ? [
-          { id: "e1", x: -24, z: -36, patrolX: -28, patrolZ: -36, isTarget: false },
-          { id: "e2", x: -30, z: -36, patrolX: -22, patrolZ: -36, isTarget: false },
-        ]
-      : [
-          { id: "e1", x: -18, z: -18, patrolX: -6, patrolZ: -18 },
-          { id: "e2", x: 16, z: -12, patrolX: 28, patrolZ: -4 },
-          { id: "e3", x: 24, z: 16, patrolX: 12, patrolZ: 22 },
-          { id: "e4", x: -20, z: 16, patrolX: -8, patrolZ: 24 },
-          { id: "e5", x: 6, z: -34, patrolX: 22, patrolZ: -34 },
-          { id: "e6", x: -3.2, z: 24.5, patrolX: 3.2, patrolZ: 34 },
-        ];
-
-  const ENEMY_WEAPONS = ["weapon-mk18", "weapon-ak74m", "weapon-m870", "weapon-vector"];
-  return spawns.map((s, idx) => {
-    const gy = sampleArenaGroundY(s.x, s.z);
-    const pby = sampleArenaGroundY(s.patrolX, s.patrolZ);
-    return {
-      id: s.id,
-      name: `Hostile-${idx + 1}`,
-      weaponId: ENEMY_WEAPONS[idx % ENEMY_WEAPONS.length],
-      x: s.x,
-      y: gy,
-      z: s.z,
-      patrolA: new THREE.Vector3(s.x, gy, s.z),
-      patrolB: new THREE.Vector3(s.patrolX, pby, s.patrolZ),
-      goingToB: true,
-      rotY: 0,
-      hp: 100,
-      maxHp: 100,
-      alive: true,
-      animState: "walk",
-      isAimingNow: false,
-      isShootingNow: false,
-      hitFlashUntil: 0,
-      aimingUntil: 0,
-      muzzleUntil: 0,
-      nextFireAt: 1.5 + idx * 0.4,
-    };
-  });
+  return (mode === "training-ground" ? CITY.trainingEnemies : CITY.enemies).map((s, idx) => ({
+    id: `e${idx + 1}`,
+    name: `Hostile-${idx + 1}`,
+    weaponId: ENEMY_WEAPONS[idx % ENEMY_WEAPONS.length],
+    x: s.x,
+    y: 0,
+    z: s.z,
+    patrolA: { x: s.x, z: s.z },
+    patrolB: { x: s.patrolX, z: s.patrolZ },
+    goingToB: true,
+    seenUntil: 0,
+    sees: false,
+    nextLookAt: 0,
+    blockedFor: 0,
+    rotY: 0,
+    hp: 100,
+    maxHp: 100,
+    alive: true,
+    animState: "walk",
+    isAimingNow: false,
+    isShootingNow: false,
+    hitFlashUntil: 0,
+    aimingUntil: 0,
+    muzzleUntil: 0,
+    nextFireAt: 1.5 + idx * 0.4,
+  }));
 }
 
 const _targetCamPos = new THREE.Vector3();
@@ -101,35 +69,21 @@ const _fwd = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _moveDir = new THREE.Vector3();
 
+const VEHICLE_KINDS = {
+  suv: { name: "Tactical SUV", model: "q-cars-suv", fitSize: 4.35, maxSpeed: 13.5, boostSpeed: 19.5 },
+  sports: { name: "Sports Interceptor", model: "q-cars-sportscar", fitSize: 4.25, maxSpeed: 16.5, boostSpeed: 23.0 },
+};
+
 function createInitialVehicles() {
-  return [
-    {
-      id: "veh-suv",
-      name: "Tactical SUV",
-      model: "q-cars-suv",
-      fitSize: 4.35,
-      x: 5.2,
-      y: 0,
-      z: 12.0,
-      rotY: Math.PI,
-      speed: 0,
-      maxSpeed: 13.5,
-      boostSpeed: 19.5,
-    },
-    {
-      id: "veh-sports",
-      name: "Sports Interceptor",
-      model: "q-cars-sportscar",
-      fitSize: 4.25,
-      x: -11.5,
-      y: 0,
-      z: -4.0,
-      rotY: Math.PI * 0.45,
-      speed: 0,
-      maxSpeed: 16.5,
-      boostSpeed: 23.0,
-    },
-  ];
+  return CITY.vehicles.map((v) => ({
+    ...VEHICLE_KINDS[v.sports ? "sports" : "suv"],
+    id: v.id,
+    x: v.x,
+    y: 0,
+    z: v.z,
+    rotY: v.rotY,
+    speed: 0,
+  }));
 }
 
 function WeatherParticles({ enabled }) {
@@ -208,13 +162,20 @@ function ArenaSimulation({
   serverPlayerVitals = null,
 }) {
   const { camera, gl } = useThree();
+  const city = use(loadCity());
+  const walls = city.collision;
+  const focusRef = useRef({ x: CITY.spawn.x, z: CITY.spawn.z });
+  const skyRef = useRef(null);
+  const airRef = useRef(null);
+  const sunRef = useRef(null);
+  const sunTarget = useMemo(() => new THREE.Object3D(), []);
   const remotePlayersRef = useRef(remotePlayers);
   remotePlayersRef.current = remotePlayers;
   const initialSpawn = useMemo(() => {
-    if (!multiplayerRoom?.players) return [0, 0.2, 20];
+    if (!multiplayerRoom?.players) return [CITY.spawn.x, 0.2, CITY.spawn.z];
     const me = multiplayerRoom.players.find((p) => p.socketId === getSocket().id);
     if (me?.pos) return [me.pos.x, Math.max(0.2, me.pos.y || 0.2), me.pos.z];
-    return [0, 0.2, 20];
+    return [CITY.spawn.x, 0.2, CITY.spawn.z];
   }, []);
   const myTeam = useMemo(() => {
     if (!multiplayerRoom?.players) return "ALPHA";
@@ -224,9 +185,9 @@ function ArenaSimulation({
   const playerVisualRef = useRef(null);
 
   const keysRef = useRef({});
-  const yawRef = useRef(Math.PI);
-  const targetYawRef = useRef(Math.PI);
-  const bodyYawRef = useRef(0);
+  const yawRef = useRef(CITY.spawn.rotY + Math.PI);
+  const targetYawRef = useRef(CITY.spawn.rotY + Math.PI);
+  const bodyYawRef = useRef(CITY.spawn.rotY);
   const pitchRef = useRef(0.18);
   const targetPitchRef = useRef(0.18);
   const smoothLookRef = useRef(new THREE.Vector3(0, 1.48, 0));
@@ -298,7 +259,7 @@ function ArenaSimulation({
     medkits: 0,
     nextMedkitAt: 0,
     vitalsGraceUntil: 0,
-    zoneRadius: 78,
+    zoneRadius: CITY.zone.start,
     nextZoneTick: 0,
     stepTimer: 0,
     runCamClock: 0,
@@ -319,7 +280,7 @@ function ArenaSimulation({
   const drivingVehicleIdRef = useRef(null);
   const seatedRef = useRef(null);
   const [enemyRenderList, setEnemyRenderList] = useState(() => enemiesRef.current);
-  const lootRef = useRef(createInitialWorldLoot());
+  const lootRef = useRef(createCityLoot(CITY.loot));
   const [lootRenderList, setLootRenderList] = useState(() => lootRef.current);
   const [tracers, setTracers] = useState([]);
   const [impactVfx, setImpactVfx] = useState([]);
@@ -736,6 +697,7 @@ function ArenaSimulation({
         pitch: pitchRef.current,
         enemies: [...enemiesRef.current, ...remoteTargets],
         damageMultiplier,
+        clearance: (a, b) => walls.raycast(a.x, a.y, a.z, b.x, b.y, b.z),
       });
 
       if (hits.length > 0) {
@@ -777,7 +739,7 @@ function ArenaSimulation({
             spawnDropForKilledEnemy(struckEnemy, now);
             if (gs.kills === treasureKillsRequired) {
               setTreasureUnlockedVisual(true);
-              gs.lastLootBanner = { text: "TREASURE UNLOCKED! CLAIM AT NORTH PLAZA [E]", at: now };
+              gs.lastLootBanner = { text: `TREASURE UNLOCKED! CLAIM AT ${TREASURE_PLACE} [E]`, at: now };
             }
           }
         }
@@ -977,7 +939,7 @@ function ArenaSimulation({
     }
     const p = rigidRef.current.translation();
     const gs = gameStateRef.current;
-    const distTreasure = Math.hypot(p.x - TREASURE_CONFIG.x, p.z - TREASURE_CONFIG.z);
+    const distTreasure = Math.hypot(p.x - TREASURE.x, p.z - TREASURE.z);
     if (distTreasure <= TREASURE_CONFIG.claimRadius) {
       if (gs.kills >= treasureKillsRequired && !gs.ended) {
         gs.ended = true;
@@ -1016,10 +978,8 @@ function ArenaSimulation({
         car.speed = 0;
         const sideX = Math.cos(car.rotY);
         const sideZ = -Math.sin(car.rotY);
-        const exitX = THREE.MathUtils.clamp(car.x - sideX * 2.15, -74, 74);
-        const exitZ = THREE.MathUtils.clamp(car.z - sideZ * 2.15, -74, 74);
-        const exitY = sampleArenaGroundY(exitX, exitZ) + 0.1;
-        rigidRef.current.setTranslation({ x: exitX, y: exitY, z: exitZ }, true);
+        const out = walls.resolve(car.x - sideX * 2.15, car.z - sideZ * 2.15, PLAYER_RADIUS);
+        rigidRef.current.setTranslation({ x: out.x, y: 0.1, z: out.z }, true);
         rigidRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
         if (playerVisualRef.current) playerVisualRef.current.visible = true;
         gs.lastLootBanner = { text: `EXITED ${car.name.toUpperCase()}`, at: performance.now() };
@@ -1027,7 +987,7 @@ function ArenaSimulation({
       gs.hudTimer = 0;
       return;
     }
-    const nearSeat = findNearestSeat(p, ARENA_SEATS);
+    const nearSeat = findNearestSeat(p, CITY_SEATS);
     if (nearSeat) {
       sitDown(nearSeat);
       return;
@@ -1081,6 +1041,7 @@ function ArenaSimulation({
       enemies: enemiesRef.current,
       moveKind,
       damageMultiplier,
+      limit: LIMIT,
     });
 
     const strikeHeight = moveKind === "kick" ? 0.85 : 1.38;
@@ -1089,8 +1050,9 @@ function ArenaSimulation({
     if (hit) {
       const en = hit.enemy;
       en.hp = Math.max(0, en.hp - hit.damage);
-      en.x = hit.nextX;
-      en.z = hit.nextZ;
+      const landed = walls.resolve(hit.nextX, hit.nextZ, PLAYER_RADIUS);
+      en.x = landed.x;
+      en.z = landed.z;
       en.hitFlashUntil = now + 260;
       en.staggerUntil = now + hit.staggerSec * 1000;
       en.animState = en.hp <= 0 ? "defeat" : "hit";
@@ -1107,7 +1069,7 @@ function ArenaSimulation({
         spawnDropForKilledEnemy(en, now);
         if (gs.kills === treasureKillsRequired) {
           setTreasureUnlockedVisual(true);
-          gs.lastLootBanner = { text: "TREASURE UNLOCKED! CLAIM AT NORTH PLAZA [E]", at: now };
+          gs.lastLootBanner = { text: `TREASURE UNLOCKED! CLAIM AT ${TREASURE_PLACE} [E]`, at: now };
         }
       }
       gs.lastMeleeEvent = {
@@ -1147,7 +1109,7 @@ function ArenaSimulation({
   function findNearestTask(pos) {
     let best = null;
     let bestDist = 3.8;
-    for (const t of WORLD_TASKS) {
+    for (const t of CITY_TASKS) {
       if (unlockedTaskIds.includes(t.id) && t.taskType !== "unlock_extraction") continue;
       if (t.id === "intel-vault" && !unlockedTaskIds.includes("bunker-door")) continue;
       const d = Math.hypot(pos.x - t.pos[0], pos.z - t.pos[2]);
@@ -1157,6 +1119,15 @@ function ArenaSimulation({
       }
     }
     return best;
+  }
+
+  function keepCameraOutOfWalls(x, y, z) {
+    const c = camera.position;
+    const t = walls.raycast(x, y, z, c.x, c.y, c.z);
+    if (t >= 1) return;
+    const len = Math.hypot(c.x - x, c.y - y, c.z - z);
+    const k = Math.max(0.05, t - 0.35 / Math.max(len, 0.35));
+    c.set(x + (c.x - x) * k, y + (c.y - y) * k, z + (c.z - z) * k);
   }
 
   useFrame((state, delta) => {
@@ -1174,6 +1145,18 @@ function ArenaSimulation({
 
     if (!rigidRef.current) return;
     const pos = rigidRef.current.translation();
+
+    // Sky, floating dust and the sun's shadow box travel with the player
+    focusRef.current.x = pos.x;
+    focusRef.current.z = pos.z;
+    skyRef.current?.position.set(pos.x, 0, pos.z);
+    airRef.current?.position.set(Math.round(pos.x / 25) * 25, 0, Math.round(pos.z / 25) * 25);
+    if (sunRef.current) {
+      const sx = Math.round(pos.x / 6) * 6;
+      const sz = Math.round(pos.z / 6) * 6;
+      sunRef.current.position.set(sx + SUN_OFFSET[0], SUN_OFFSET[1], sz + SUN_OFFSET[2]);
+      sunTarget.position.set(sx, 0, sz);
+    }
 
     // Close third-person camera OR unobstructed tactical ADS scope sightline aligned with bullet vector
     const isScopedNow = aimingRef.current || scopedToggleRef.current;
@@ -1241,10 +1224,13 @@ function ArenaSimulation({
       camera.position.lerp(_targetCamPos, 1 - Math.exp(-(isScopedNow ? 24 : 14) * dt));
       smoothLookRef.current.lerp(_lookTarget, 1 - Math.exp(-(isScopedNow ? 28 : 18) * dt));
     }
+    keepCameraOutOfWalls(pos.x, pos.y + 1.5, pos.z);
     camera.lookAt(smoothLookRef.current);
 
     if (playerVisualRef.current) {
-      playerVisualRef.current.visible = !(isHighZoomScope && !paused && !gs.ended);
+      // Backed against a wall the camera is almost inside the operator, so look past them
+      const tooClose = Math.hypot(camera.position.x - pos.x, camera.position.z - pos.z) < 1.25;
+      playerVisualRef.current.visible = !((isHighZoomScope || (tooClose && !isScopedNow)) && !paused && !gs.ended);
     }
 
     if (paused || gs.ended) return;
@@ -1302,9 +1288,10 @@ function ArenaSimulation({
 
         const fwdX = Math.sin(car.rotY);
         const fwdZ = Math.cos(car.rotY);
-        car.x = THREE.MathUtils.clamp(car.x + fwdX * car.speed * dt, -76, 76);
-        car.z = THREE.MathUtils.clamp(car.z + fwdZ * car.speed * dt, -76, 76);
-        car.y = sampleArenaGroundY(car.x, car.z);
+        const driven = walls.resolve(car.x + fwdX * car.speed * dt, car.z + fwdZ * car.speed * dt, 1.15);
+        car.x = THREE.MathUtils.clamp(driven.x, -LIMIT, LIMIT);
+        car.z = THREE.MathUtils.clamp(driven.z, -LIMIT, LIMIT);
+        if (driven.hit) car.speed *= Math.exp(-5 * dt);
 
         const carGrp = vehicleGroupRefs.current[car.id];
         if (carGrp) {
@@ -1333,9 +1320,9 @@ function ArenaSimulation({
               // Knock enemy away from bumper
               const nx = dist > 0.01 ? dx / dist : fwdX;
               const nz = dist > 0.01 ? dz / dist : fwdZ;
-              en.x = THREE.MathUtils.clamp(en.x + nx * 2.2, -74, 74);
-              en.z = THREE.MathUtils.clamp(en.z + nz * 2.2, -74, 74);
-              en.y = sampleArenaGroundY(en.x, en.z);
+              const thrown = walls.resolve(en.x + nx * 2.2, en.z + nz * 2.2, PLAYER_RADIUS);
+              en.x = thrown.x;
+              en.z = thrown.z;
               const eGrp = enemyGroupRefs.current[en.id];
               if (eGrp) eGrp.position.set(en.x, en.y, en.z);
 
@@ -1363,7 +1350,7 @@ function ArenaSimulation({
                 gs.lastLootBanner = {
                   text:
                     gs.kills === treasureKillsRequired
-                      ? "ROADKILL! TREASURE UNLOCKED AT NORTH PLAZA [E]"
+                      ? `ROADKILL! TREASURE UNLOCKED AT ${TREASURE_PLACE} [E]`
                       : `ROADKILL! ELIMINATED ${en.name.toUpperCase()} (+12 AMMO)`,
                   at: now,
                 };
@@ -1385,6 +1372,7 @@ function ArenaSimulation({
         _targetCamPos.set(car.x - fwdX * chaseDist, car.y + chaseHeight, car.z - fwdZ * chaseDist);
         _lookTarget.set(car.x + fwdX * 3.5, car.y + 1.15, car.z + fwdZ * 3.5);
         camera.position.lerp(_targetCamPos, 1 - Math.exp(-7 * dt));
+        keepCameraOutOfWalls(car.x, car.y + 1.5, car.z);
         camera.lookAt(_lookTarget);
 
         const targetFov = boosting && Math.abs(car.speed) > 4 ? 72 : 62;
@@ -1409,6 +1397,7 @@ function ArenaSimulation({
             medkits: gs.medkits,
             aliveCount: enemiesRef.current.filter((e) => e.alive).length + 1,
             playerPos: { x: car.x, y: car.y, z: car.z },
+            street: walls.roadAt(car.x, car.z, true)?.n || null,
             headingRad: yawRef.current,
             activeVehicle: { name: car.name, speedKmh: Math.round(Math.abs(car.speed) * 4.2) },
             nearestVehicle: null,
@@ -1418,8 +1407,8 @@ function ArenaSimulation({
             nearestWeaponLoot: null,
             nearTreasure: false,
             treasure: {
-              x: TREASURE_CONFIG.x,
-              z: TREASURE_CONFIG.z,
+              x: TREASURE.x,
+              z: TREASURE.z,
               unlocked: gs.kills >= treasureKillsRequired,
               kills: gs.kills,
               requiredKills: treasureKillsRequired,
@@ -1443,7 +1432,7 @@ function ArenaSimulation({
             sprintToggled: false,
             crouching: false,
             unlockedCount: unlockedTaskIds.length,
-            totalTasks: WORLD_TASKS.length,
+            totalTasks: CITY_TASKS.length,
             lootBanner: `DRIVING ${car.name.toUpperCase()} · ${Math.round(Math.abs(car.speed) * 4.2)} KM/H · [E] EXIT`,
           });
         }
@@ -1484,6 +1473,22 @@ function ArenaSimulation({
     if (now < gs.meleeUntil) {
       vx += gs.meleeLungeX * 0.55;
       vz += gs.meleeLungeZ * 0.55;
+    }
+
+    // Walls, trunks and parked cars: slide along them instead of walking through
+    if (!seat) {
+      const next = walls.resolve(pos.x + vx * dt, pos.z + vz * dt, PLAYER_RADIUS);
+      if (next.hit) {
+        const [px, pz] = [next.x - pos.x, next.z - pos.z];
+        const k = Math.min(1 / dt, 11 / Math.max(Math.hypot(px, pz), 1e-6));
+        vx = px * k;
+        vz = pz * k;
+      }
+      const edge = Math.hypot(pos.x, pos.z);
+      if (edge > LIMIT && pos.x * vx + pos.z * vz > 0) {
+        vx = (-pos.x / edge) * 2;
+        vz = (-pos.z / edge) * 2;
+      }
     }
 
     let vy = curVel.y;
@@ -1562,7 +1567,7 @@ function ArenaSimulation({
     }
     if (mode !== "training-ground") {
       if (!(multiplayerRoom?.code && typeof serverZoneRadius === "number")) {
-        gs.zoneRadius = Math.max(16, gs.zoneRadius - 0.38 * dt);
+        gs.zoneRadius = Math.max(CITY.zone.end, gs.zoneRadius - CITY.zone.perSecond * dt);
       }
       if (zoneWallRef.current) {
         zoneWallRef.current.scale.set(gs.zoneRadius, 1, gs.zoneRadius);
@@ -1611,14 +1616,21 @@ function ArenaSimulation({
       const distPlayer = Math.hypot(pos.x - en.x, pos.z - en.z);
       const prevAnim = en.animState;
 
-      if (distPlayer < aggroRange) {
+      if (now > en.nextLookAt) {
+        en.nextLookAt = now + 180;
+        en.sees = distPlayer < aggroRange && walls.raycast(en.x, 1.5, en.z, pos.x, pos.y + 1.3, pos.z) >= 1;
+        if (en.sees) en.seenUntil = now + 2600;
+      }
+      const [fromX, fromZ] = [en.x, en.z];
+
+      if (distPlayer < aggroRange && now < en.seenUntil) {
         const dx = pos.x - en.x;
         const dz = pos.z - en.z;
         const targetRot = Math.atan2(dx, dz);
         const eDiff = Math.atan2(Math.sin(targetRot - en.rotY), Math.cos(targetRot - en.rotY));
         en.rotY += eDiff * (1 - Math.exp(-9 * dt));
 
-        if (distPlayer > 8.5) {
+        if (distPlayer > 8.5 || !en.sees) {
           const isChasingSprint = distPlayer > 16 && mode !== "training-ground";
           const spd = mode === "training-ground" ? 2.4 : isChasingSprint ? 4.5 : 3.5;
           en.x += (dx / distPlayer) * spd * dt;
@@ -1628,10 +1640,10 @@ function ArenaSimulation({
           en.animState = "shoot";
         }
 
-        if (distPlayer < 22) {
+        if (en.sees && distPlayer < 22) {
           en.aimingUntil = now + 450;
         }
-        if (distPlayer < 22 && now > (en.staggerUntil || 0) && state.clock.elapsedTime > en.nextFireAt) {
+        if (en.sees && distPlayer < 22 && now > (en.staggerUntil || 0) && state.clock.elapsedTime > en.nextFireAt) {
           en.nextFireAt = state.clock.elapsedTime + (1.5 + Math.random() * 1.1) * fireRateScale;
           en.muzzleUntil = now + 210;
           en.aimingUntil = now + 800;
@@ -1663,6 +1675,11 @@ function ArenaSimulation({
         const dist = Math.hypot(dx, dz);
         if (dist < 1.2) {
           en.goingToB = !en.goingToB;
+        } else if (en.blockedFor > 0.8) {
+          // Cannot get there any more: make this the new end of the round
+          Object.assign(target, { x: en.x, z: en.z });
+          en.goingToB = !en.goingToB;
+          en.blockedFor = 0;
         } else {
           en.x += (dx / dist) * 2.1 * dt;
           en.z += (dz / dist) * 2.1 * dt;
@@ -1673,12 +1690,19 @@ function ArenaSimulation({
         if (now > en.hitFlashUntil) en.animState = "walk";
       }
 
-      en.y = sampleArenaGroundY(en.x, en.z);
+      const wanted = Math.hypot(en.x - fromX, en.z - fromZ);
+      if (wanted > 0) {
+        const free = walls.resolve(en.x, en.z, PLAYER_RADIUS);
+        en.x = free.x;
+        en.z = free.z;
+        en.blockedFor = Math.hypot(en.x - fromX, en.z - fromZ) < wanted * 0.35 ? en.blockedFor + dt : 0;
+      }
 
       const enemyGrp = enemyGroupRefs.current[en.id];
       if (enemyGrp) {
         enemyGrp.position.set(en.x, en.y, en.z);
         enemyGrp.rotation.y = en.rotY;
+        enemyGrp.visible = distPlayer < 260;
       }
 
       const nextAimNow = now < (en.aimingUntil || 0) || en.animState === "shoot";
@@ -1714,7 +1738,7 @@ function ArenaSimulation({
       gs.hudTimer = now;
       const nearTask = findNearestTask(pos);
       const nearWeaponLoot = findNearestWeaponLoot(pos);
-      const distTreasure = Math.hypot(pos.x - TREASURE_CONFIG.x, pos.z - TREASURE_CONFIG.z);
+      const distTreasure = Math.hypot(pos.x - TREASURE.x, pos.z - TREASURE.z);
       const nearTreasure = distTreasure <= TREASURE_CONFIG.claimRadius;
       const tUnlocked = gs.kills >= treasureKillsRequired;
       if (tUnlocked && !treasureUnlockedVisual) setTreasureUnlockedVisual(true);
@@ -1748,9 +1772,10 @@ function ArenaSimulation({
         kills: gs.kills,
         medkits: gs.medkits,
         seated: Boolean(seat),
-        nearestSeat: seat ? null : findNearestSeat(pos, ARENA_SEATS),
+        nearestSeat: seat ? null : findNearestSeat(pos, CITY_SEATS),
         aliveCount: enemiesRef.current.filter((e) => e.alive).length + 1,
         playerPos: { x: pos.x, y: pos.y, z: pos.z },
+        street: walls.roadAt(pos.x, pos.z, true)?.n || null,
         headingRad: yawRef.current,
         nearestTask: nearTask,
         nearestWeaponLoot: nearWeaponLoot,
@@ -1761,8 +1786,8 @@ function ArenaSimulation({
         })(),
         nearTreasure,
         treasure: {
-          x: TREASURE_CONFIG.x,
-          z: TREASURE_CONFIG.z,
+          x: TREASURE.x,
+          z: TREASURE.z,
           unlocked: tUnlocked,
           kills: gs.kills,
           requiredKills: treasureKillsRequired,
@@ -1801,8 +1826,10 @@ function ArenaSimulation({
         return (
           <>
             <color attach="background" args={[sky.bg]} />
-            <fog attach="fog" args={[sky.fogColor, sky.fogNear * 2.2, sky.fogFar * 2.4]} />
-            <RealisticSky preset={sky.id} />
+            <fog attach="fog" args={[sky.fogColor, sky.fogNear * 2.2, sky.fogFar * 4.2]} />
+            <group ref={skyRef} scale={2}>
+              <RealisticSky preset={sky.id} />
+            </group>
           </>
         );
       })()}
@@ -1817,8 +1844,11 @@ function ArenaSimulation({
 
       <ambientLight intensity={0.34} color="#DCE6F2" />
       <hemisphereLight args={["#A8D2F5", "#1C2318", 0.5]} />
+      <primitive object={sunTarget} />
       <directionalLight
-        position={[58, 72, 34]}
+        ref={sunRef}
+        target={sunTarget}
+        position={SUN_OFFSET}
         intensity={2.4}
         castShadow={settings.graphicsPreset !== "low"}
         shadow-mapSize={settings.graphicsPreset === "ultra" ? [2048, 2048] : [1024, 1024]}
@@ -1830,16 +1860,10 @@ function ArenaSimulation({
         color="#FFFDF7"
       />
       <directionalLight position={[-45, 34, -50]} intensity={0.4} color="#93C5FD" />
-      {/* Subtle Tactical Blue & Red Atmospheric Glow Accents on Bridge Gantries & Helipad */}
-      {settings.graphicsPreset !== "low" && (
-        <>
-          <pointLight position={[0, 4.4, 34]} intensity={5.5} distance={20} decay={2} color="#38BDF8" />
-          <pointLight position={[0, 2.8, 0]} intensity={3.2} distance={16} decay={2} color="#38BDF8" />
-          <pointLight position={[0, 2.5, 48]} intensity={3.0} distance={16} decay={2} color="#EF4444" />
-        </>
-      )}
-
-      <WeatherParticles enabled={settings.graphicsPreset === "high" || settings.graphicsPreset === "ultra"} />
+      <group ref={airRef}>
+        <WeatherParticles enabled={settings.graphicsPreset === "high" || settings.graphicsPreset === "ultra"} />
+        <AtmosphericMotes count={110} spread={78} height={9.5} opacity={0.32} size={0.075} />
+      </group>
 
       {/* Physics Player Capsule (friction=0 for zero snagging on walls/ramps) */}
       <RigidBody
@@ -1942,7 +1966,6 @@ function ArenaSimulation({
         onComplete={(doneId) => setImpactVfx((prev) => prev.filter((fx) => fx.id !== doneId))}
         onShellComplete={(doneId) => setShellCasings((prev) => prev.filter((sh) => sh.id !== doneId))}
       />
-      <AtmosphericMotes count={110} spread={78} height={9.5} opacity={0.32} size={0.075} />
 
       {/* 3D Field Loots & Opponent Drops (Real 3D Guns & Tactical Supply Crates) */}
       {lootRenderList
@@ -1993,7 +2016,7 @@ function ArenaSimulation({
         })}
 
       {/* Primary Match Target: Golden Treasure Chest (Unlocks After Defeating Opponents) */}
-      <group position={[TREASURE_CONFIG.x, 0, TREASURE_CONFIG.z]}>
+      <group position={[TREASURE.x, 0, TREASURE.z]}>
         <ModKitProp
           name="SM_Crate_Large"
           scale={1.15}
@@ -2015,14 +2038,13 @@ function ArenaSimulation({
 
       {/* Shrinking Blue Containment Safe Zone Wall (scaled via ref without recreating GPU buffers) */}
       {mode !== "training-ground" && (
-        <mesh ref={zoneWallRef} position={[0, 6, 0]} scale={[78, 1, 78]}>
-          <cylinderGeometry args={[1, 1, 14, 36, 1, true]} />
+        <mesh ref={zoneWallRef} position={[0, 20, 0]} scale={[CITY.zone.start, 1, CITY.zone.start]}>
+          <cylinderGeometry args={[1, 1, 42, 96, 1, true]} />
           <meshBasicMaterial color="#38BDF8" transparent opacity={0.2} side={THREE.DoubleSide} />
         </mesh>
       )}
 
-      <WorldEnvironment unlockedTaskIds={unlockedTaskIds} graphicsPreset={settings.graphicsPreset} />
-      <NeonDistrictOverlay />
+      <GameMap city={city} focusRef={focusRef} unlockedTaskIds={unlockedTaskIds} graphicsPreset={settings.graphicsPreset} />
     </>
   );
 }
@@ -2037,6 +2059,7 @@ export const ArenaWorld3D = memo(function ArenaWorld3D(props) {
       <Canvas
         shadows={shadowMode}
         dpr={dpr}
+        camera={{ near: 0.12, far: 700 }}
         gl={{
           antialias: props.settings.graphicsPreset !== "low",
           powerPreference: "high-performance",

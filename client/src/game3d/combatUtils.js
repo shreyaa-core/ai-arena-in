@@ -45,6 +45,7 @@ export function evaluateMeleeStrike({
   enemies,
   moveKind,
   damageMultiplier = 1,
+  limit = 78,
 }) {
   const cfg = MELEE_MOVES[moveKind];
   if (!cfg) return null;
@@ -75,8 +76,8 @@ export function evaluateMeleeStrike({
   return {
     enemy: bestEnemy,
     damage: Math.round(cfg.damage * damageMultiplier),
-    nextX: Math.max(-78, Math.min(78, bestEnemy.x + pushDirX * cfg.knockback)),
-    nextZ: Math.max(-78, Math.min(78, bestEnemy.z + pushDirZ * cfg.knockback)),
+    nextX: Math.max(-limit, Math.min(limit, bestEnemy.x + pushDirX * cfg.knockback)),
+    nextZ: Math.max(-limit, Math.min(limit, bestEnemy.z + pushDirZ * cfg.knockback)),
     staggerSec: cfg.staggerSec,
     tracerColor: cfg.tracerColor,
   };
@@ -142,6 +143,25 @@ export function createInitialWorldLoot() {
   ];
 }
 
+const FIELD_WEAPONS = [
+  ["weapon-ak74m", "AK-74M Heavy Rifle"],
+  ["weapon-vector", "Vector Tactical SMG"],
+  ["weapon-m24", "M24 Marksman Rifle"],
+  ["weapon-m870", "M870 Tactical Shotgun"],
+];
+
+/** Loot for the city map. `spots`: { weapons, ammo, medkits }, each a list of [x, z] */
+export function createCityLoot(spots) {
+  return [
+    ...spots.weapons.map(([x, z], i) => {
+      const [weaponId, label] = FIELD_WEAPONS[i % FIELD_WEAPONS.length];
+      return { id: `loot-w-${i + 1}`, kind: "weapon", weaponId, label, x, y: 0.35, z, active: true };
+    }),
+    ...spots.ammo.map(([x, z], i) => ({ id: `loot-ammo-${i + 1}`, kind: "ammo", ammoBonus: 60, label: "Ammo & Mag Refill", x, y: 0.3, z, active: true })),
+    ...spots.medkits.map(([x, z], i) => createMedkit(`loot-med-${i + 1}`, x, z)),
+  ];
+}
+
 export function createEnemyDropLoot(enemy, stamp = Date.now()) {
   const wId = enemy?.weaponId || "weapon-mk18";
   const labelMap = {
@@ -179,8 +199,8 @@ export function createEnemyDropLoot(enemy, stamp = Date.now()) {
 /**
  * Computes world-to-viewport percentage coordinates centered on the player when zoomed > 1x.
  */
-export function projectMapCoords(worldX, worldZ, playerPos, zoom = 1) {
-  const halfSpan = 85 / Math.max(1, zoom);
+export function projectMapCoords(worldX, worldZ, playerPos, zoom = 1, span = 85) {
+  const halfSpan = span / Math.max(1, zoom);
   const cx = zoom > 1.05 ? (playerPos?.x || 0) : 0;
   const cz = zoom > 1.05 ? (playerPos?.z || 0) : 0;
   return {
@@ -192,7 +212,8 @@ export function projectMapCoords(worldX, worldZ, playerPos, zoom = 1) {
 
 /**
  * Evaluates a firearm shot (supporting single rounds and multi-pellet shotguns)
- * against alive enemies along camera-aligned yaw/pitch vectors.
+ * against alive enemies along camera-aligned yaw/pitch vectors. `clearance(from, to)`
+ * returns how far along that line the shot travels before a wall (0..1).
  */
 export function evaluateWeaponShot({
   weapon,
@@ -201,6 +222,7 @@ export function evaluateWeaponShot({
   pitch,
   enemies,
   damageMultiplier = 1,
+  clearance = null,
 }) {
   const pellets = Math.max(1, weapon?.pellets || 1);
   const spread = weapon?.spread || 0.02;
@@ -217,10 +239,13 @@ export function evaluateWeaponShot({
     dy *= invLen;
     dz *= invLen;
 
-    let endX = origin.x + dx * range;
-    let endY = origin.y + dy * range;
-    let endZ = origin.z + dz * range;
-    let minHitDist = range;
+    const reach = clearance
+      ? range * clearance(origin, { x: origin.x + dx * range, y: origin.y + dy * range, z: origin.z + dz * range })
+      : range;
+    let endX = origin.x + dx * reach;
+    let endY = origin.y + dy * reach;
+    let endZ = origin.z + dz * reach;
+    let minHitDist = reach;
     let struckEnemy = null;
 
     for (const en of enemies) {

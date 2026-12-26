@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="Weapon" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://combat/weapon.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/weapons/shotgun.glb" id="2"]
+[ext_resource type="AudioStream" path="res://assets/sounds/shotgun.wav" id="3"]
+
+[resource]
+script = ExtResource("1")
+label = "Shotgun"
+model = ExtResource("2")
+sound = ExtResource("3")
+damage = 14.0
+pellets = 8
+head_factor = 1.5
+full_metres = 10.0
+range_metres = 40.0
+automatic = false
+shot_seconds = 0.68
+magazine = 6
+reserve = 36
+reload_seconds = 2.8
+hip_spread = 3.4
+aim_spread = 2.6
+spread_per_shot = 0.6
+kick = 2.2
+aim_fov = 54.0
+scope = false
+two_handed = true
+support = Vector3(0, -0.03, -0.35)
+muzzle = Vector3(0, 0.048, -0.73)

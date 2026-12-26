@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CarModel" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://vehicles/car_model.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/vehicles/hatchback.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+label = "Hatchback"
+scene = ExtResource("2")
+top_speed = 25.0
+acceleration = 6.5
+grip = 13.0
+strength = 400.0

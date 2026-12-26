@@ -1,0 +1,10 @@
+; Only for turning motion capture into the game's animations. See ../README.md
+config_version=5
+
+[application]
+
+config/name="AI Arena moves"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"

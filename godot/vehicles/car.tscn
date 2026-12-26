@@ -1,0 +1,46 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://vehicles/car.gd" id="1"]
+[ext_resource type="Resource" path="res://vehicles/models/taxi.tres" id="2"]
+
+[sub_resource type="BoxShape3D" id="box"]
+resource_local_to_scene = true
+
+[sub_resource type="Gradient" id="fade"]
+offsets = PackedFloat32Array(0.45, 1)
+colors = PackedColorArray(0, 0, 0, 0.55, 0, 0, 0, 0)
+
+[sub_resource type="GradientTexture2D" id="round"]
+gradient = SubResource("fade")
+width = 64
+height = 64
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="shadow"]
+transparency = 1
+shading_mode = 0
+albedo_texture = SubResource("round")
+
+[sub_resource type="PlaneMesh" id="plane"]
+resource_local_to_scene = true
+material = SubResource("shadow")
+
+[node name="Car" type="CharacterBody3D"]
+collision_layer = 4
+collision_mask = 5
+motion_mode = 1
+wall_min_slide_angle = 0.0
+platform_floor_layers = 0
+script = ExtResource("1")
+model = ExtResource("2")
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+shape = SubResource("box")
+
+[node name="Shadow" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, 0)
+cast_shadow = 0
+visibility_range_end = 130.0
+mesh = SubResource("plane")

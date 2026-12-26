@@ -14,5 +14,10 @@
     "test:server": "npm --prefix server run test",
     "migrate": "node database/migrate.js",
     "seed": "node database/seed.js"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "three": "^0.188.0"
   }
 }

@@ -1,0 +1,46 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://dev/walk_check.gd" id="1"]
+[ext_resource type="PackedScene" path="res://map/daylight.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://map/kolkata_city.scn" id="3"]
+[ext_resource type="Resource" path="res://map/kolkata.res" id="4"]
+[ext_resource type="PackedScene" path="res://player/player.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://player/camera_rig.tscn" id="6"]
+
+[node name="WalkCheck" type="Node3D"]
+script = ExtResource("1")
+city = ExtResource("4")
+
+[node name="Daylight" parent="." instance=ExtResource("2")]
+
+[node name="City" parent="." instance=ExtResource("3")]
+
+[node name="Player" parent="." instance=ExtResource("5")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -4, 0.1, -60)
+
+[node name="CameraRig" parent="." node_paths=PackedStringArray("target") instance=ExtResource("6")]
+target = NodePath("../Player")
+
+[node name="Overlay" type="Label" parent="."]
+offset_left = 20.0
+offset_top = 16.0
+offset_right = 900.0
+offset_bottom = 140.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 18
+
+[node name="Credit" type="Label" parent="."]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -320.0
+offset_top = -34.0
+offset_right = -14.0
+offset_bottom = -8.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 2

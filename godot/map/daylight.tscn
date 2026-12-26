@@ -1,0 +1,40 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/clouds.png" id="1"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_material"]
+sky_cover = ExtResource("1")
+sky_cover_modulate = Color(1, 1, 1, 0.8)
+sky_top_color = Color(0.16, 0.36, 0.66, 1)
+sky_horizon_color = Color(0.82, 0.78, 0.7, 1)
+ground_bottom_color = Color(0.82, 0.78, 0.7, 1)
+ground_horizon_color = Color(0.82, 0.78, 0.7, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_material")
+
+[sub_resource type="Environment" id="environment"]
+background_mode = 2
+sky = SubResource("sky")
+reflected_light_source = 1
+ambient_light_source = 2
+ambient_light_color = Color(0.78, 0.82, 0.88, 1)
+ambient_light_energy = 0.72
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.82, 0.78, 0.7, 1)
+fog_mode = 1
+fog_density = 1.0
+fog_depth_curve = 1.6
+fog_depth_begin = 60.0
+fog_depth_end = 300.0
+fog_sky_affect = 0.25
+
+[node name="Daylight" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("environment")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.766, -0.454, 0.454, 0, 0.707, 0.707, -0.643, -0.542, 0.542, 0, 0, 0)
+light_color = Color(1, 0.94, 0.83, 1)

@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { readFileSync } from "node:fs";
 import { env } from "../config/env.js";
 
 /**
@@ -9,7 +10,9 @@ import { env } from "../config/env.js";
  */
 const MAX_PLAYERS_PER_ROOM = 6;
 const MIN_PLAYERS_PER_ROOM = 2;
-const ARENA_HALF_EXTENT = 88;
+// Written by scripts/build-city-map.mjs together with the client map
+const CITY = JSON.parse(readFileSync(new URL("../config/cityMap.json", import.meta.url), "utf8"));
+const ARENA_HALF_EXTENT = CITY.playRadius;
 const VALID_MODES = new Set([
   "solo-survival",
   "training-ground",
@@ -41,14 +44,9 @@ function assignTeam(room, requestedTeam = null) {
   return `SOLO-${room.players.length + 1}`;
 }
 
-function computeSpawnPos(idx, total) {
-  const angle = (idx / Math.max(1, total)) * Math.PI * 2;
-  const radius = total <= 1 ? 0 : 18;
-  return {
-    x: Number((Math.sin(angle) * radius).toFixed(2)),
-    y: 0.4,
-    z: Number((Math.cos(angle) * radius).toFixed(2)),
-  };
+function computeSpawnPos(idx) {
+  const { x, z } = CITY.spawns[idx % CITY.spawns.length];
+  return { x, y: 0.4, z };
 }
 
 function createPlayerEntry(socketId, opts = {}, room = null) {
@@ -63,7 +61,7 @@ function createPlayerEntry(socketId, opts = {}, room = null) {
     avatarTop: String(opts.avatarTop || "original").slice(0, 24),
     weaponId: String(opts.weaponId || "weapon-mk18").slice(0, 48),
     ready: Boolean(opts.ready),
-    pos: { x: 0, y: 0.4, z: 20 },
+    pos: computeSpawnPos(0),
     rotY: Math.PI,
     animState: "idle",
     isAiming: false,
@@ -177,8 +175,8 @@ export function registerSocketHandlers(io) {
   const zoneTicker = setInterval(() => {
     for (const [code, room] of rooms.entries()) {
       if (room.status !== "active") continue;
-      if (room.mode !== "training-ground" && room.zoneRadius > 16) {
-        room.zoneRadius = Math.max(16, Number((room.zoneRadius - 0.5).toFixed(2)));
+      if (room.mode !== "training-ground" && room.zoneRadius > CITY.zone.end) {
+        room.zoneRadius = Math.max(CITY.zone.end, Number((room.zoneRadius - CITY.zone.perSecond).toFixed(2)));
         io.to(code).emit("room:zone", { zoneRadius: room.zoneRadius });
       }
     }
@@ -207,7 +205,7 @@ export function registerSocketHandlers(io) {
         hostSocketId: socket.id,
         maxPlayers: clampMaxPlayers(payload.maxPlayers),
         status: "waiting",
-        zoneRadius: 78,
+        zoneRadius: CITY.zone.start,
         chat: [
           {
             id: `${Date.now()}-sys`,
@@ -243,7 +241,7 @@ export function registerSocketHandlers(io) {
       }
 
       const player = createPlayerEntry(socket.id, { ...payload, mode, ready: false }, openRoom);
-      player.pos = computeSpawnPos(openRoom.players.length, openRoom.maxPlayers);
+      player.pos = computeSpawnPos(openRoom.players.length);
       openRoom.players.push(player);
       openRoom.chat.push({
         id: `${Date.now()}-join`,
@@ -283,7 +281,7 @@ export function registerSocketHandlers(io) {
       leaveAllRoomsForSocket(socket);
 
       const player = createPlayerEntry(socket.id, { ...payload, mode: targetRoom.mode, ready: false }, targetRoom);
-      player.pos = computeSpawnPos(targetRoom.players.length, targetRoom.maxPlayers);
+      player.pos = computeSpawnPos(targetRoom.players.length);
       targetRoom.players.push(player);
       targetRoom.chat.push({
         id: `${Date.now()}-join`,
@@ -417,14 +415,14 @@ export function registerSocketHandlers(io) {
         return;
       }
       room.status = "active";
-      room.zoneRadius = 78;
+      room.zoneRadius = CITY.zone.start;
       room.players.forEach((p, idx) => {
         p.hp = 100;
         p.shield = 50;
         p.kills = 0;
         p.tasksUnlocked = 0;
         p.alive = true;
-        p.pos = computeSpawnPos(idx, room.players.length);
+        p.pos = computeSpawnPos(idx);
       });
       const snapshot = sanitizeRoomForClient(room);
       if (typeof cb === "function") cb({ ok: true, room: snapshot });
@@ -437,7 +435,7 @@ export function registerSocketHandlers(io) {
       const room = rooms.get(String(code || "").trim().toUpperCase());
       if (!room || room.hostSocketId !== socket.id) return;
       room.status = "waiting";
-      room.zoneRadius = 78;
+      room.zoneRadius = CITY.zone.start;
       room.players.forEach((p) => {
         p.hp = 100;
         p.shield = 50;

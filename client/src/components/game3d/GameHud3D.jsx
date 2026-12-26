@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Shield, Heart, Armchair, BriefcaseMedical, Crosshair, Pause, Package, Compass, Target, Settings, X, Map as MapIcon, ZoomIn, ZoomOut, Keyboard, Gamepad2 } from "lucide-react";
 import { SCOPE_CATALOG, buildMatchArsenal, scopeById, weaponById } from "../../data/armory.js";
-import { projectMapCoords, TREASURE_CONFIG } from "../../game3d/combatUtils.js";
-import { MAP_ZONES } from "../../game3d/mapZones.js";
+import { CITY } from "../../game3d/city.js";
+import { projectMapCoords } from "../../game3d/combatUtils.js";
 import { ControlsGuidePanel, SettingsPanel } from "../lobby/LobbyModals.jsx";
 import { Button } from "../ui/button.jsx";
 import { TacticalMap3D } from "./TacticalMap3D.jsx";
@@ -23,15 +23,12 @@ function formatTimer(sec) {
 
 /** Flat schematic, used only where WebGL is unavailable. */
 function TacticalRadarSurface({ hud, zoom = 1, interactive = false, showGrid = false, onClick }) {
-  const playerPos = hud.playerPos || { x: 0, y: 0, z: 20 };
-  const centerProj = projectMapCoords(0, 0, playerPos, zoom);
-  const treasure = hud.treasure || { x: TREASURE_CONFIG.x, z: TREASURE_CONFIG.z, unlocked: false };
-  const treasureProj = projectMapCoords(treasure.x, treasure.z, playerPos, zoom);
-  const playerProj = projectMapCoords(playerPos.x, playerPos.z, playerPos, zoom);
-
-  // Scale world roads & structures cleanly under zoom
-  const roadNS = projectMapCoords(0, 0, playerPos, zoom);
-  const bridgeProj = projectMapCoords(0, 34, playerPos, zoom);
+  const playerPos = hud.playerPos || CITY.spawn;
+  const project = (x, z) => projectMapCoords(x, z, playerPos, zoom, 900);
+  const centerProj = project(0, 0);
+  const treasure = hud.treasure || CITY.treasure;
+  const treasureProj = project(treasure.x, treasure.z);
+  const playerProj = project(playerPos.x, playerPos.z);
 
   return (
     <div
@@ -53,54 +50,19 @@ function TacticalRadarSurface({ hud, zoom = 1, interactive = false, showGrid = f
           <span className="absolute right-1.5 top-1/2 -translate-y-1/2 font-mono text-[10px] font-bold text-[#94A3B8]">E</span>
         </div>
       )}
-      {/* Roads & Creek Schematic */}
-      <div
-        className="pointer-events-none absolute bg-[#27303C]/80"
-        style={{
-          left: `${roadNS.leftPct}%`,
-          top: `${roadNS.topPct}%`,
-          width: `${Math.max(4, 9.5 * roadNS.diameterFactor * 0.5)}%`,
-          height: `${130 * roadNS.diameterFactor * 0.5}%`,
-          transform: "translate(-50%, -50%)",
-        }}
-      />
-      <div
-        className="pointer-events-none absolute bg-[#1E3A4C]/70"
-        style={{
-          left: `${bridgeProj.leftPct}%`,
-          top: `${bridgeProj.topPct}%`,
-          width: `${160 * bridgeProj.diameterFactor * 0.5}%`,
-          height: `${Math.max(3, 7 * bridgeProj.diameterFactor * 0.5)}%`,
-          transform: "translate(-50%, -50%)",
-        }}
-      />
-
-      {/* Connected 6-Zone Tactical Map Layout */}
-      {MAP_ZONES.map((z) => {
-        const zp = projectMapCoords(z.x, z.z, playerPos, zoom);
-        return (
-          <div
-            key={z.id}
-            title={z.label}
-            className="pointer-events-none absolute flex items-center justify-center border"
-            style={{
-              left: `${zp.leftPct}%`,
-              top: `${zp.topPct}%`,
-              width: `${z.w * zp.diameterFactor * 0.5}%`,
-              height: `${z.d * zp.diameterFactor * 0.5}%`,
-              backgroundColor: z.color,
-              borderColor: z.border,
-              transform: "translate(-50%, -50%)",
-            }}
-          >
-            {showGrid && (
-              <span className="truncate px-0.5 font-mono text-[8px] font-bold uppercase tracking-wider text-white drop-shadow">
-                {z.label}
-              </span>
-            )}
-          </div>
-        );
-      })}
+      {showGrid &&
+        CITY.labels.map((l) => {
+          const lp = project(l.x, l.z);
+          return (
+            <span
+              key={l.text}
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-mono text-[8px] font-bold uppercase text-[#94A3B8]"
+              style={{ left: `${lp.leftPct}%`, top: `${lp.topPct}%` }}
+            >
+              {l.text}
+            </span>
+          );
+        })}
 
       {/* Shrinking Blue Safe Zone Circle */}
       {hud.zoneShrinking !== false && (
@@ -110,8 +72,8 @@ function TacticalRadarSurface({ hud, zoom = 1, interactive = false, showGrid = f
           style={{
             left: `${centerProj.leftPct}%`,
             top: `${centerProj.topPct}%`,
-            width: `${(hud.zoneRadius || 78) * centerProj.diameterFactor}%`,
-            height: `${(hud.zoneRadius || 78) * centerProj.diameterFactor}%`,
+            width: `${(hud.zoneRadius || CITY.zone.start) * centerProj.diameterFactor}%`,
+            height: `${(hud.zoneRadius || CITY.zone.start) * centerProj.diameterFactor}%`,
             transform: "translate(-50%, -50%)",
           }}
         />
@@ -119,7 +81,7 @@ function TacticalRadarSurface({ hud, zoom = 1, interactive = false, showGrid = f
 
       {/* Active Ground & Crate Loots */}
       {(hud.lootItems || []).map((item) => {
-        const pt = projectMapCoords(item.x, item.z, playerPos, zoom);
+        const pt = project(item.x, item.z);
         const color =
           item.kind === "weapon" ? "bg-[#F59E0B]" : item.kind === "ammo" ? "bg-[#38BDF8]" : "bg-[#22C55E]";
         return (
@@ -158,7 +120,7 @@ function TacticalRadarSurface({ hud, zoom = 1, interactive = false, showGrid = f
       {(hud.enemies || []).map(
         (en) =>
           en.alive && (() => {
-            const ep = projectMapCoords(en.x, en.z, playerPos, zoom);
+            const ep = project(en.x, en.z);
             return (
               <span
                 key={en.id}
@@ -273,6 +235,12 @@ export function GameHud3D({
               <span className="text-[#38BDF8]">ZONE: <strong>{hud.zoneRadius}m</strong></span>
             )}
           </div>
+
+          {hud.street && (
+            <div data-testid="street-name" className="border border-white/70 bg-[#12407F] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white sm:text-xs">
+              {hud.street}
+            </div>
+          )}
 
           {(hud.lootBanner || challengeToast) && (
             <div
@@ -685,10 +653,10 @@ export function GameHud3D({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2C3542] bg-[#10141A] px-3 py-2.5 sm:px-5 sm:py-3">
               <div>
                 <h2 className="font-display text-base font-bold uppercase tracking-wider text-white sm:text-lg">
-                  Bharat Sector Tactical Map
+                  Esplanade – Park Street, Kolkata
                 </h2>
                 <p className="font-mono text-[10px] text-[#38BDF8] sm:text-xs">
-                  Pos: ({Math.round(hud.playerPos?.x || 0)}, {Math.round(hud.playerPos?.z || 20)}) · Zone: {hud.zoneRadius}m · Zoom: {mapZoom.toFixed(1)}x · Kills: {hud.kills}/{hud.treasure?.requiredKills ?? 3}
+                  Pos: ({Math.round(hud.playerPos?.x || 0)}, {Math.round(hud.playerPos?.z || 0)}) · Zone: {hud.zoneRadius}m · Zoom: {mapZoom.toFixed(1)}x · Kills: {hud.kills}/{hud.treasure?.requiredKills ?? 3}
                 </p>
               </div>
               <div className="flex items-center gap-1.5 sm:gap-2">

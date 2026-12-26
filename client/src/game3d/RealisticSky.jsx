@@ -6,7 +6,8 @@ const SKY_VERT = `
   varying vec3 vWorldPos;
   void main() {
     vec4 wp = modelMatrix * vec4(position, 1.0);
-    vWorldPos = wp.xyz;
+    // Direction from the dome's own centre, so the sky can travel with the player
+    vWorldPos = mat3(modelMatrix) * position;
     gl_Position = projectionMatrix * viewMatrix * wp;
   }
 `;
@@ -260,7 +261,7 @@ export const RealisticSky = memo(function RealisticSky({ preset = "day" }) {
   return (
     <group>
       {/* Gradient Sky Dome */}
-      <mesh frustumCulled={false} key={p.id}>
+      <mesh frustumCulled={false} renderOrder={-30} key={p.id}>
         <sphereGeometry args={[180, 32, 20]} />
         <shaderMaterial
           vertexShader={SKY_VERT}

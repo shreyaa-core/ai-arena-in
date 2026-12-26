@@ -1,0 +1,7 @@
+# Engine cache, rebuilt on first open
+.godot/
+*.tmp
+
+# Exported games
+build/*
+!build/.gdignore

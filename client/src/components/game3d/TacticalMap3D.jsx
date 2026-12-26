@@ -1,59 +1,54 @@
-import React, { memo, useLayoutEffect, useMemo, useRef } from "react";
+import React, { memo, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { MAP_ZONES } from "../../game3d/mapZones.js";
-import { TREASURE_CONFIG } from "../../game3d/combatUtils.js";
+import { CITY, CITY_CREDIT, loadCity } from "../../game3d/city.js";
+import { getCityGeometry } from "../../game3d/cityGeometry.js";
 
-const HALF_SPAN = 85;
-const ZONE_HEIGHT = { plaza: 3, garage: 12, rooftop: 22, corridor: 16, tunnel: 12, reactor: 32 };
+// Metres shown from the middle to the edge at 1x: the streets around you, or the whole district
+const LOCAL_SPAN = 150;
+const DISTRICT_SPAN = 900;
 const LOOT_COLOR = { weapon: "#F59E0B", ammo: "#38BDF8" };
 const MAP_FOV = 36;
-const COMPASS = [["N", 0, -80], ["S", 0, 80], ["W", -80, 0], ["E", 80, 0]];
-
-// Tree line around the sector edge, so the board reads as terrain rather than a plate
-const TREES = Array.from({ length: 44 }, (_, i) => {
-  const a = (i / 44) * Math.PI * 2;
-  const r = 66 + ((i * 37) % 13);
-  return [Math.cos(a) * r, Math.sin(a) * r, 5 + ((i * 17) % 5)];
-}).filter(([, z]) => Math.abs(z - 34) > 8);
+// Markers float above the rooftops, so no house hides them
+const LIFT = 24;
 
 const canRender3D =
   typeof window !== "undefined" && !(typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent || ""));
 
-function aimMapCamera(camera, x, z, zoom) {
-  const span = HALF_SPAN / Math.max(1, zoom);
-  camera.position.set(x, span * 2.05, z + span * 2.2);
-  camera.lookAt(x, 0, z + span * 0.08);
+function aimMapCamera(camera, x, z, span) {
+  camera.near = span * 0.2;
+  camera.far = span * 9;
+  camera.position.set(x, span * 2.35, z + span * 1.85);
+  camera.lookAt(x, 0, z + span * 0.06);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
 }
 
-function MapCamera({ x, z, zoom }) {
+function MapCamera({ x, z, span }) {
   const camera = useThree((s) => s.camera);
   const invalidate = useThree((s) => s.invalidate);
   useLayoutEffect(() => {
-    aimMapCamera(camera, x, z, zoom);
+    aimMapCamera(camera, x, z, span);
     invalidate();
-  }, [camera, invalidate, x, z, zoom]);
+  }, [camera, invalidate, x, z, span]);
   return null;
 }
 
-/** Zone names and compass letters as plain DOM, placed with the same camera as the model. */
-function MapLabels({ x, z, zoom }) {
+/** Street and landmark names as plain DOM, placed with the same camera as the model. */
+function MapLabels({ x, z, span }) {
   const labels = useMemo(() => {
-    const camera = new THREE.PerspectiveCamera(MAP_FOV, 1, 1, 900);
-    aimMapCamera(camera, x, z, zoom);
+    const camera = new THREE.PerspectiveCamera(MAP_FOV, 1, 1, 9000);
+    aimMapCamera(camera, x, z, span);
     const place = (text, px, py, pz, compass) => {
       const v = new THREE.Vector3(px, py, pz).project(camera);
       return { text, compass, left: (v.x + 1) * 50, top: (1 - v.y) * 50 };
     };
+    const edge = span * 0.92;
     return [
-      ...MAP_ZONES.filter((zone) => zone.id !== "garage").map((zone) =>
-        place(zone.id === "rooftop" ? "GARAGE" : zone.label, zone.x, (ZONE_HEIGHT[zone.id] ?? 5) + 7, zone.z, false),
-      ),
-      ...COMPASS.map(([d, cx, cz]) => place(d, cx, 2, cz, true)),
-    ].filter((l) => l.left > 0 && l.left < 100 && l.top > 0 && l.top < 100);
-  }, [x, z, zoom]);
+      ...CITY.labels.map((l) => place(l.text, l.x, LIFT, l.z, false)),
+      ...[["N", 0, -edge], ["S", 0, edge], ["W", -edge, 0], ["E", edge, 0]].map(([d, cx, cz]) => place(d, x + cx, 2, z + cz, true)),
+    ].filter((l) => l.left > 2 && l.left < 98 && l.top > 2 && l.top < 98);
+  }, [x, z, span]);
 
   return labels.map((l) => (
     <span
@@ -66,25 +61,6 @@ function MapLabels({ x, z, zoom }) {
       {l.text}
     </span>
   ));
-}
-
-function TreeLine() {
-  const ref = useRef(null);
-  useLayoutEffect(() => {
-    const m = new THREE.Matrix4();
-    TREES.forEach(([x, z, h], i) => {
-      m.makeScale(1, h, 1).setPosition(x, h / 2, z);
-      ref.current.setMatrixAt(i, m);
-    });
-    ref.current.instanceMatrix.needsUpdate = true;
-    ref.current.computeBoundingSphere();
-  }, []);
-  return (
-    <instancedMesh ref={ref} args={[undefined, undefined, TREES.length]}>
-      <coneGeometry args={[3, 1, 6]} />
-      <meshStandardMaterial color="#2F6B34" roughness={0.9} flatShading />
-    </instancedMesh>
-  );
 }
 
 function Box({ p, s, color, emissive = 0, opacity = 1 }) {
@@ -103,44 +79,64 @@ function Box({ p, s, color, emissive = 0, opacity = 1 }) {
   );
 }
 
-/** Static terrain and buildings; memoized so 8 Hz HUD updates only touch the markers. */
-const SectorModel = memo(function SectorModel() {
+/** The real city, sharing its shapes with the match; memoized so HUD updates only move the markers. */
+const CityModel = memo(function CityModel() {
+  const [geometry, setGeometry] = useState(null);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    let alive = true;
+    loadCity().then(
+      (city) => alive && setGeometry(getCityGeometry(city)),
+      () => {}, // The match itself reports a map that cannot be loaded
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+  useEffect(() => invalidate(), [geometry, invalidate]);
+  const walls = useMemo(() => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), []);
+  if (!geometry) return null;
+  const { chunks, ground } = geometry;
+  const layers = [
+    [ground.grass, "#5F8F45"],
+    [ground.pitch, "#7FAE55"],
+    [ground.pavement, "#9C9384"],
+    [ground.road, "#3C434D"],
+  ].filter(([g]) => g);
   return (
-    <group>
-      <Box p={[0, -3, 0]} s={[170, 6, 170]} color="#2C4A30" />
-      <Box p={[0, -6.6, 0]} s={[174, 2, 174]} color="#1B2430" />
-      <Box p={[0, 0.25, 0]} s={[9.5, 0.5, 130]} color="#566272" />
-      <Box p={[0, 0.2, 4]} s={[120, 0.4, 8]} color="#566272" />
-      <Box p={[0, 0.2, 34]} s={[164, 0.4, 7.2]} color="#1577A8" emissive={0.15} />
-      <Box p={[0, 1.6, 34]} s={[11, 1.2, 9.5]} color="#9AA6B5" />
-      <TreeLine />
-      {MAP_ZONES.map((zone) => {
-        const h = ZONE_HEIGHT[zone.id] ?? 5;
-        return (
-          <group key={zone.id} position={[zone.x, 0, zone.z]}>
-            <Box p={[0, h / 2, 0]} s={[zone.w, h, zone.d]} color="#64748B" />
-            <Box p={[0, h + 0.35, 0]} s={[zone.w + 0.8, 0.7, zone.d + 0.8]} color={zone.border} emissive={0.12} />
-          </group>
-        );
-      })}
+    <group dispose={null}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={-20}>
+        <planeGeometry args={[9000, 9000]} />
+        <meshBasicMaterial color="#6F6857" depthWrite={false} />
+      </mesh>
+      {layers.map(([g, color], i) => (
+        <mesh key={color} geometry={g} renderOrder={-19 + i}>
+          <meshBasicMaterial color={color} depthWrite={false} />
+        </mesh>
+      ))}
+      {chunks.flatMap((c) =>
+        ["facade", "glass", "shop", "roof"]
+          .filter((part) => c[part])
+          .map((part) => <mesh key={`${c.key}:${part}`} geometry={c[part]} material={walls} />),
+      )}
     </group>
   );
 });
 
 function Markers({ hud, scale }) {
-  const player = hud.playerPos || { x: 0, z: 20 };
-  const treasure = hud.treasure || { x: TREASURE_CONFIG.x, z: TREASURE_CONFIG.z, unlocked: false };
-  const zoneRadius = hud.zoneRadius || 78;
+  const player = hud.playerPos || CITY.spawn;
+  const treasure = hud.treasure || CITY.treasure;
+  const zoneRadius = hud.zoneRadius || CITY.zone.start;
   return (
     <group>
       {hud.zoneShrinking !== false && (
-        <mesh position={[0, 4, 0]} scale={[zoneRadius, 1, zoneRadius]}>
+        <mesh position={[0, 4 * scale, 0]} scale={[zoneRadius, scale, zoneRadius]}>
           <cylinderGeometry args={[1, 1, 8, 64, 1, true]} />
           <meshBasicMaterial color="#38BDF8" transparent opacity={0.42} side={THREE.DoubleSide} depthWrite={false} />
         </mesh>
       )}
       {(hud.lootItems || []).map((item) => (
-        <group key={item.id} position={[item.x, 2.2, item.z]} scale={scale}>
+        <group key={item.id} position={[item.x, LIFT + 2.2 * scale, item.z]} scale={scale}>
           {item.kind === "medkit" ? (
             <>
               <Box p={[0, 0, 0]} s={[5, 2, 1.7]} color="#22C55E" emissive={0.7} />
@@ -151,12 +147,12 @@ function Markers({ hud, scale }) {
           )}
         </group>
       ))}
-      <mesh position={[treasure.x, 9, treasure.z]} scale={scale}>
+      <mesh position={[treasure.x, LIFT + 9 * scale, treasure.z]} scale={scale}>
         <octahedronGeometry args={[4.2]} />
         <meshStandardMaterial
-          color={treasure.unlocked ? "#FACC15" : "#B45309"}
-          emissive={treasure.unlocked ? "#FACC15" : "#92400E"}
-          emissiveIntensity={treasure.unlocked ? 0.9 : 0.35}
+          color={treasure.unlocked ? "#FACC15" : "#E08A1E"}
+          emissive={treasure.unlocked ? "#FACC15" : "#B45309"}
+          emissiveIntensity={treasure.unlocked ? 0.9 : 0.6}
           metalness={0.4}
           roughness={0.3}
         />
@@ -164,7 +160,7 @@ function Markers({ hud, scale }) {
       {(hud.enemies || [])
         .filter((en) => en.alive)
         .map((en) => (
-          <group key={en.id} position={[en.x, 0, en.z]} scale={scale}>
+          <group key={en.id} position={[en.x, LIFT, en.z]} scale={scale}>
             <mesh position={[0, 5, 0]} rotation={[Math.PI, 0, 0]}>
               <coneGeometry args={[2.4, 6, 12]} />
               <meshStandardMaterial color="#EF4444" emissive="#EF4444" emissiveIntensity={0.7} />
@@ -176,7 +172,7 @@ function Markers({ hud, scale }) {
           </group>
         ))}
       {/* Player arrow points where the operator is looking */}
-      <group position={[player.x, 12, player.z]} rotation={[0, hud.headingRad || 0, 0]} scale={scale}>
+      <group position={[player.x, LIFT + 12 * scale, player.z]} rotation={[0, hud.headingRad || 0, 0]} scale={scale}>
         <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
           <coneGeometry args={[4, 11, 4]} />
           <meshStandardMaterial color="#4ADE80" emissive="#22C55E" emissiveIntensity={0.85} depthTest={false} />
@@ -200,14 +196,16 @@ class MapErrorBoundary extends React.Component {
 }
 
 /**
- * Tilted 3D relief map of the sector. Renders on demand, i.e. only when the HUD
- * reports new positions, so it adds little to the match frame budget.
+ * Tilted 3D map of the city. Renders on demand, i.e. only when the HUD reports
+ * new positions, so it adds little to the match frame budget.
  */
 export function TacticalMap3D({ hud, zoom = 1, labels = false, onClick, fallback = null }) {
-  const follow = zoom > 1.05;
+  // The small map always follows the player; the big one shows the district until zoomed in
+  const follow = !labels || zoom > 1.05;
+  const span = (labels ? DISTRICT_SPAN : LOCAL_SPAN) / Math.max(1, zoom);
   const x = follow ? hud.playerPos?.x || 0 : 0;
   const z = follow ? hud.playerPos?.z || 0 : 0;
-  const markerScale = useMemo(() => (labels ? 0.75 : 1.15) / Math.sqrt(Math.max(1, zoom)), [labels, zoom]);
+  const markerScale = (span / 85) * (labels ? 0.6 : 1.05);
 
   if (!canRender3D) return fallback;
 
@@ -215,17 +213,22 @@ export function TacticalMap3D({ hud, zoom = 1, labels = false, onClick, fallback
     <MapErrorBoundary fallback={fallback}>
       <div
         onClick={onClick}
-        className={`absolute inset-0 overflow-hidden bg-gradient-to-b from-[#1B2A3D] to-[#0A0F16] ${onClick ? "cursor-pointer" : ""}`}
+        className={`absolute inset-0 overflow-hidden bg-[#6F6857] ${onClick ? "cursor-pointer" : ""}`}
       >
-        <Canvas frameloop="demand" dpr={[1, 1.5]} camera={{ fov: MAP_FOV, near: 1, far: 900 }} flat gl={{ antialias: true }}>
-          <MapCamera x={x} z={z} zoom={zoom} />
-          <ambientLight intensity={0.7} />
-          <hemisphereLight args={["#DCEBFF", "#2D3B2A", 0.7]} />
-          <directionalLight position={[-60, 90, 40]} intensity={2.2} color="#FFF1D6" />
-          <SectorModel />
+        <Canvas frameloop="demand" dpr={[1, 1.5]} camera={{ fov: MAP_FOV }} flat gl={{ antialias: true }}>
+          <MapCamera x={x} z={z} span={span} />
+          <ambientLight intensity={0.9} />
+          <hemisphereLight args={["#DCEBFF", "#4A4436", 0.8]} />
+          <directionalLight position={[-60, 90, 40]} intensity={2.1} color="#FFF1D6" />
+          <CityModel />
           <Markers hud={hud} scale={markerScale} />
         </Canvas>
-        {labels && <MapLabels x={x} z={z} zoom={zoom} />}
+        {labels && <MapLabels x={x} z={z} span={span} />}
+        <span
+          className={`pointer-events-none absolute bottom-0 right-0 bg-black/65 px-1 text-[#D5DCE4] ${labels ? "text-[10px]" : "text-[6px] leading-[9px]"}`}
+        >
+          {CITY_CREDIT}
+        </span>
       </div>
     </MapErrorBoundary>
   );

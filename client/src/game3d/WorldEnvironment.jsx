@@ -19,6 +19,7 @@ import {
 } from "./ArenaLandmarks.jsx";
 import { ArenaSixZones } from "./ArenaSixZones.jsx";
 import { RippleWater } from "./Signage3D.jsx";
+import { WORLD_TASKS } from "./worldTasks.js";
 import { LushTrees } from "./LushTrees.jsx";
 import { ParkBench3D } from "./PickupsAndSeats3D.jsx";
 import { ARENA_BENCHES, ARENA_CHAIRS } from "./seats.js";
@@ -34,81 +35,6 @@ import {
   getWaterTexture,
   getWoodPlankTexture,
 } from "./textures3d.js";
-
-export const WORLD_TASKS = [
-  {
-    id: "crate-alpha",
-    taskType: "unlock_supply_crate",
-    label: "Siachen Supply Crate",
-    pos: [-14, 0.48, -12],
-    rewardHint: "+45 Rifle Ammo & +35 Shield",
-    color: "#D99B26",
-  },
-  {
-    id: "tactical-jeep",
-    taskType: "unlock_vehicle",
-    label: "DRDO Recon 4x4",
-    pos: [11.5, 0.48, 6],
-    rewardHint: "Vehicle Comms & +60 Credits",
-    color: "#38BDF8",
-  },
-  {
-    id: "armory-station",
-    taskType: "obtain_equipment",
-    label: "Garuda Armory Locker",
-    pos: [-20, 0.48, 10],
-    rewardHint: "Equip Vidhwansak Marksman Rifle",
-    color: "#588157",
-  },
-  {
-    id: "bunker-door",
-    taskType: "enter_restricted_building",
-    label: "Ladakh Bunker Gate",
-    pos: [24, 0.48, -20.5],
-    rewardHint: "Open Restricted Intel Vault",
-    color: "#C43C3C",
-  },
-  {
-    id: "mission-terminal",
-    taskType: "access_mission_terminal",
-    label: "ISRO Uplink Terminal",
-    pos: [-5, 0.48, -26],
-    rewardHint: "Recon Telemetry & +45 XP",
-    color: "#38BDF8",
-  },
-  {
-    id: "repair-bench",
-    taskType: "repair_equipment",
-    label: "Bhabha Kavach Bench",
-    pos: [8, 0.48, 26],
-    rewardHint: "Full Shield & Armor Restore",
-    color: "#588157",
-  },
-  {
-    id: "intel-vault",
-    taskType: "access_intel",
-    label: "Classified Dossier Terminal",
-    pos: [24, 0.48, -28],
-    rewardHint: "Intel Dossier (+80 Credits)",
-    color: "#38BDF8",
-  },
-  {
-    id: "upgrade-console",
-    taskType: "upgrade_equipment",
-    label: "Pokhran Range Console",
-    pos: [-26, 0.48, -24],
-    rewardHint: "+35% Weapon Precision Boost",
-    color: "#D99B26",
-  },
-  {
-    id: "extraction-pad",
-    taskType: "unlock_extraction",
-    label: "Bharat Chopper Pad",
-    pos: [0, 0.48, 48],
-    rewardHint: "Authorize Tactical Extraction",
-    color: "#EAB308",
-  },
-];
 
 function StaticBox({ pos, size, color = "#5A473E", roughness = 0.85, metalness = 0.12, map = null, bumpMap = null }) {
   return (

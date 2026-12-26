@@ -1,0 +1,4 @@
+*.fbx
+*.import
+*.uid
+.godot/
