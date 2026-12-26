@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { CHARACTER_ARCHETYPES, GAME_MODES, archetypeById } from "../../data/armory.js";
+import { Item3D } from "../game3d/Item3D.jsx";
 import { useGame } from "../../context/GameContext.jsx";
 import { getSocket } from "../../services/socketService.js";
 import { Button } from "../ui/button.jsx";
@@ -701,13 +702,7 @@ export function MultiplayerRoomPanel() {
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
-                    {arch.thumbUrl && (
-                      <img
-                        src={arch.thumbUrl}
-                        alt={arch.name}
-                        className="h-9 w-9 shrink-0 rounded-xs border border-[#3B4656] object-cover"
-                      />
-                    )}
+                    <Item3D item={arch} still cover className="h-11 w-11 rounded-xs border border-[#3B4656] bg-gradient-to-b from-[#2A3646] to-[#0E141D]" />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
                         <span className="truncate font-bold text-white">

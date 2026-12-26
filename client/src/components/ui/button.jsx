@@ -8,11 +8,11 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-[#3F4A3C] text-[#F1F5F9] border border-[#586754] hover:bg-[#4E5C4A]",
-        hero: "bg-[#D99B26] text-[#0D1014] font-bold border border-[#EAB54B] hover:bg-[#E5A935]",
-        destructive: "bg-[#B93838] text-white border border-[#D45252] hover:bg-[#CE4242]",
-        outline: "border border-[#384352] bg-[#161C24] text-[#D8DEE9] hover:border-[#D99B26] hover:text-white",
-        secondary: "border border-[#2D3642] bg-[#1E252F] text-[#CBD5E1] hover:bg-[#27303D]",
+        default: "btn-3d bg-[#3F4A3C] text-[#F1F5F9] border border-[#586754] hover:bg-[#4E5C4A]",
+        hero: "btn-3d edge-gold bg-[#D99B26] text-[#0D1014] font-bold border border-[#EAB54B] hover:bg-[#E5A935]",
+        destructive: "btn-3d edge-red bg-[#B93838] text-white border border-[#D45252] hover:bg-[#CE4242]",
+        outline: "btn-3d border border-[#384352] bg-[#161C24] text-[#D8DEE9] hover:border-[#D99B26] hover:text-white",
+        secondary: "btn-3d border border-[#2D3642] bg-[#1E252F] text-[#CBD5E1] hover:bg-[#27303D]",
         ghost: "text-[#94A3B8] hover:bg-[#1E252F] hover:text-white",
       },
       size: {

@@ -2,6 +2,7 @@ import React, { Suspense, memo, useRef } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls, PerspectiveCamera } from "@react-three/drei";
 import { weaponById } from "../../data/armory.js";
+import { StudioReflections } from "../../game3d/Signage3D.jsx";
 import { ShooterAssetProp, weaponGripForKind, weaponGlbForKind } from "../../game3d/ShooterLibAssets.jsx";
 
 class PreviewErrorBoundary extends React.Component {
@@ -74,7 +75,7 @@ export const WeaponPreview3D = memo(function WeaponPreview3D({
   return (
     <div
       data-weapon-preview={weapon.id}
-      className={`relative overflow-hidden border border-[#F2A900]/35 bg-gradient-to-b from-[#172130] via-[#101620] to-[#0A0E14] ${className}`}
+      className={`well-3d relative overflow-hidden border border-[#F2A900]/35 bg-gradient-to-b from-[#172130] via-[#101620] to-[#0A0E14] ${className}`}
     >
       <PreviewErrorBoundary>
         <Canvas dpr={[1, 1.5]} gl={{ antialias: true, powerPreference: "high-performance" }}>
@@ -84,15 +85,22 @@ export const WeaponPreview3D = memo(function WeaponPreview3D({
           <directionalLight position={[4, 6, 4]} intensity={2.2} color="#FFF3D6" />
           <directionalLight position={[-4, 3, -3]} intensity={1.1} color="#7DD3FC" />
 
+          <StudioReflections intensity={0.8} />
           <Suspense fallback={null}>
             <SpinningWeaponModel kind={weapon.kind} />
           </Suspense>
 
           {/* Subtle Gunsmith Turntable Ring */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.45, 0]}>
-            <ringGeometry args={[0.78, 0.92, 32]} />
-            <meshBasicMaterial color="#F2A900" transparent opacity={0.45} />
-          </mesh>
+          <group position={[0, -0.56, 0]}>
+            <mesh>
+              <cylinderGeometry args={[0.92, 1.02, 0.1, 64]} />
+              <meshStandardMaterial color="#334155" metalness={0.7} roughness={0.32} />
+            </mesh>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.05, 0]}>
+              <torusGeometry args={[0.84, 0.028, 12, 72]} />
+              <meshStandardMaterial color="#F2A900" emissive="#D97706" emissiveIntensity={0.7} metalness={0.4} roughness={0.3} />
+            </mesh>
+          </group>
 
           <OrbitControls
             enablePan={false}

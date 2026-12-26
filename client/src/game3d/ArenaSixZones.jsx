@@ -3,8 +3,8 @@ import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { ShooterAssetProp } from "./ShooterLibAssets.jsx";
 import { YellowTrimCrate } from "./ArenaLandmarks.jsx";
+import { HangingBanner3D } from "./Signage3D.jsx";
 import {
-  getBannerTexture,
   getConcretePanelTexture,
   getFortressWallTextures,
   getHazardStripeTexture,
@@ -51,7 +51,6 @@ function RotatingRadarDish({ position = [0, 0, 0] }) {
 export const ArenaSixZones = memo(function ArenaSixZones() {
   const concreteTex = useMemo(() => getConcretePanelTexture(3, 3), []);
   const wallTex = useMemo(() => getFortressWallTextures(3, 1), []);
-  const bannerTex = useMemo(() => getBannerTexture(), []);
   const hazardTex = useMemo(() => getHazardStripeTexture(3), []);
   const b1Tex = useMemo(() => getTunnelStencilTexture("B1"), []);
 
@@ -108,10 +107,7 @@ export const ArenaSixZones = memo(function ArenaSixZones() {
           <boxGeometry args={[1.8, 3.6, 1.8]} />
           <meshStandardMaterial color="#334155" roughness={0.75} metalness={0.3} />
         </mesh>
-        <mesh position={[7.42, 4.4, -5.1]} rotation={[0, Math.PI / 2, 0]}>
-          <planeGeometry args={[1.4, 2.6]} />
-          <meshStandardMaterial map={bannerTex} side={2} roughness={0.6} />
-        </mesh>
+        <HangingBanner3D width={1.4} height={2.6} position={[7.4, 4.4, -5.1]} rotation={[0, Math.PI / 2, 0]} />
         {/* Garage Entry Yellow-Trim Cover Crates */}
         <YellowTrimCrate position={[5.6, 0, 4.2]} rotation={[0, -0.25, 0]} scale={0.9} />
         <YellowTrimCrate position={[-4.5, 0, 4.5]} rotation={[0, 0.15, 0]} scale={0.95} />
@@ -186,10 +182,7 @@ export const ArenaSixZones = memo(function ArenaSixZones() {
           </mesh>
         ))}
         {/* Hanging Red 'A' Banner & Vertical Blue Light Strip */}
-        <mesh position={[-5.72, 2.6, 4.2]} rotation={[0, Math.PI / 2, 0]}>
-          <planeGeometry args={[1.35, 2.5]} />
-          <meshStandardMaterial map={bannerTex} side={2} roughness={0.6} />
-        </mesh>
+        <HangingBanner3D width={1.35} height={2.5} position={[-5.74, 2.6, 4.2]} rotation={[0, Math.PI / 2, 0]} />
         <mesh position={[5.72, 2.5, -3.5]}>
           <boxGeometry args={[0.1, 2.2, 0.16]} />
           <meshStandardMaterial color="#38BDF8" emissive="#0284C7" emissiveIntensity={1.4} />

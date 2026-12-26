@@ -22,11 +22,24 @@ import { Input } from "../ui/input.jsx";
 import { MultiplayerRoomPanel } from "./MultiplayerRoomPanel.jsx";
 import { HouseBuilderPanel } from "./HouseBuilderModal.jsx";
 import { WeaponPreview3D } from "../game3d/WeaponPreview3D.jsx";
+import { Item3D, Item3DStage } from "../game3d/Item3D.jsx";
 
-function ModalFrame({ title, subtitle, onClose, children }) {
+const MISSION_PROPS = {
+  "op-sector-zero-recon": { slot: "prop", glb: "k-watercraft-cargo-container-a" },
+  "op-intel-audit": { slot: "prop", glb: "k-furniture-computerscreen" },
+  "op-iron-outpost": { slot: "prop", glb: "q-cars-suv" },
+};
+
+function ModalFrame({ title, subtitle, onClose, docked = false, wide = false, children }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true">
-      <div className="tactical-panel flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden">
+    <div
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
+        docked ? "bg-black/75 lg:justify-end lg:bg-transparent lg:bg-gradient-to-l lg:from-black/80 lg:via-black/35 lg:to-transparent" : "bg-black/75"
+      }`}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className={`tactical-panel modal-3d flex max-h-[88vh] w-full flex-col overflow-hidden ${docked ? "max-w-3xl lg:max-w-[672px]" : wide ? "max-w-4xl" : "max-w-3xl"}`}>
         <div className="flex items-center justify-between border-b border-[#2C3542] bg-[#10141A] px-5 py-3.5">
           <div>
             <h2 className="font-display text-lg font-bold uppercase tracking-wider text-white">{title}</h2>
@@ -36,7 +49,7 @@ function ModalFrame({ title, subtitle, onClose, children }) {
             <X className="h-4 w-4" />
           </Button>
         </div>
-        <div className="overflow-y-auto p-5">{children}</div>
+        <div className="ui-3d overflow-y-auto p-5">{children}</div>
       </div>
     </div>
   );
@@ -200,7 +213,8 @@ export function SettingsPanel({
       {/* Avatar & Outfit Switcher inside Settings */}
       <div className="border border-[#2C3542] bg-[#10141A] p-3.5" role="region" aria-label="Avatar Selection">
         <p className="mb-2 font-mono uppercase tracking-wider text-[#D99B26]">Avatar Studio Roster ({CHARACTER_ARCHETYPES.length} Characters)</p>
-        <div className="grid max-h-60 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+        <Item3DStage reducedMotion={settings.reducedMotion}>
+        <div className="grid grid-cols-2 gap-2.5 pb-1 sm:grid-cols-5">
           {CHARACTER_ARCHETYPES.map((c) => (
             <button
               key={c.id}
@@ -209,22 +223,21 @@ export function SettingsPanel({
                 updateLoadout({ characterArchetype: c.id });
                 toast.success(`Avatar switched to ${c.name}`);
               }}
-              className={`flex items-center gap-2 border p-2 text-left transition-colors ${
+              className={`flex flex-col gap-2 border p-2 text-left transition-colors ${
                 loadout.characterArchetype === c.id
                   ? "border-[#D99B26] bg-[#3F4A3C] text-white"
                   : "border-[#2B3440] bg-[#161C24] text-[#CBD5E1] hover:border-[#586754]"
               }`}
             >
-              {c.thumbUrl && (
-                <img src={c.thumbUrl} alt={c.name} className="h-9 w-9 shrink-0 rounded-xs border border-[#3B4656] object-cover" />
-              )}
+              <Item3D item={c} cover className="h-28 w-full rounded-xs bg-gradient-to-b from-[#2A3646] to-[#0E141D]" />
               <div className="min-w-0">
-                <div className="truncate font-bold text-white">{c.name} ({c.gender})</div>
-                <div className="truncate text-[11px] text-[#94A3B8]">{c.role}</div>
+                <div className="text-xs font-bold leading-tight text-white">{c.name} ({c.gender})</div>
+                <div className="mt-0.5 text-[10px] leading-tight text-[#94A3B8]">{c.role}</div>
               </div>
             </button>
           ))}
         </div>
+        </Item3DStage>
 
         <div className="mt-3">
           <p className="mb-1.5 font-mono uppercase text-[#8F9AA8]">Avatar Outfit Cut</p>
@@ -466,28 +479,26 @@ export function LobbyModals() {
 
   if (activeMenu === "customize") {
     return (
-      <ModalFrame title="Modify Your Character" subtitle={`Customizing ${profile.alias} · Live 3D Appearance & Loadout`} onClose={close}>
+      <ModalFrame title="Modify Your Character" subtitle={`Customizing ${profile.alias} · Live 3D Appearance & Loadout`} onClose={close} docked>
         <div className="space-y-5 text-sm">
           <div>
             <p className="mb-2 font-mono text-xs uppercase text-[#8F9AA8]">Base Face &amp; Body Preset</p>
-            <div className="grid max-h-56 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
               {CHARACTER_ARCHETYPES.map((c) => (
                 <button
                   key={c.id}
                   type="button"
                   onClick={() => updateLoadout({ characterArchetype: c.id })}
-                  className={`flex items-center gap-2.5 border p-2.5 text-left ${
+                  className={`flex flex-col gap-2 border p-2 text-left ${
                     loadout.characterArchetype === c.id
                       ? "border-[#D99B26] bg-[#3F4A3C]"
                       : "border-[#2B3440] bg-[#161C24] hover:border-[#586754]"
                   }`}
                 >
-                  {c.thumbUrl && (
-                    <img src={c.thumbUrl} alt={c.name} className="h-10 w-10 shrink-0 rounded-xs border border-[#3B4656] object-cover" />
-                  )}
+                  <Item3D item={c} cover className="h-32 w-full rounded-xs bg-gradient-to-b from-[#2A3646] to-[#0E141D]" />
                   <div className="min-w-0">
-                    <div className="truncate font-bold text-white">{c.name} ({c.gender})</div>
-                    <div className="truncate text-xs text-[#94A3B8]">{c.role}</div>
+                    <div className="text-xs font-bold leading-tight text-white">{c.name} ({c.gender})</div>
+                    <div className="mt-0.5 text-[10px] leading-tight text-[#94A3B8]">{c.role}</div>
                   </div>
                 </button>
               ))}
@@ -610,6 +621,7 @@ export function LobbyModals() {
                     onClick={() => handleEquipOrBuy(o)}
                     className={`border p-3 text-left ${equipped ? "border-[#D99B26] bg-[#3F4A3C]" : "border-[#2B3440] bg-[#161C24]"}`}
                   >
+                    <Item3D item={o} className="mb-1.5 h-20 w-full" />
                     <div className="flex items-center justify-between text-xs font-bold text-white">
                       <span>{o.name}</span>
                       {equipped && <Check className="h-3.5 w-3.5 text-[#D99B26]" />}
@@ -639,6 +651,7 @@ export function LobbyModals() {
                     onClick={() => handleEquipOrBuy(w)}
                     className={`border p-3 text-left ${equipped ? "border-[#D99B26] bg-[#3F4A3C]" : "border-[#2B3440] bg-[#161C24]"}`}
                   >
+                    <Item3D item={w} className="mb-1.5 h-20 w-full" />
                     <div className="font-bold text-white">{w.name}</div>
                     <div className="mt-1 font-mono text-[11px] text-[#94A3B8]">
                       DMG {w.damage} · MAG {w.magSize}
@@ -666,6 +679,7 @@ export function LobbyModals() {
                       equipped ? "border-[#38BDF8] bg-[#16324A]" : "border-[#2B3440] bg-[#161C24]"
                     }`}
                   >
+                    <Item3D item={sc} className="mb-1 h-14 w-full" />
                     <div className="font-mono text-xs font-bold text-[#7DD3FC]">{sc.shortLabel}</div>
                     <div className="mt-0.5 text-[11px] font-semibold text-white">{sc.name.replace(/\s*\(.*?\)/, "")}</div>
                     <div className="mt-1 font-mono text-[10px] text-[#D99B26]">
@@ -686,8 +700,9 @@ export function LobbyModals() {
       <ModalFrame title="Bharat Field Operations" subtitle="Ladakh & Siachen Sector Missions" onClose={close}>
         <div className="space-y-3">
           {MISSIONS_OPS.map((op) => (
-            <div key={op.id} className="flex flex-wrap items-center justify-between gap-4 border border-[#2C3542] bg-[#141A21] p-4">
-              <div>
+            <div key={op.id} className="flex flex-wrap items-center justify-between gap-4 border border-[#2C3542] bg-[#141A21] p-4 card-3d">
+              <Item3D item={MISSION_PROPS[op.id]} className="h-20 w-32" />
+              <div className="min-w-0 flex-1 basis-60">
                 <div className="flex items-center gap-2">
                   <span className="border border-[#D99B26]/50 px-2 py-0.5 font-mono text-[11px] text-[#D99B26]">
                     {op.difficulty}
@@ -712,7 +727,7 @@ export function LobbyModals() {
   if (activeMenu === "inventory") {
     const allItems = [...WEAPON_CATALOG, ...SCOPE_CATALOG, ...ARMOR_CATALOG, ...OUTFIT_CATALOG];
     return (
-      <ModalFrame title="Armory & Inventory" subtitle={`Available Balance: ${profile.credits} Credits`} onClose={close}>
+      <ModalFrame title="Armory & Inventory" subtitle={`Available Balance: ${profile.credits} Credits`} onClose={close} wide>
         <div className="grid gap-2.5 sm:grid-cols-2">
           {allItems.map((it) => {
             const owned = unlockedItemIds.includes(it.id) || it.priceCredits === 0;
@@ -723,8 +738,9 @@ export function LobbyModals() {
               loadout.outfitId === it.id ||
               (loadout.scopeId || "scope-holo") === it.id;
             return (
-              <div key={it.id} className="flex items-center justify-between border border-[#2B3440] bg-[#141A21] p-3">
-                <div>
+              <div key={it.id} className="flex items-center justify-between gap-2 border border-[#2B3440] bg-[#141A21] p-3 card-3d">
+                <Item3D item={it} className="h-16 w-24" />
+                <div className="min-w-0 flex-1">
                   <div className="text-sm font-bold text-white">{it.name}</div>
                   <div className="font-mono text-[11px] uppercase text-[#8F9AA8]">
                     {it.slot.replace("_", " ")} · Tier {it.tier}

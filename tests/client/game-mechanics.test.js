@@ -25,8 +25,8 @@ import {
 } from "../../client/src/data/armory.js";
 
 describe("AI Arena 3D Armory, Modes & Mission Definitions", () => {
-  it("provides 20 Avatar Studio rigged operator archetypes pointing to bundled GLB models", () => {
-    expect(CHARACTER_ARCHETYPES).toHaveLength(20);
+  it("provides 5 Avatar Studio rigged operator archetypes pointing to bundled GLB models", () => {
+    expect(CHARACTER_ARCHETYPES).toHaveLength(5);
     const male = archetypeById("male-operator");
     const female = archetypeById("female-sentinel");
     expect(male.gender).toBe("Male");

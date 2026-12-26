@@ -7,12 +7,12 @@ import { CharacterModel } from "./CharacterModel.jsx";
 import { ModKitProp } from "./ModKitAssets.jsx";
 import { ShooterAssetProp } from "./ShooterLibAssets.jsx";
 import { HouseModel3D } from "./HouseModel3D.jsx";
+import { buildGrassClumpGeometry } from "./GrassClump.js";
+import { ArenaSign3D, HangingBanner3D, StudioReflections } from "./Signage3D.jsx";
 import { RealisticSky, resolveTimeOfDay } from "./RealisticSky.jsx";
 import { AtmosphericMotes } from "./CombatVFX.jsx";
 import {
-  getArenaBillboardTexture,
   getAsphaltTexture,
-  getBannerTexture,
   getBrickTexture,
   getCorrugatedDoorTexture,
   getGrassMeadowTexture,
@@ -63,6 +63,7 @@ function LobbyPatrolOperator({
 }) {
   const { camera } = useThree();
   const opRef = useRef(null);
+  const viewShiftRef = useRef(0);
   const stateRef = useRef({
     wpIndex: 0,
     phase: "hold", // hold | walk
@@ -297,6 +298,15 @@ function LobbyPatrolOperator({
       }
       orbitRef.current.target.lerp(_camFwd.set(targetX, targetY, targetZ), 1 - Math.exp(-3.5 * dt));
       orbitRef.current.update();
+
+      // Slide the operator into the free space left of the docked Customize panel
+      const shiftGoal = isCustomize && rootState.size.width >= 1024 ? 345 : 0;
+      viewShiftRef.current = THREE.MathUtils.lerp(viewShiftRef.current, shiftGoal, 1 - Math.exp(-6 * dt));
+      if (viewShiftRef.current > 0.5) {
+        camera.setViewOffset(rootState.size.width, rootState.size.height, viewShiftRef.current, 0, rootState.size.width, rootState.size.height);
+      } else if (camera.view?.enabled) {
+        camera.clearViewOffset();
+      }
     }
   });
 
@@ -324,51 +334,6 @@ function LobbyPatrolOperator({
  * clusters merged into one BufferGeometry) densely framing the courtyard curb
  * and surrounding meadow so no flat green plane or spiky cones are visible.
  */
-function buildGrassClumpGeometry() {
-  const blades = [
-    { rotY: 0.0, tiltZ: 0.32, tiltX: 0.14, h: 0.2, w: 0.08, x: -0.02, z: 0.0 },
-    { rotY: 2.1, tiltZ: 0.36, tiltX: -0.1, h: 0.17, w: 0.075, x: 0.025, z: 0.02 },
-    { rotY: 4.2, tiltZ: 0.28, tiltX: 0.18, h: 0.15, w: 0.07, x: 0.01, z: -0.025 },
-  ];
-  const positions = [];
-  const normals = [];
-  const vA = new THREE.Vector3();
-  const vB = new THREE.Vector3();
-  const vC = new THREE.Vector3();
-  const e1 = new THREE.Vector3();
-  const e2 = new THREE.Vector3();
-  const norm = new THREE.Vector3();
-  const mat = new THREE.Matrix4();
-  const euler = new THREE.Euler();
-  const quat = new THREE.Quaternion();
-  const pos = new THREE.Vector3();
-  const one = new THREE.Vector3(1, 1, 1);
-
-  for (const b of blades) {
-    euler.set(b.tiltX, b.rotY, b.tiltZ);
-    quat.setFromEuler(euler);
-    pos.set(b.x, 0, b.z);
-    mat.compose(pos, quat, one);
-
-    // Tapered triangular grass blade (wider base, soft pointed tip)
-    vA.set(-b.w * 0.5, 0, 0).applyMatrix4(mat);
-    vB.set(b.w * 0.5, 0, 0).applyMatrix4(mat);
-    vC.set(0, b.h, 0.03).applyMatrix4(mat);
-
-    e1.subVectors(vB, vA);
-    e2.subVectors(vC, vA);
-    norm.crossVectors(e1, e2).normalize();
-
-    positions.push(vA.x, vA.y, vA.z, vB.x, vB.y, vB.z, vC.x, vC.y, vC.z);
-    normals.push(norm.x, norm.y, norm.z, norm.x, norm.y, norm.z, norm.x, norm.y, norm.z);
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
-  return geo;
-}
-
 function LobbyGrassField() {
   const meshRef = useRef(null);
   const count = 2200;
@@ -475,8 +440,6 @@ function AlleyLandingStage({ loadout, houseState, timeOfDay = "evening", graphic
   const meadowTex = useMemo(() => getGrassMeadowTexture(22, 22), []);
   const terrainBump = useMemo(() => getTerrainBumpTexture(22, 22), []);
   const blueDoorTex = useMemo(() => getCorrugatedDoorTexture("#3685BD"), []);
-  const bannerTex = useMemo(() => getBannerTexture(), []);
-  const billboardTex = useMemo(() => getArenaBillboardTexture(), []);
 
   return (
     <>
@@ -484,6 +447,7 @@ function AlleyLandingStage({ loadout, houseState, timeOfDay = "evening", graphic
       <color attach="background" args={[sky.bg]} />
       <fog attach="fog" args={[sky.fogColor, sky.fogNear, sky.fogFar]} />
       <RealisticSky preset={sky.id} />
+      <StudioReflections intensity={sky.id === "night" ? 0.3 : 0.45} />
       <AtmosphericMotes
         count={75}
         spread={16}
@@ -544,9 +508,9 @@ function AlleyLandingStage({ loadout, houseState, timeOfDay = "evening", graphic
       </mesh>
       {/* Dashed Amber Tactical Road Center Markings */}
       {[-22, -18, -14, -10, -6, 6, 10, 14].map((rz) => (
-        <mesh key={`road-dash-${rz}`} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, rz]}>
-          <planeGeometry args={[0.22, 1.85]} />
-          <meshBasicMaterial color="#F2A900" transparent opacity={0.68} />
+        <mesh key={`road-dash-${rz}`} position={[0, 0.012, rz]} receiveShadow>
+          <boxGeometry args={[0.22, 0.035, 1.85]} />
+          <meshStandardMaterial color="#D99B26" roughness={0.62} metalness={0.1} />
         </mesh>
       ))}
       {/* Glowing Courtyard Bollard Lights leading toward Rear Meadow & Home */}
@@ -613,29 +577,33 @@ function AlleyLandingStage({ loadout, houseState, timeOfDay = "evening", graphic
       {/* Glowing Gold Circular Hero Launchpad beneath Operator */}
       <group position={[0, 0.02, -0.3]}>
         <mesh receiveShadow>
-          <cylinderGeometry args={[2.1, 2.25, 0.04, 36]} />
+          <cylinderGeometry args={[2.1, 2.38, 0.04, 72]} />
           <meshStandardMaterial color="#1E2633" metalness={0.55} roughness={0.42} />
         </mesh>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.028, 0]}>
-          <ringGeometry args={[1.65, 1.82, 36]} />
-          <meshStandardMaterial color="#F2A900" emissive="#D97706" emissiveIntensity={1.25} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} castShadow receiveShadow>
+          <torusGeometry args={[2.12, 0.075, 14, 96]} />
+          <meshStandardMaterial color="#64748B" metalness={0.78} roughness={0.28} />
         </mesh>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
-          <ringGeometry args={[1.1, 1.18, 36]} />
-          <meshStandardMaterial color="#F2A900" emissive="#D97706" emissiveIntensity={0.85} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.018, 0]} castShadow>
+          <torusGeometry args={[1.74, 0.055, 14, 96]} />
+          <meshStandardMaterial color="#F2A900" emissive="#D97706" emissiveIntensity={0.75} metalness={0.4} roughness={0.3} />
         </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.018, 0]}>
+          <torusGeometry args={[1.14, 0.032, 12, 80]} />
+          <meshStandardMaterial color="#F2A900" emissive="#D97706" emissiveIntensity={0.6} metalness={0.4} roughness={0.3} />
+        </mesh>
+        {Array.from({ length: 12 }, (_, i) => (i / 12) * Math.PI * 2).map((a) => (
+          <mesh key={a} position={[Math.sin(a) * 1.93, 0.035, Math.cos(a) * 1.93]} rotation={[0, a, 0]} castShadow>
+            <boxGeometry args={[0.3, 0.05, 0.12]} />
+            <meshStandardMaterial color="#334155" metalness={0.7} roughness={0.32} />
+          </mesh>
+        ))}
       </group>
 
       {/* Right-Side AI ARENA Wall Sign + Left Watchtower Red 'A' Banner (on clean brick bays) */}
-      <mesh position={[4.85, 2.35, -3.8]} rotation={[0, -Math.PI / 2, 0]}>
-        <planeGeometry args={[5.0, 2.3]} />
-        <meshStandardMaterial map={billboardTex} emissive="#EF4444" emissiveMap={billboardTex} emissiveIntensity={0.42} roughness={0.28} />
-      </mesh>
+      <ArenaSign3D width={5.0} height={2.5} position={[4.89, 2.35, -3.8]} rotation={[0, -Math.PI / 2, 0]} />
       <pointLight position={[3.9, 2.6, -3.8]} intensity={graphicsPreset === "low" ? 0 : 4.5} distance={7.5} decay={2} color="#F87171" />
-      <mesh position={[-4.82, 2.55, -2.5]} rotation={[0, Math.PI / 2, 0]}>
-        <planeGeometry args={[1.45, 2.7]} />
-        <meshStandardMaterial map={bannerTex} side={2} roughness={0.6} />
-      </mesh>
+      <HangingBanner3D width={1.45} height={2.7} position={[-4.89, 2.4, -2.5]} rotation={[0, Math.PI / 2, 0]} />
 
       {/* Distant Airship / Dropship Silhouette High in Golden-Hour Sky */}
       <group position={[6.5, 9.2, -32]} rotation={[0, -0.45, 0.05]} scale={0.7}>

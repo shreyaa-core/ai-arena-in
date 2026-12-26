@@ -39,6 +39,10 @@ import {
   getWaterTexture,
 } from "../../game3d/textures3d.js";
 import { RealisticSky, resolveTimeOfDay } from "../../game3d/RealisticSky.jsx";
+import { buildGrassClumpGeometry } from "../../game3d/GrassClump.js";
+import { ShooterAssetProp } from "../../game3d/ShooterLibAssets.jsx";
+import { RippleWater, StudioReflections } from "../../game3d/Signage3D.jsx";
+import { Item3D, Item3DStage } from "../game3d/Item3D.jsx";
 
 const _camFwd = new THREE.Vector3();
 const _camRight = new THREE.Vector3();
@@ -161,6 +165,113 @@ function HomePlayerAvatar({ loadout, orbitRef, keysRef }) {
   );
 }
 
+const PLOT_EDGE = BUILD_GRID_SIZE / 2 + 0.22;
+const PLOT_GATE = 0.95;
+const POND = { x: 10.5, z: 4.5, r: 4.4 };
+
+/** Raised timber sleepers and corner posts framing the build plot, open at the path. */
+function PlotCurb({ bumpTex }) {
+  const sideLen = PLOT_EDGE * 2;
+  const frontLen = PLOT_EDGE - PLOT_GATE;
+  const frontX = PLOT_GATE + frontLen / 2;
+  const beams = [
+    [0, -PLOT_EDGE, sideLen, 0],
+    [-PLOT_EDGE, 0, sideLen, Math.PI / 2],
+    [PLOT_EDGE, 0, sideLen, Math.PI / 2],
+    [-frontX, PLOT_EDGE, frontLen, 0],
+    [frontX, PLOT_EDGE, frontLen, 0],
+  ];
+  const posts = [
+    [-PLOT_EDGE, -PLOT_EDGE], [PLOT_EDGE, -PLOT_EDGE], [-PLOT_EDGE, PLOT_EDGE],
+    [PLOT_EDGE, PLOT_EDGE], [-PLOT_GATE, PLOT_EDGE], [PLOT_GATE, PLOT_EDGE],
+  ];
+  return (
+    <group>
+      {beams.map(([x, z, len, ry], i) => (
+        <mesh key={`beam-${i}`} position={[x, 0.09, z]} rotation={[0, ry, 0]} castShadow receiveShadow>
+          <boxGeometry args={[len, 0.2, 0.2]} />
+          <meshStandardMaterial color="#8B5E3C" bumpMap={bumpTex} bumpScale={0.05} roughness={0.9} />
+        </mesh>
+      ))}
+      {posts.map(([x, z], i) => (
+        <group key={`post-${i}`} position={[x, 0, z]}>
+          <mesh position={[0, 0.24, 0]} castShadow receiveShadow>
+            <boxGeometry args={[0.3, 0.52, 0.3]} />
+            <meshStandardMaterial color="#6F4A2E" bumpMap={bumpTex} bumpScale={0.05} roughness={0.9} />
+          </mesh>
+          <mesh position={[0, 0.58, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+            <coneGeometry args={[0.25, 0.18, 4]} />
+            <meshStandardMaterial color="#D99B26" metalness={0.55} roughness={0.35} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+// Keep upward normals on both faces; three flips them on back faces, which turns half the blades black
+const GRASS_NORMALS = THREE.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing ? 1.0 : - 1.0", "1.0");
+function lightBothFaces(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", GRASS_NORMALS);
+}
+
+/** Instanced 3D grass over the walkable meadow, kept clear of plot, path and pond. */
+function MeadowGrass() {
+  const meshRef = useRef(null);
+  const geo = useMemo(() => {
+    const g = buildGrassClumpGeometry();
+    // Upward normals light the blades like the lawn beneath them
+    const n = g.attributes.normal;
+    for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
+    return g;
+  }, []);
+  const tufts = useMemo(() => {
+    const rand = (n) => {
+      const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+      return s - Math.floor(s);
+    };
+    const palette = ["#567A30", "#668C3A", "#749A45", "#4C6E2B", "#7FA64E"].map((c) => new THREE.Color(c));
+    const out = [];
+    for (let i = 0; i < 11000; i++) {
+      const x = (rand(i * 3 + 1) - 0.5) * 48;
+      const z = (rand(i * 3 + 2) - 0.5) * 48;
+      if (Math.abs(x) < PLOT_EDGE + 0.2 && Math.abs(z) < PLOT_EDGE + 0.2) continue;
+      if (Math.abs(x) < 0.95 && z > 0 && z < 12.5) continue;
+      if (Math.hypot(x - POND.x, z - POND.z) < POND.r) continue;
+      out.push({ x, z, s: 0.6 + rand(i * 7) * 0.7, h: 0.45 + rand(i * 5) * 0.75, r: rand(i * 11) * Math.PI * 2, c: palette[i % palette.length] });
+    }
+    return out;
+  }, []);
+
+  useEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    const dummy = new THREE.Object3D();
+    tufts.forEach((t, i) => {
+      dummy.position.set(t.x, -0.02, t.z);
+      dummy.rotation.set(0, t.r, 0);
+      dummy.scale.set(t.s, t.h, t.s);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      mesh.setColorAt(i, t.c);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [tufts]);
+
+  return (
+    <instancedMesh ref={meshRef} args={[geo, undefined, tufts.length]} receiveShadow>
+      <meshStandardMaterial roughness={0.9} side={THREE.DoubleSide} onBeforeCompile={lightBothFaces} />
+    </instancedMesh>
+  );
+}
+
+const MEADOW_PROPS = [
+  ["q-nature150-bush-1", -9.5, 3.2, 1.5], ["q-nature150-bush-1", 7.2, 11.5, 1.2], ["q-nature150-bush-1", -7.4, -8.6, 1.7],
+  ["q-nature150-rock-moss-1", -10.8, 9.4, 1.6], ["q-nature150-rock-moss-2", 9.2, -7.4, 1.9], ["q-nature150-rock-1", -15.6, -3.2, 2.1],
+];
+
 /**
  * Peaceful sunlit valley surrounding the player's build plot.
  */
@@ -206,6 +317,7 @@ function HomeWorldTerrain({ timeOfDay = "day" }) {
       <color attach="background" args={[sky.bg]} />
       <fog attach="fog" args={[sky.fogColor, sky.fogNear, sky.fogFar]} />
       <RealisticSky preset={sky.id} />
+      <StudioReflections intensity={sky.id === "night" ? 0.28 : 0.42} />
 
       <ambientLight intensity={sky.ambient} color={sky.ambientColor} />
       <hemisphereLight args={[sky.hemiTop, sky.hemiBottom, sky.hemiIntensity]} />
@@ -224,24 +336,23 @@ function HomeWorldTerrain({ timeOfDay = "day" }) {
         />
       </mesh>
 
-      {/* Subtle Build Plot Border */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.0, 0]} receiveShadow>
-        <ringGeometry args={[6.4, 6.62, 4]} />
-        <meshStandardMaterial color="#D99B26" emissive="#B45309" emissiveIntensity={0.2} roughness={0.6} />
-      </mesh>
+      <PlotCurb bumpTex={bumpTex} />
+      <MeadowGrass />
+      {MEADOW_PROPS.map(([name, x, z, size]) => (
+        <ShooterAssetProp key={`${name}:${x}`} name={name} position={[x, -0.02, z]} rotation={[0, x * 1.7, 0]} fitSize={size} tintHex={name.includes("bush") ? "#5E8F3E" : "#9AA1AB"} />
+      ))}
 
       {/* Stone Stepping Pathway leading to the front of the house */}
       {[5.8, 7.3, 8.8, 10.3, 11.8].map((pz, i) => (
         <mesh key={i} position={[i % 2 === 0 ? 0.14 : -0.14, 0.02, pz]} receiveShadow castShadow>
-          <boxGeometry args={[1.38, 0.07, 0.94]} />
+          <boxGeometry args={[1.38, 0.13, 0.94]} />
           <meshStandardMaterial color="#CBD5E1" map={paverTex} bumpMap={bumpTex} bumpScale={0.04} roughness={0.86} />
         </mesh>
       ))}
 
       {/* Peaceful Shimmering Pond with Textured Pebbled Shoreline & Smooth Stones */}
       <group position={[10.5, 0.015, 4.5]}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <circleGeometry args={[3.7, 42]} />
+        <RippleWater radius={3.8} amplitude={0.04} position={[0, 0.06, 0]}>
           <meshStandardMaterial
             color="#38BDF8"
             map={waterTex}
@@ -250,10 +361,10 @@ function HomeWorldTerrain({ timeOfDay = "day" }) {
             roughness={0.08}
             metalness={0.55}
           />
-        </mesh>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
-          <ringGeometry args={[3.55, 4.28, 42]} />
-          <meshStandardMaterial color="#8A7E6E" bumpMap={bumpTex} bumpScale={0.08} roughness={0.94} />
+        </RippleWater>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} scale={[1, 1, 0.55]} castShadow receiveShadow>
+          <torusGeometry args={[3.95, 0.36, 14, 64]} />
+          <meshStandardMaterial color="#75695A" bumpMap={bumpTex} bumpScale={0.08} roughness={0.94} />
         </mesh>
         {[[-3.7, 1.2, 0.45], [3.5, -1.6, 0.55], [0.8, 3.7, 0.4], [-2.2, -3.2, 0.5]].map(([rx, rz, rs], idx) => (
           <mesh key={idx} position={[rx, 0.14, rz]} scale={[rs * 1.2, rs * 0.65, rs]} castShadow receiveShadow>
@@ -438,6 +549,7 @@ export function HomeUniverseScreen() {
   };
 
   return (
+    <Item3DStage reducedMotion={settings.reducedMotion}>
     <div className="relative h-dvh w-screen overflow-hidden bg-[#1A2738] text-white" role="main" aria-label="Home Universe">
       {/* FULL-SCREEN LIVE 3D HOME UNIVERSE */}
       <Canvas
@@ -492,7 +604,7 @@ export function HomeUniverseScreen() {
 
       {/* TOP BAR HUD */}
       <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-b from-[#0A0E16]/85 via-[#0A0E16]/45 to-transparent px-3 py-2.5 sm:px-5">
-        <div className="pointer-events-auto flex items-center gap-2.5">
+        <div className="ui-3d pointer-events-auto flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => setScreen("lobby")}
@@ -510,10 +622,10 @@ export function HomeUniverseScreen() {
           </div>
         </div>
 
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+        <div className="ui-3d pointer-events-auto flex flex-wrap items-center gap-2">
           {/* Time of Day Mode Switcher: Morning / Day / Evening / Night */}
           <div
-            className="flex items-center border border-white/20 bg-[#0E141E]/88 p-0.5 backdrop-blur-md"
+            className="well-3d flex items-center border border-white/20 bg-[#0E141E]/88 p-0.5 backdrop-blur-md"
             role="group"
             aria-label="Time of Day Mode"
           >
@@ -591,7 +703,7 @@ export function HomeUniverseScreen() {
 
       {/* LIVE BUILD PALETTE (Right Drawer when Build Mode is ON) */}
       {buildMode && (
-        <aside className="fixed right-3 top-16 z-30 flex max-h-[calc(100dvh-120px)] w-[278px] flex-col gap-2.5 overflow-y-auto border border-[#F2A900]/45 bg-[#0D131D]/92 p-3 backdrop-blur-md shadow-2xl">
+        <aside className="ui-3d panel-3d fixed right-3 top-16 z-30 flex max-h-[calc(100dvh-120px)] w-[290px] flex-col gap-2.5 overflow-y-auto border border-[#F2A900]/45 bg-[#0D131D]/92 p-3 backdrop-blur-md">
           <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
             <span className="font-display text-xs font-black uppercase tracking-wider text-[#F2A900]">
               Live Build Tools
@@ -672,6 +784,7 @@ export function HomeUniverseScreen() {
                     selected ? "border-[#F2A900] bg-[#F2A900]/18" : "border-white/12 bg-black/25 hover:border-white/35"
                   }`}
                 >
+                  <Item3D item={piece} color={selected ? selectedColor : piece.defaultColor} className="mb-1 h-16 w-full" />
                   <span className="w-full truncate font-display text-[11px] font-bold uppercase text-white">
                     {piece.name}
                   </span>
@@ -716,7 +829,7 @@ export function HomeUniverseScreen() {
 
       {/* COIN VAULT POPOVER */}
       {vaultOpen && (
-        <aside className="fixed left-3 top-16 z-30 w-[280px] space-y-2.5 border border-emerald-500/45 bg-[#0D131D]/94 p-3 backdrop-blur-md shadow-2xl">
+        <aside className="ui-3d panel-3d fixed left-3 top-16 z-30 w-[280px] space-y-2.5 border border-emerald-500/45 bg-[#0D131D]/94 p-3 backdrop-blur-md">
           <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
             <span className="font-display text-xs font-black uppercase tracking-wider text-emerald-400">
               Coin Vault Storage
@@ -791,5 +904,6 @@ export function HomeUniverseScreen() {
           : "WASD Move · Shift Run · Space Jump · C Crouch · [B] Live Build · [V] Vault · [Esc] Lobby"}
       </div>
     </div>
+    </Item3DStage>
   );
 }

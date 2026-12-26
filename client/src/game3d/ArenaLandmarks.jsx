@@ -1,11 +1,8 @@
 import { memo, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
-import {
-  getArenaBillboardTexture,
-  getBannerTexture,
-  getHazardStripeTexture,
-} from "./textures3d.js";
+import { ArenaSign3D, HangingBanner3D } from "./Signage3D.jsx";
+import { getHazardStripeTexture } from "./textures3d.js";
 
 /**
  * Iconic central Orbital Citadel Spire with dual slowly rotating floating halo rings
@@ -124,7 +121,6 @@ export const ArenaBillboardWall = memo(function ArenaBillboardWall({
   position = [-14.5, 0, 14],
   rotation = [0, 0.42, 0],
 }) {
-  const billboardTex = useMemo(() => getArenaBillboardTexture(), []);
   return (
     <RigidBody type="fixed" position={position} rotation={rotation} colliders={false}>
       <CuboidCollider args={[5.4, 3.1, 0.85]} position={[0, 3.1, 0]} />
@@ -136,17 +132,7 @@ export const ArenaBillboardWall = memo(function ArenaBillboardWall({
         <boxGeometry args={[11.8, 0.55, 1.85]} />
         <meshStandardMaterial color="#1E2631" metalness={0.68} roughness={0.36} />
       </mesh>
-      <mesh position={[0, 3.15, 0.78]}>
-        <planeGeometry args={[10.2, 5.2]} />
-        <meshStandardMaterial
-          map={billboardTex}
-          emissive="#EF4444"
-          emissiveMap={billboardTex}
-          emissiveIntensity={0.45}
-          roughness={0.28}
-          metalness={0.35}
-        />
-      </mesh>
+      <ArenaSign3D width={10.2} height={5.2} position={[0, 3.15, 0.75]} />
     </RigidBody>
   );
 });
@@ -158,7 +144,6 @@ export const BannerMonolith = memo(function BannerMonolith({
   position = [13, 0, 26],
   rotation = [0, -0.25, 0],
 }) {
-  const bannerTex = useMemo(() => getBannerTexture(), []);
   const hazardTex = useMemo(() => getHazardStripeTexture(2), []);
   return (
     <RigidBody type="fixed" position={position} rotation={rotation} colliders={false}>
@@ -176,14 +161,8 @@ export const BannerMonolith = memo(function BannerMonolith({
         <meshStandardMaterial color="#27313F" metalness={0.62} roughness={0.38} />
       </mesh>
       {/* Hanging Red 'A' Banner on Front Face */}
-      <mesh position={[0, 5.45, 1.64]}>
-        <planeGeometry args={[1.55, 3.0]} />
-        <meshStandardMaterial map={bannerTex} roughness={0.62} side={2} />
-      </mesh>
-      <mesh position={[0, 5.45, -1.64]} rotation={[0, Math.PI, 0]}>
-        <planeGeometry args={[1.55, 3.0]} />
-        <meshStandardMaterial map={bannerTex} roughness={0.62} side={2} />
-      </mesh>
+      <HangingBanner3D width={1.55} height={3.0} position={[0, 5.45, 1.6]} />
+      <HangingBanner3D width={1.55} height={3.0} position={[0, 5.45, -1.6]} rotation={[0, Math.PI, 0]} />
     </RigidBody>
   );
 });

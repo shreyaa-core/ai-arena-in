@@ -19,6 +19,7 @@ import {
   YellowTrimCrate,
 } from "./ArenaLandmarks.jsx";
 import { ArenaSixZones } from "./ArenaSixZones.jsx";
+import { RippleWater } from "./Signage3D.jsx";
 import {
   getAsphaltTexture,
   getBrickTexture,
@@ -456,17 +457,16 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
         </mesh>
       ))}
       {[-52, -40, -28, -16, -4, 8, 20, 44].map((dz) => (
-        <mesh key={`dash-${dz}`} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.022, dz]}>
-          <planeGeometry args={[0.16, 4.0]} />
+        <mesh key={`dash-${dz}`} position={[0, 0.022, dz]} receiveShadow>
+          <boxGeometry args={[0.16, 0.03, 4.0]} />
           <meshStandardMaterial color="#8A94A3" roughness={0.85} transparent opacity={0.45} />
         </mesh>
       ))}
 
       {/* Reflective Creek Water + Stone Masonry Banks + Futuristic Brick & Steel Gantry Bridge */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.018, 34]} receiveShadow>
-        <planeGeometry args={[164, 7.2]} />
+      <RippleWater size={[164, 7.2]} segments={[150, 7]} amplitude={0.045} position={[0, 0.075, 34]}>
         <meshStandardMaterial color="#FFFFFF" map={waterTex} roughness={0.09} metalness={0.78} envMapIntensity={1.45} />
-      </mesh>
+      </RippleWater>
       {[30.2, 37.8].map((bz, bi) => (
         <group key={`bank-${bi}`}>
           <mesh position={[-46, 0.18, bz]} receiveShadow castShadow>
@@ -518,8 +518,8 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
         </group>
       ))}
       {/* Red Tactical Leading Line Painted Down Approach Apron Toward the Bridge */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.028, 45.5]}>
-        <planeGeometry args={[0.26, 13.5]} />
+      <mesh position={[0, 0.045, 45.5]}>
+        <boxGeometry args={[0.2, 0.1, 13.5]} />
         <meshStandardMaterial color="#EF4444" emissive="#B91C1C" emissiveIntensity={0.45} roughness={0.45} />
       </mesh>
       {/* Twin Hexagonal Armored Sci-Fi Bridge Gate Portals */}
@@ -541,11 +541,11 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
         <meshStandardMaterial color={concreteTex ? "#D5DCE6" : "#424D5C"} map={concreteTex} metalness={0.32} roughness={0.68} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.07, 48]}>
-        <ringGeometry args={[6.4, 7.0, 32]} />
+        <torusGeometry args={[6.7, 0.09, 10, 72]} />
         <meshStandardMaterial color="#38BDF8" emissive="#0284C7" emissiveIntensity={0.85} roughness={0.3} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.072, 48]}>
-        <ringGeometry args={[7.35, 7.55, 32]} />
+        <torusGeometry args={[7.45, 0.06, 10, 72]} />
         <meshStandardMaterial color="#F87171" emissive="#DC2626" emissiveIntensity={0.85} roughness={0.3} />
       </mesh>
       {/* Central Treasure Plaza Concrete Apron with Recessed Cyan Containment Ring */}
@@ -554,7 +554,7 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
         <meshStandardMaterial color={concreteTex ? "#CBD5E1" : "#374151"} map={concreteTex} metalness={0.35} roughness={0.65} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.056, 0]}>
-        <ringGeometry args={[7.6, 7.9, 32]} />
+        <torusGeometry args={[7.75, 0.08, 10, 72]} />
         <meshStandardMaterial color="#38BDF8" emissive="#0284C7" emissiveIntensity={0.9} roughness={0.3} />
       </mesh>
       <ModKitColliderProp name="SM_Parapet_4m" position={[-8.8, 0, 52]} rotation={[0, Math.PI / 2, 0]} halfExtents={[0.15, 0.45, 2.0]} colliderOffset={[0.12, 0.45, -2.0]} />

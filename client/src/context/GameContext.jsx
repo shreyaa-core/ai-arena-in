@@ -9,6 +9,7 @@ import {
   DEFAULT_HOUSE_STATE,
   getBuildPiece,
 } from "../data/houseCatalog.js";
+import { archetypeById } from "../data/armory.js";
 
 const GameContext = createContext(null);
 
@@ -92,7 +93,11 @@ export function GameProvider({ children }) {
       ? saved.houseState.customBlocks
       : [...DEFAULT_HOUSE_STATE.customBlocks],
   }));
-  const [loadout, setLoadout] = useState({ ...DEFAULT_LOADOUT, ...(saved.loadout || {}) });
+  const [loadout, setLoadout] = useState(() => {
+    const merged = { ...DEFAULT_LOADOUT, ...(saved.loadout || {}) };
+    // Saves made with a since-retired character fall back to the default operator
+    return { ...merged, characterArchetype: archetypeById(merged.characterArchetype).id };
+  });
   const [unlockedItemIds, setUnlockedItemIds] = useState(
     saved.unlockedItemIds || [
       "weapon-mk18",

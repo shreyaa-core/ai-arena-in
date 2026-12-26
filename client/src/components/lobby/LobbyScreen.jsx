@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useRef, useState } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell,
   Briefcase,
@@ -36,6 +36,7 @@ import {
   executeMatchLaunch,
 } from "../../game/multiplayer/MatchLaunchOrchestrator.ts";
 import { TouchLobbyOverlay, useIsTouchEnabled } from "../game3d/TouchNavControls.jsx";
+import { Item3D, Item3DStage } from "../game3d/Item3D.jsx";
 import { LobbyModals } from "./LobbyModals.jsx";
 
 const LobbyScene3D = lazy(() =>
@@ -101,6 +102,24 @@ export function LobbyScreen() {
   } = useGame();
 
   const lobbyActionsRef = useRef(null);
+  const overlayRef = useRef(null);
+
+  // Panels lean toward the pointer like a physical console
+  useEffect(() => {
+    if (settings.reducedMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+    const overlay = overlayRef.current;
+    const onPointerMove = (e) => {
+      overlay?.style.setProperty("--lean-x", (e.clientX / window.innerWidth - 0.5).toFixed(3));
+      overlay?.style.setProperty("--lean-y", (e.clientY / window.innerHeight - 0.5).toFixed(3));
+    };
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      overlay?.style.removeProperty("--lean-x");
+      overlay?.style.removeProperty("--lean-y");
+    };
+  }, [settings.reducedMotion]);
+
   const [touchRun, setTouchRun] = useState(false);
   const [touchCrouch, setTouchCrouch] = useState(false);
   const [showAlerts, setShowAlerts] = useState(false);
@@ -129,6 +148,7 @@ export function LobbyScreen() {
     : "Solo / Local";
   const activeOp =
     CHARACTER_ARCHETYPES.find((c) => c.id === loadout.characterArchetype) || CHARACTER_ARCHETYPES[0];
+  const portrait = useMemo(() => ({ ...activeOp, look: loadout }), [activeOp, loadout]);
   const weapon = weaponById(loadout.primaryWeaponId);
   const armor = armorById(loadout.armorId);
   const scope = scopeById(loadout.scopeId);
@@ -182,6 +202,7 @@ export function LobbyScreen() {
   };
 
   return (
+    <Item3DStage reducedMotion={settings.reducedMotion}>
     <div className="relative min-h-dvh w-full overflow-x-hidden bg-[#0D1014] text-[#F1F5F9] lg:h-screen lg:overflow-hidden">
       {/* Live Playable 3D Tactical Courtyard & Hero Launchpad */}
       <ViewportErrorBoundary>
@@ -222,7 +243,7 @@ export function LobbyScreen() {
       )}
 
       {/* Main Lobby Overlay Matching Reference Architecture */}
-      <div className="pointer-events-none relative z-10 flex min-h-dvh flex-col justify-between lg:h-full">
+      <div ref={overlayRef} className="pointer-events-none relative z-10 flex min-h-dvh flex-col justify-between lg:h-full">
         {/* TOP NAVIGATION BAR */}
         <header className="pointer-events-auto relative z-30 flex items-center justify-between gap-2 bg-gradient-to-b from-[#0A0E16]/94 via-[#0D121B]/80 to-transparent px-3 py-2 sm:px-5">
           {/* Left Logo */}
@@ -245,7 +266,7 @@ export function LobbyScreen() {
           {/* Center Horizontal Nav Pill Bar */}
           <nav
             aria-label="Lobby Navigation"
-            className="hidden items-center gap-0.5 border border-white/12 bg-[#0E131C]/82 px-2 py-1 backdrop-blur-md lg:flex"
+            className="panel-3d hidden items-center gap-0.5 border border-white/12 bg-[#0E131C]/82 px-2 py-1 backdrop-blur-md lg:flex"
           >
             <button
               type="button"
@@ -288,7 +309,7 @@ export function LobbyScreen() {
           </nav>
 
           {/* Right Currency, Alerts & Avatar */}
-          <div className="relative flex shrink-0 items-center gap-2">
+          <div className="ui-3d relative flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => { playClick(); setShowAlerts(false); setActiveMenu(null); setScreen("home"); }}
@@ -349,11 +370,7 @@ export function LobbyScreen() {
               className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border-2 border-[#F2A900]/80 bg-[#121720] hover:border-white"
               aria-label={profile.alias}
             >
-              {activeOp.thumbUrl ? (
-                <img src={activeOp.thumbUrl} alt={profile.alias} className="h-full w-full object-cover" />
-              ) : (
-                <span className="text-xs font-bold">{profile.alias.slice(0, 1)}</span>
-              )}
+              <Item3D item={portrait} still cover className="h-full w-full" />
             </button>
 
             {showProfileMenu && (
@@ -392,13 +409,12 @@ export function LobbyScreen() {
                 {/* Profile & Rank Card (moved into navbar hamburger menu) */}
                 <div className="border border-white/10 bg-black/35 p-2.5">
                   <div className="flex items-center gap-2.5">
-                    {activeOp.thumbUrl && (
-                      <img
-                        src={activeOp.thumbUrl}
-                        alt={profile.alias}
-                        className="h-12 w-12 shrink-0 rounded-xs border-2 border-[#A855F7]/70 bg-[#0A0D12] object-cover"
-                      />
-                    )}
+                    <Item3D
+                      item={portrait}
+                      still
+                      cover
+                      className="h-14 w-14 rounded-xs border-2 border-[#A855F7]/70 bg-gradient-to-b from-[#2A3646] to-[#0A0D12]"
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <span className="truncate font-display text-sm font-black uppercase tracking-wider text-white">
@@ -413,7 +429,7 @@ export function LobbyScreen() {
                         <span>Lv. {profile.level}</span>
                         <span>{levelXp} / 100 XP</span>
                       </div>
-                      <div className="mt-0.5 h-1 w-full bg-white/15">
+                      <div className="bar-3d mt-0.5 h-1.5 w-full bg-white/15">
                         <div className="h-full bg-[#F2A900]" style={{ width: `${levelXp}%` }} />
                       </div>
                     </div>
@@ -446,7 +462,7 @@ export function LobbyScreen() {
               <div className="lobby-glass absolute right-0 top-11 z-40 w-64 p-3 text-left shadow-2xl" role="region" aria-label="Notifications Panel">
                 <div className="mb-2 flex items-center justify-between border-b border-white/10 pb-1 font-mono text-[10px] uppercase tracking-wider text-[#F2A900]">
                   <span>Notifications</span>
-                  <button type="button" onClick={() => setShowAlerts(false)} className="text-[#94A3B8] hover:text-white">
+                  <button type="button" onClick={() => setShowAlerts(false)} className="flat-btn text-[#94A3B8] hover:text-white">
                     Close
                   </button>
                 </div>
@@ -464,9 +480,13 @@ export function LobbyScreen() {
         </header>
 
         {/* MIDDLE AREA: LEFT MODES (BOTTOM-ANCHORED) | OPEN 3D HERO | RIGHT LOADOUT (BOTTOM-ANCHORED) */}
-        <div className="flex flex-1 flex-col justify-end gap-3 px-3 pb-3 pt-1 sm:px-5 lg:flex-row lg:items-end lg:justify-between">
+        <div
+          className={`flex flex-1 flex-col justify-end gap-3 px-3 pb-3 pt-1 transition-opacity duration-300 sm:px-5 lg:flex-row lg:items-end lg:justify-between ${
+            activeMenu === "customize" ? "lg:invisible lg:opacity-0" : ""
+          }`}
+        >
           {/* LEFT COLUMN */}
-          <div className="pointer-events-auto flex w-full flex-col gap-2.5 lg:w-[330px]">
+          <div className="ui-3d lean-3d lean-3d-left pointer-events-auto flex w-full flex-col gap-2.5 lg:w-[330px]">
             {/* Season / Level Strip */}
             <div className="lobby-glass flex items-center gap-3 px-3 py-1.5 text-[11px]">
               <div className="flex items-center gap-2 border-r border-white/15 pr-3">
@@ -500,9 +520,9 @@ export function LobbyScreen() {
                   const teamChoice = selectedMode === "squad" ? "squad" : "solo-survival";
                   return (
                     <div
-                      className={`rounded-xs border bg-gradient-to-br from-[#4A3316]/85 via-[#221910]/85 to-[#12161E]/92 p-3 transition-all ${
+                      className={`card-3d rounded-xs border bg-gradient-to-br from-[#4A3316]/85 via-[#221910]/85 to-[#12161E]/92 p-3 transition-all ${
                         isCombat
-                          ? "border-[#F2A900] shadow-[0_0_16px_rgba(242,169,0,0.42)]"
+                          ? "is-lit border-[#F2A900]"
                           : "border-white/15 hover:border-[#F2A900]/65"
                       }`}
                     >
@@ -512,7 +532,7 @@ export function LobbyScreen() {
                           playClick();
                           setSelectedMode(teamChoice);
                         }}
-                        className="flex w-full items-center gap-2.5 text-left"
+                        className="flat-btn flex w-full items-center gap-2.5 text-left"
                       >
                         <Crosshair className={`h-5 w-5 shrink-0 ${isCombat ? "text-[#F2A900]" : "text-white/90"}`} />
                         <div className="leading-tight">
@@ -568,7 +588,7 @@ export function LobbyScreen() {
                         }}
                         className={`group relative flex h-[76px] flex-col justify-between overflow-hidden rounded-xs border bg-gradient-to-br p-2.5 text-left transition-all ${m.grad} ${
                           active
-                            ? "border-[#F2A900] shadow-[0_0_16px_rgba(242,169,0,0.42)]"
+                            ? "is-lit border-[#F2A900]"
                             : "border-white/15 hover:border-[#F2A900]/65"
                         }`}
                       >
@@ -586,25 +606,29 @@ export function LobbyScreen() {
 
             {/* Slanted Gold PLAY Button + Slanted ROOM Button */}
             <div className="mt-1 flex items-center gap-1">
+              <div className="skew-extrude skew-extrude-gold flex flex-1">
               <button
                 type="button"
                 onClick={handlePlay}
-                className="lobby-skew-cta lobby-cta-shadow flex h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap bg-gradient-to-r from-[#F2A900] to-[#FFCA2C] px-4 font-display text-sm font-black uppercase tracking-[0.1em] text-[#0B0E14] transition-transform hover:scale-[1.015] active:scale-[0.99]"
+                className="flat-btn lobby-skew-cta flex h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap bg-gradient-to-b from-[#FFD65A] to-[#EE9F00] px-4 font-display text-sm font-black uppercase tracking-[0.1em] text-[#0B0E14]"
               >
                 <Play className="h-4 w-4 shrink-0 fill-current" /> {shortPlayLabel}
               </button>
+              </div>
+              <div className="skew-extrude flex">
               <button
                 type="button"
                 onClick={() => { playClick(); setActiveMenu("multiplayer"); }}
-                className="lobby-skew-btn flex h-12 w-28 items-center justify-center gap-1.5 border border-white/25 bg-[#121822]/88 font-display text-xs font-bold uppercase tracking-wider text-white backdrop-blur-md transition-colors hover:border-[#F2A900] hover:text-[#F2A900]"
+                className="flat-btn lobby-skew-btn flex h-12 w-28 items-center justify-center gap-1.5 border border-white/25 bg-[#121822]/88 font-display text-xs font-bold uppercase tracking-wider text-white backdrop-blur-md transition-colors hover:border-[#F2A900] hover:text-[#F2A900]"
               >
                 <DoorOpen className="h-4 w-4" /> Room
               </button>
+              </div>
             </div>
           </div>
 
           {/* RIGHT COLUMN (Loadout anchored at bottom-right; player details live in top navbar hamburger menu) */}
-          <div className="pointer-events-auto flex w-full flex-col gap-2 lg:w-[270px]">
+          <div className="ui-3d lean-3d lean-3d-right pointer-events-auto flex w-full flex-col gap-2 lg:w-[280px]">
             {/* Loadout Card */}
             <div className="lobby-glass p-2.5">
               <div className="mb-2 flex items-center justify-between border-b border-white/10 pb-1">
@@ -616,31 +640,43 @@ export function LobbyScreen() {
                 <button
                   type="button"
                   onClick={() => { playClick(); setActiveMenu("customize"); }}
-                  className="font-mono text-[9px] font-bold uppercase tracking-wider text-[#F2A900] hover:text-white"
+                  className="flat-btn font-mono text-[9px] font-bold uppercase tracking-wider text-[#F2A900] hover:text-white"
                 >
                   Edit
                 </button>
               </div>
               <div className="space-y-1.5 text-[11px]">
                 <div className="flex items-center justify-between gap-2 border-b border-white/5 pb-1">
-                  <span className="font-mono text-[10px] text-[#94A3B8]">Primary</span>
-                  <span className="truncate font-bold text-white">{weapon.name}</span>
+                  <Item3D item={weapon} paused={Boolean(activeMenu)} className="h-12 w-20" />
+                  <div className="min-w-0 flex-1 text-right leading-tight">
+                    <div className="font-mono text-[9px] text-[#94A3B8]">Primary</div>
+                    <div className="truncate font-bold text-white">{weapon.name}</div>
+                  </div>
                 </div>
                 <div className="flex items-center justify-between gap-2 border-b border-white/5 pb-1">
-                  <span className="font-mono text-[10px] text-[#94A3B8]">Armor</span>
-                  <span className="truncate font-bold text-white">{armor.name}</span>
+                  <Item3D item={armor} paused={Boolean(activeMenu)} className="h-12 w-20" />
+                  <div className="min-w-0 flex-1 text-right leading-tight">
+                    <div className="font-mono text-[9px] text-[#94A3B8]">Armor</div>
+                    <div className="truncate font-bold text-white">{armor.name}</div>
+                  </div>
                 </div>
                 <div className="flex items-center justify-between gap-2 border-b border-white/5 pb-1">
-                  <span className="font-mono text-[10px] text-[#94A3B8]">Scope</span>
-                  <span className="truncate font-bold text-[#7DD3FC]">{scope.name}</span>
+                  <Item3D item={scope} paused={Boolean(activeMenu)} className="h-12 w-20" />
+                  <div className="min-w-0 flex-1 text-right leading-tight">
+                    <div className="font-mono text-[9px] text-[#94A3B8]">Scope</div>
+                    <div className="truncate font-bold text-[#7DD3FC]">{scope.name}</div>
+                  </div>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] text-[#94A3B8]">Sidearm</span>
-                  <span className="truncate font-bold text-white">{secondaryWeapon.name}</span>
+                  <Item3D item={secondaryWeapon} paused={Boolean(activeMenu)} className="h-12 w-20" />
+                  <div className="min-w-0 flex-1 text-right leading-tight">
+                    <div className="font-mono text-[9px] text-[#94A3B8]">Sidearm</div>
+                    <div className="truncate font-bold text-white">{secondaryWeapon.name}</div>
+                  </div>
                 </div>
               </div>
               <div className="mt-2 grid grid-cols-2 gap-1.5 border-t border-white/10 pt-2">
-                <div className="flex items-center gap-0.5 rounded-xs border border-white/10 bg-black/30 p-0.5" role="group" aria-label="Graphics Quality">
+                <div className="flex items-center gap-0.5 well-3d rounded-xs border border-white/10 bg-black/30 p-0.5" role="group" aria-label="Graphics Quality">
                   {["low", "medium", "high"].map((q) => (
                     <button
                       key={q}
@@ -654,7 +690,7 @@ export function LobbyScreen() {
                     </button>
                   ))}
                 </div>
-                <div className="flex items-center gap-0.5 rounded-xs border border-white/10 bg-black/30 p-0.5" role="group" aria-label="Camera Perspective">
+                <div className="flex items-center gap-0.5 well-3d rounded-xs border border-white/10 bg-black/30 p-0.5" role="group" aria-label="Camera Perspective">
                   {["tps", "fps"].map((cm) => (
                     <button
                       key={cm}
@@ -677,14 +713,14 @@ export function LobbyScreen() {
               <button
                 type="button"
                 onClick={() => { playClick(); setActiveMenu("customize"); }}
-                className="mt-2.5 flex w-full items-center justify-center gap-1.5 bg-[#F2A900] py-2 font-display text-xs font-black uppercase tracking-[0.12em] text-[#0B0E14] transition-colors hover:bg-[#FFC233]"
+                className="mt-2.5 flex w-full items-center justify-center gap-1.5 edge-gold bg-[#F2A900] py-2 font-display text-xs font-black uppercase tracking-[0.12em] text-[#0B0E14] transition-colors hover:bg-[#FFC233]"
               >
                 <Settings className="h-3.5 w-3.5" /> Modify Loadout
               </button>
               <button
                 type="button"
                 onClick={() => { playClick(); setActiveMenu(null); setScreen("home"); }}
-                className="mt-1.5 flex w-full items-center justify-center gap-1.5 border border-[#F2A900]/55 bg-[#121926]/90 py-1.5 font-display text-[11px] font-black uppercase tracking-[0.12em] text-[#FDE68A] transition-colors hover:border-[#F2A900] hover:bg-[#1E293B]"
+                className="mt-2.5 flex w-full items-center justify-center gap-1.5 border border-[#F2A900]/55 bg-[#121926]/90 py-1.5 font-display text-[11px] font-black uppercase tracking-[0.12em] text-[#FDE68A] transition-colors hover:border-[#F2A900] hover:bg-[#1E293B]"
               >
                 <Home className="h-3.5 w-3.5 text-[#F2A900]" /> Enter Home Universe
               </button>
@@ -719,7 +755,7 @@ export function LobbyScreen() {
 
           <div className="flex items-center gap-2.5 whitespace-nowrap">
             <div
-              className="flex items-center border border-white/15 bg-black/30 p-0.5"
+              className="well-3d flex items-center border border-white/15 bg-black/30 p-0.5"
               role="group"
               aria-label="Lobby Time of Day"
             >
@@ -756,5 +792,6 @@ export function LobbyScreen() {
       {/* Menu Dialogs (Customize, Missions, Rooms, Inventory, Leaderboard, Controls, Settings, Auth) */}
       <LobbyModals />
     </div>
+    </Item3DStage>
   );
 }

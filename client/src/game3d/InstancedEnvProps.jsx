@@ -57,10 +57,16 @@ function useNormalizedGlbParts(url, tintHex = null) {
         if (tint) mat.color.copy(tint);
         mat.needsUpdate = true;
       }
+      // Nature GLBs omit metallicFactor, so they default to full metal and shade black
+      if (mat && "metalness" in mat && url.includes("q-nature150-")) {
+        if (mat === srcMat) mat = srcMat.clone();
+        mat.metalness = 0;
+        mat.roughness = Math.max(mat.roughness ?? 0.9, 0.85);
+      }
       parts.push({ geometry: geo, material: mat });
     });
     return parts;
-  }, [gltf.scene, tintHex]);
+  }, [gltf.scene, tintHex, url]);
 }
 
 const GlbInstancedBatch = memo(function GlbInstancedBatch({

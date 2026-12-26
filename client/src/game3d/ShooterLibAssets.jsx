@@ -16,6 +16,9 @@ class ShooterAssetErrorBoundary extends React.Component {
   }
 }
 
+const GUNMETAL = new THREE.Color("#7C899B");
+const _hsl = { h: 0, s: 0, l: 0 };
+
 const ShooterAssetInner = memo(function ShooterAssetInner({
   name,
   innerRotation = [0, 0, 0],
@@ -37,6 +40,7 @@ const ShooterAssetInner = memo(function ShooterAssetInner({
     const emissive = emissiveHex ? new THREE.Color(emissiveHex) : null;
 
     const isWeaponGlb = name.startsWith("q-guns50-");
+    const isNatureGlb = name.startsWith("q-nature150-");
     copy.traverse((child) => {
       if (!child.isMesh) return;
       child.castShadow = castShadow;
@@ -46,7 +50,7 @@ const ShooterAssetInner = memo(function ShooterAssetInner({
       const nextMats = mats.map((mat) => {
         if (!mat) return mat;
         const missingImg = mat.map && (!mat.map.image || mat.map.image.width === 0);
-        if (!tint && !emissive && !missingImg && !isWeaponGlb) return mat;
+        if (!tint && !emissive && !missingImg && !isWeaponGlb && !isNatureGlb) return mat;
         const m = mat.clone();
         if (missingImg) {
           m.map = null;
@@ -55,6 +59,15 @@ const ShooterAssetInner = memo(function ShooterAssetInner({
         if (isWeaponGlb && "metalness" in m) {
           m.metalness = Math.max(m.metalness ?? 0.3, 0.58);
           m.roughness = Math.min(m.roughness ?? 0.65, 0.36);
+        }
+        // Rocks and foliage ship with a metallic factor that renders their shaded side black
+        if (isNatureGlb && "metalness" in m) {
+          m.metalness = 0;
+          m.roughness = Math.max(m.roughness ?? 0.9, 0.85);
+        }
+        // Near-black gun parts swallow all shading; lift them to gunmetal so the form reads
+        if (isWeaponGlb && m.color && m.color.getHSL(_hsl).l < 0.12) {
+          m.color.lerp(GUNMETAL, 0.6);
         }
         if (tint) {
           if (missingImg) m.color.copy(tint);

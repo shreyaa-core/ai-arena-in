@@ -1701,7 +1701,7 @@ function ArenaSimulation({
       })()}
 
       {/* Local Procedural IBL Reflections (zero remote HDRI fetches) for Water, Steel & Weapons */}
-      <Environment resolution={128} frames={1}>
+      <Environment resolution={128} frames={1} environmentIntensity={1.6}>
         <Lightformer form="rect" intensity={1.6} color="#E0F2FE" position={[0, 14, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[30, 30, 1]} />
         <Lightformer form="rect" intensity={0.9} color="#BAE6FD" position={[16, 4, -18]} rotation={[0, -Math.PI / 4, 0]} scale={[20, 6, 1]} />
         <Lightformer form="rect" intensity={0.85} color="#38BDF8" position={[-18, 3, 12]} rotation={[0, Math.PI / 3, 0]} scale={[14, 3, 1]} />

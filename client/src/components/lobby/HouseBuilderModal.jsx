@@ -23,6 +23,7 @@ import {
 } from "../../data/houseCatalog.js";
 import { useGame } from "../../context/GameContext.jsx";
 import { BuildBlockMesh, HouseModel3D } from "../../game3d/HouseModel3D.jsx";
+import { Item3D } from "../game3d/Item3D.jsx";
 
 function BuildGridCells({ level, onHoverCell, onPlaceCell }) {
   const cells = useMemo(() => {
@@ -320,6 +321,7 @@ export function HouseBuilderPanel() {
                         : "border-white/12 bg-[#10141A] hover:border-white/35"
                     }`}
                   >
+                    <Item3D item={piece} color={selected ? selectedColor : piece.defaultColor} className="mb-1 h-16 w-full" />
                     <div className="flex w-full items-center justify-between gap-1">
                       <span className="truncate font-display text-xs font-bold uppercase text-white">
                         {piece.name}

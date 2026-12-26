@@ -5,6 +5,7 @@ import { projectMapCoords, TREASURE_CONFIG } from "../../game3d/combatUtils.js";
 import { MAP_ZONES } from "../../game3d/mapZones.js";
 import { ControlsGuidePanel, SettingsPanel } from "../lobby/LobbyModals.jsx";
 import { Button } from "../ui/button.jsx";
+import { TacticalMap3D } from "./TacticalMap3D.jsx";
 import { TouchMatchOverlay, useIsTouchEnabled } from "./TouchNavControls.jsx";
 import { WeaponPreview3D } from "./WeaponPreview3D.jsx";
 
@@ -20,6 +21,7 @@ function formatTimer(sec) {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
+/** Flat schematic, used only where WebGL is unavailable. */
 function TacticalRadarSurface({ hud, zoom = 1, interactive = false, showGrid = false, onClick }) {
   const playerPos = hud.playerPos || { x: 0, y: 0, z: 20 };
   const centerProj = projectMapCoords(0, 0, playerPos, zoom);
@@ -243,7 +245,7 @@ export function GameHud3D({
       {/* Top Row: Objective, Compass + Timer, Mini-Map Radar */}
       <div className="flex flex-wrap items-start justify-between gap-1.5 sm:flex-nowrap sm:gap-4">
         {/* Top Left: Objective, Treasure Status & Match State */}
-        <div className="tactical-panel max-w-[185px] border-l-2 border-l-[#FF9933] px-2 py-1.5 text-[10px] sm:max-w-xs sm:px-3.5 sm:py-2.5 sm:text-xs [@media(max-height:480px)]:max-w-[200px] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1.5">
+        <div className="tactical-panel hud-lean-left max-w-[185px] border-l-2 border-l-[#FF9933] px-2 py-1.5 text-[10px] sm:max-w-xs sm:px-3.5 sm:py-2.5 sm:text-xs [@media(max-height:480px)]:max-w-[200px] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[10px] uppercase tracking-wider text-[#FF9933] sm:gap-2 sm:text-[11px]">
             <span className="flex items-center gap-1"><Target className="h-3 w-3 sm:h-3.5 sm:w-3.5" /> Bharat Ops</span>
             <span className={hud.treasure?.unlocked ? "text-[#4ADE80]" : "text-[#FBBF24]"}>
@@ -285,7 +287,12 @@ export function GameHud3D({
         <div className="pointer-events-auto flex flex-col items-end gap-1.5 sm:gap-2 [@media(max-height:480px)]:flex-row-reverse [@media(max-height:480px)]:items-start">
           <div className="tactical-panel p-1 sm:p-1.5">
             <div className="relative h-20 w-20 sm:h-32 sm:w-32 [@media(max-height:480px)]:h-20 [@media(max-height:480px)]:w-20" aria-label="Tactical Mini-Map">
-              <TacticalRadarSurface hud={hud} zoom={mapZoom} interactive onClick={onToggleMap} />
+              <TacticalMap3D
+                hud={hud}
+                zoom={mapZoom}
+                onClick={onToggleMap}
+                fallback={<TacticalRadarSurface hud={hud} zoom={mapZoom} interactive onClick={onToggleMap} />}
+              />
               <span className="pointer-events-none absolute left-1 top-1 bg-black/70 px-1 font-mono text-[9px] text-[#CBD5E1]">
                 {mapZoom.toFixed(1)}x
               </span>
@@ -498,13 +505,13 @@ export function GameHud3D({
 
       {/* Bottom Row: Health & Shield (Left) | Weapon & Ammo (Right) */}
       <div className="flex items-end justify-between gap-2 sm:gap-4">
-        <div className="tactical-panel w-36 space-y-1.5 p-2 sm:w-60 sm:space-y-2 sm:p-3 [@media(max-height:480px)]:w-36 [@media(max-height:480px)]:space-y-1 [@media(max-height:480px)]:p-1.5">
+        <div className="tactical-panel hud-lean-left w-36 space-y-1.5 p-2 sm:w-60 sm:space-y-2 sm:p-3 [@media(max-height:480px)]:w-36 [@media(max-height:480px)]:space-y-1 [@media(max-height:480px)]:p-1.5">
           <div>
             <div className="mb-0.5 flex justify-between font-mono text-[10px] text-[#93C5FD] sm:mb-1 sm:text-[11px]">
               <span className="flex items-center gap-1"><Shield className="h-3 w-3" /> SHIELD</span>
               <span>{hud.shield}/{hud.maxShield}</span>
             </div>
-            <div className="h-1.5 w-full bg-[#0D1014] sm:h-2">
+            <div className="bar-3d h-2 w-full bg-[#0D1014] sm:h-3">
               <div className="h-full bg-[#38BDF8] transition-all" style={{ width: `${(hud.shield / Math.max(1, hud.maxShield)) * 100}%` }} />
             </div>
           </div>
@@ -513,13 +520,13 @@ export function GameHud3D({
               <span className="flex items-center gap-1"><Heart className="h-3 w-3" /> HEALTH</span>
               <span>{hud.hp}/{hud.maxHp}</span>
             </div>
-            <div className="h-1.5 w-full bg-[#0D1014] sm:h-2">
+            <div className="bar-3d h-2 w-full bg-[#0D1014] sm:h-3">
               <div className="h-full bg-[#22C55E] transition-all" style={{ width: `${(hud.hp / Math.max(1, hud.maxHp)) * 100}%` }} />
             </div>
           </div>
         </div>
 
-        <div className="tactical-panel w-52 p-2 text-right sm:w-auto sm:min-w-64 sm:p-3 [@media(max-height:480px)]:w-56 [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:p-1.5">
+        <div className="tactical-panel ui-3d hud-lean-right w-52 p-2 text-right sm:w-auto sm:min-w-64 sm:p-3 [@media(max-height:480px)]:w-56 [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:p-1.5">
           <div className="flex items-center justify-end gap-1.5 sm:gap-2">
             <span className="border border-[#D99B26]/50 px-1 py-0.5 font-mono text-[8px] uppercase text-[#FBBF24] sm:px-1.5 sm:text-[9px]">
               {weapon.kind || "rifle"}
@@ -695,7 +702,7 @@ export function GameHud3D({
               onWheel={(e) => onZoomMap?.(e.deltaY < 0 ? 0.5 : -0.5)}
             >
               <div className="relative aspect-square w-[min(86vw,64dvh)] max-h-full max-w-full border border-[#334155] shadow-[0_0_32px_rgba(0,0,0,0.65)]">
-                <TacticalRadarSurface hud={hud} zoom={mapZoom} showGrid />
+                <TacticalMap3D hud={hud} zoom={mapZoom} labels fallback={<TacticalRadarSurface hud={hud} zoom={mapZoom} showGrid />} />
               </div>
             </div>
 
@@ -776,7 +783,7 @@ export function GameHud3D({
             aria-label="Tactical Backpack Inventory"
             className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-[#06090F]/82 p-2.5 backdrop-blur-sm sm:p-5"
           >
-            <div className="flex max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden border border-[#F2A900]/40 bg-[#0C1119]/95 shadow-2xl">
+            <div className="modal-3d flex max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden border border-[#F2A900]/40 bg-[#0C1119]/95 shadow-2xl">
               {/* Top Bag Header */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/12 bg-[#101620] px-4 py-2.5">
                 <div className="flex items-center gap-3">
@@ -803,7 +810,7 @@ export function GameHud3D({
               </div>
 
               {/* 3-Column PUBG Bag Body */}
-              <div className="grid flex-1 gap-3 overflow-y-auto p-3 sm:p-4 lg:grid-cols-[0.85fr_1.15fr_1.1fr]">
+              <div className="ui-3d grid flex-1 gap-3 overflow-y-auto p-3 sm:p-4 lg:grid-cols-[0.85fr_1.15fr_1.1fr]">
                 {/* Column 1: VICINITY / GROUND LOOT */}
                 <section className="flex flex-col border border-white/10 bg-[#0F151F]/90 p-3">
                   <div className="mb-2 border-b border-white/10 pb-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.15em] text-[#94A3B8]">
@@ -842,7 +849,7 @@ export function GameHud3D({
                     {bagRows.map((row) => (
                       <div
                         key={row.id}
-                        className="flex items-center justify-between gap-2 border border-white/10 bg-[#131B27] px-2.5 py-2"
+                        className="card-3d flex items-center justify-between gap-2 border border-white/10 bg-[#131B27] px-2.5 py-2"
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
                           <span
