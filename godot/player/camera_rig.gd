@@ -29,6 +29,8 @@ const SPRINT_FOV := 77.0
 
 ## The car to follow instead of the player, or null.
 var ride: CharacterBody3D
+## The visible part of that car.
+var ride_looks: Node3D
 ## Set by whoever carries the gun: the angle of view while aiming, or 0.
 var zoom_fov := 0.0
 ## Looking through a scope: straight from the eyes, without the player in the picture.
@@ -78,7 +80,8 @@ func _follow(delta: float) -> void:
 		return
 	var gently := 1.0 - exp(-PULL_BACK_RATE * delta)
 	var turned := Basis.from_euler(Vector3(pitch, yaw, 0))
-	var eyes := target.get_global_transform_interpolated().origin + Vector3.UP * target.eye_height
+	# What is seen of the target, not its body, which the match server may correct with a jerk
+	var eyes := target.character.get_global_transform_interpolated().origin + Vector3.UP * target.eye_height
 	var space := get_world_3d().direct_space_state
 	# Closer at once, so no wall is ever in the picture; back again gently
 	var side := 0.0 if scoped else free_share(space, eyes, turned * SHOULDER)
@@ -99,7 +102,7 @@ func _follow(delta: float) -> void:
 
 
 func _follow_ride(delta: float) -> void:
-	var car := ride.get_global_transform_interpolated()
+	var car := ride_looks.get_global_transform_interpolated()
 	var speed := Vector2(ride.velocity.x, ride.velocity.z).length()
 	if _untouched > RIDE_REST and ride.velocity.dot(-car.basis.z) > -0.5: # Not in reverse
 		var gently := 1.0 - exp(-RIDE_TURN_RATE * delta)

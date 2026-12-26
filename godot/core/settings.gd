@@ -34,6 +34,11 @@ var quality := Quality.LOW
 var character := ""
 ## How far the view turns for the same mouse movement. 1 is normal.
 var look_speed := 1.0
+## Name the others see in a match over the network.
+var player_name := ""
+## Where the last match was, as typed.
+var match_address := ""
+
 var _path := DEFAULT_PATH
 
 
@@ -52,7 +57,14 @@ func load_from(path: String) -> void:
 	character = saved if saved is String else ""
 	saved = file.get_value("player", "look_speed", 1.0)
 	look_speed = clampf(saved, SLOWEST_LOOK, FASTEST_LOOK) if saved is float and is_finite(saved) else 1.0
+	player_name = _saved_text(file, "name")
+	match_address = _saved_text(file, "match_address")
 	_apply()
+
+
+func _saved_text(file: ConfigFile, key: String) -> String:
+	var saved: Variant = file.get_value("player", key, "")
+	return (saved as String).left(120) if saved is String else ""
 
 
 ## Uses a quality level without saving it.
@@ -73,6 +85,12 @@ func set_character(value: String) -> void:
 
 func set_look_speed(value: float) -> void:
 	look_speed = clampf(value, SLOWEST_LOOK, FASTEST_LOOK)
+	_save()
+
+
+func set_match(title: String, address: String) -> void:
+	player_name = title
+	match_address = address
 	_save()
 
 
@@ -107,6 +125,8 @@ func _save() -> void:
 	file.set_value("graphics", "quality", quality)
 	file.set_value("player", "character", character)
 	file.set_value("player", "look_speed", look_speed)
+	file.set_value("player", "name", player_name)
+	file.set_value("player", "match_address", match_address)
 	var error := file.save(_path)
 	if error != OK:
 		push_warning("Settings could not be saved: %s" % error_string(error))

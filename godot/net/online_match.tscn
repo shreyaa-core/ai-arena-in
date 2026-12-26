@@ -1,0 +1,105 @@
+[gd_scene load_steps=19 format=3]
+
+[ext_resource type="Script" path="res://net/online_match.gd" id="1"]
+[ext_resource type="PackedScene" path="res://map/daylight.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://map/kolkata_city.scn" id="3"]
+[ext_resource type="Resource" path="res://map/kolkata.res" id="4"]
+[ext_resource type="PackedScene" path="res://match/fighter.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://player/camera_rig.tscn" id="6"]
+[ext_resource type="Script" path="res://match/skirmish.gd" id="7"]
+[ext_resource type="Script" path="res://match/shot_effects.gd" id="8"]
+[ext_resource type="PackedScene" path="res://ui/hud.tscn" id="9"]
+[ext_resource type="Script" path="res://match/garage.gd" id="10"]
+[ext_resource type="Script" path="res://match/car_effects.gd" id="11"]
+[ext_resource type="Script" path="res://net/match_client.gd" id="12"]
+[ext_resource type="Theme" path="res://ui/theme.tres" id="13"]
+[ext_resource type="Script" path="res://match/loot.gd" id="14"]
+[ext_resource type="Script" path="res://match/round.gd" id="15"]
+[ext_resource type="Script" path="res://match/loot_view.gd" id="16"]
+[ext_resource type="Script" path="res://match/zone_view.gd" id="17"]
+[ext_resource type="Script" path="res://match/watcher.gd" id="18"]
+
+[node name="OnlineMatch" type="Node3D"]
+script = ExtResource("1")
+city = ExtResource("4")
+
+[node name="Daylight" parent="." instance=ExtResource("2")]
+
+[node name="City" parent="." instance=ExtResource("3")]
+
+[node name="Fighter" parent="." instance=ExtResource("5")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -4, 0.1, -60)
+listens_to_keys = false
+
+[node name="CameraRig" parent="." node_paths=PackedStringArray("target") instance=ExtResource("6")]
+target = NodePath("../Fighter")
+
+[node name="Skirmish" type="Node3D" parent="."]
+script = ExtResource("7")
+
+[node name="MatchClient" type="Node" parent="."]
+script = ExtResource("12")
+
+[node name="Garage" type="Node3D" parent="."]
+script = ExtResource("10")
+
+[node name="Loot" type="Node3D" parent="."]
+script = ExtResource("14")
+
+[node name="Round" type="Node" parent="."]
+script = ExtResource("15")
+
+[node name="LootView" type="Node3D" parent="."]
+script = ExtResource("16")
+
+[node name="ZoneView" type="Node3D" parent="."]
+script = ExtResource("17")
+
+[node name="Watcher" type="Node" parent="."]
+script = ExtResource("18")
+
+[node name="CarEffects" type="Node3D" parent="."]
+script = ExtResource("11")
+
+[node name="ShotEffects" type="Node3D" parent="."]
+script = ExtResource("8")
+
+[node name="Hud" parent="." instance=ExtResource("9")]
+
+[node name="Overlay" type="Label" parent="."]
+offset_left = 20.0
+offset_top = 16.0
+offset_right = 900.0
+offset_bottom = 140.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 14
+
+[node name="Notice" type="Label" parent="."]
+anchors_preset = 14
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_top = -110.0
+offset_bottom = -30.0
+theme = ExtResource("13")
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 28
+horizontal_alignment = 1
+vertical_alignment = 2
+
+[node name="Credit" type="Label" parent="."]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -320.0
+offset_top = -34.0
+offset_right = -14.0
+offset_bottom = -8.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 2

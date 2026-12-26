@@ -2,7 +2,9 @@ class_name Gunfire
 extends RefCounted
 ## Works out what a shot strikes. Shots arrive at once; there is no bullet in flight.
 
-const STOPS := 1 | 4 | Hitbox.LAYER # World, vehicles and bodies
+const STOPS := 1 | Hitbox.LAYER # World, bodies and the armour of cars
+
+enum Hit { NOTHING, WALL, PERSON, CAR }
 
 
 ## Where one pellet ended.
@@ -10,9 +12,9 @@ class Strike:
 	var point := Vector3.ZERO
 	var normal := Vector3.UP
 	var metres := 0.0
-	var hitbox: Hitbox ## Null for walls and for shots that hit nothing
-	var solid := false
-	var body: Node3D ## Whatever was struck, for example a car
+	var kind := Hit.NOTHING
+	var hitbox: Hitbox ## Only for people
+	var car: Node3D ## Only for cars
 
 
 ## The crosshair and the gun are not in the same place. So this first finds the point
@@ -42,6 +44,11 @@ static func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, o
 	if hit:
 		strike.normal = hit.normal
 		strike.hitbox = hit.collider as Hitbox
-		strike.solid = strike.hitbox == null
-		strike.body = hit.collider
+		if strike.hitbox:
+			strike.kind = Hit.PERSON
+		elif hit.collider is Area3D: # The only other thing on that layer
+			strike.kind = Hit.CAR
+			strike.car = hit.collider.get_parent()
+		else:
+			strike.kind = Hit.WALL
 	return strike

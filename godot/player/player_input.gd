@@ -18,6 +18,8 @@ var aim := false
 var reload := false
 ## Get into a car or out of it.
 var interact := false
+## Use a health kit.
+var heal := false
 ## Number of the gun to take in hand, or -1 to keep the one there is.
 var slot := -1
 
@@ -36,6 +38,7 @@ static func from_keys(view: Vector3, walking: bool) -> PlayerInput:
 	input.aim = Input.is_action_pressed("aim")
 	input.reload = _down_or_tapped("reload")
 	input.interact = _down_or_tapped("interact")
+	input.heal = _down_or_tapped("heal")
 	return input
 
 

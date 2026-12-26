@@ -119,3 +119,7 @@ if __name__ == "__main__":
     save(out, "crash", crash(12), 0.9)
     save(out, "explosion", shot(2.2, 42, 1500, 2.4, 13), 0.98)
     save(out, "door", thud(0.22, 130, 14), 0.5)
+    save(out, "pickup", tone([520, 780], 0.07), 0.35)
+    save(out, "heal", tone([440, 550, 660, 880], 0.11), 0.4)
+    save(out, "round_start", tone([440, 440, 880], 0.22), 0.45)
+    save(out, "round_won", tone([523, 659, 784, 1047, 784, 1047], 0.16), 0.45)

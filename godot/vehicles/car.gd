@@ -8,7 +8,8 @@ extends CharacterBody3D
 ## object: that would never move the same way twice on two computers. Four rays feel
 ## the ground, springs carry the body over kerbs, and tyres grip sideways up to a limit.
 ##
-## It knows nothing about people. `driver` is only remembered for others to read.
+## It knows nothing about people. `driver` is only remembered for others to read, and
+## whoever drives must call `step()`; without a driver the car does that itself.
 
 signal crashed(metres_per_second: float, where: Vector3)
 signal ran_into(body: Node3D) ## Someone on foot is in the way of the moving car
@@ -60,6 +61,8 @@ var strength := 0.0
 var fire_left := 0.0
 var is_wreck := false
 var last_hurt_by: Node
+## False on a computer that only shows what the match server decides.
+var decides := true
 
 var heading := 0.0 # Radians around the vertical axis
 var on_ground := false
@@ -77,12 +80,15 @@ var _wheel_places: Array[Vector3] = []
 var _rolled := 0.0
 var _body: MeshInstance3D
 
+## The visible part. Moves with the car, except to hide a correction by the server.
+var looks: Node3D
 @onready var _shape: CollisionShape3D = $Shape
 @onready var _shadow: MeshInstance3D = $Shadow
+@onready var armour: Area3D = $Armour ## What shots strike
 
 
 func _ready() -> void:
-	var looks := model.scene.instantiate()
+	looks = model.scene.instantiate()
 	add_child(looks)
 	_body = looks.get_node("Body")
 	_box = _body.get_aabb()
@@ -95,13 +101,16 @@ func _ready() -> void:
 	# A little narrower than it looks: mirrors do not stop a car
 	box.size = Vector3(_box.size.x - 0.12, _box.end.y - FLOOR_CLEARANCE - 0.1, _box.size.z - 0.06)
 	_shape.position = Vector3(0, FLOOR_CLEARANCE + box.size.y / 2.0, _box.get_center().z)
+	$Armour/Shape.shape = box
+	$Armour/Shape.position = _shape.position
 	(_shadow.mesh as PlaneMesh).size = Vector2(_box.size.x * 1.5, _box.size.z * 1.2)
 	home = global_transform
 	restore()
 
 
 func _physics_process(delta: float) -> void:
-	step(delta)
+	if not driver:
+		step(delta)
 
 
 func _process(_delta: float) -> void:
@@ -109,7 +118,7 @@ func _process(_delta: float) -> void:
 
 
 func step(delta: float) -> void:
-	if fire_left > 0.0:
+	if fire_left > 0.0 and decides:
 		fire_left -= delta
 		if fire_left <= 0.0:
 			_become_wreck()
@@ -159,7 +168,7 @@ func restore() -> void:
 
 ## Damage from shots, crashes or explosions. `by` is whoever caused it, if anyone.
 func take(amount: float, by: Node, from: Vector3) -> void:
-	if is_wreck or amount <= 0.0:
+	if is_wreck or amount <= 0.0 or not decides:
 		return
 	if by:
 		last_hurt_by = by
@@ -169,6 +178,60 @@ func take(amount: float, by: Node, from: Vector3) -> void:
 		fire_left = FIRE_SECONDS
 		_still_for = 0.0
 		caught_fire.emit()
+
+
+## Everything the next step depends on, as numbers for the network.
+func motion() -> PackedFloat32Array:
+	return [global_position.x, global_position.y, global_position.z, velocity.x, velocity.y, velocity.z,
+		heading, _tilt.x, _tilt.z, _steer]
+
+
+func set_motion(from: PackedFloat32Array) -> void:
+	velocity = Vector3(from[3], from[4], from[5])
+	heading = from[6]
+	_tilt = Vector3(from[7], 0, from[8])
+	_steer = from[9]
+	_still_for = 0.0
+	global_position = Vector3(from[0], from[1], from[2])
+	_place_body()
+
+
+func view() -> CarView:
+	var seen := CarView.new()
+	seen.position = global_position
+	seen.velocity = velocity
+	seen.heading = heading
+	seen.tilt = _tilt
+	seen.steer = _steer
+	seen.sliding = sliding
+	seen.strength = strength_share()
+	seen.fire_left = fire_left
+	seen.is_wreck = is_wreck
+	return seen
+
+
+## Shows a car that is moved elsewhere.
+func show_view(seen: CarView, delta: float) -> void:
+	show_strength(seen)
+	var jumped := global_position.distance_to(seen.position) > 6.0
+	velocity = seen.velocity
+	heading = seen.heading
+	_tilt = seen.tilt
+	_steer = seen.steer
+	sliding = seen.sliding
+	global_position = seen.position
+	_place_body()
+	_show(delta)
+	if jumped:
+		reset_physics_interpolation()
+
+
+func show_strength(seen: CarView) -> void:
+	strength = seen.strength * model.strength
+	fire_left = seen.fire_left
+	if seen.is_wreck != is_wreck:
+		is_wreck = seen.is_wreck
+		_paint(SOOT if is_wreck else PAINT)
 
 
 ## Another car or an explosion shoves it.

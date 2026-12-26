@@ -27,7 +27,7 @@ func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color("14181d"))
 	$Screen/Credit.text = CityMap.CREDIT
 	_surfaces = _build_surfaces()
-	_labels = _build_labels()
+	_labels = FlatMap.street_names(city)
 	_names.draw.connect(_draw_names)
 	_set_zoom(0.5)
 	_identify()
@@ -121,53 +121,17 @@ func _direction(point: Vector2) -> String:
 
 ## All filled shapes in one mesh, so the whole district is a single draw call.
 func _build_surfaces() -> ArrayMesh:
-	var vertices: PackedVector2Array = []
-	var colors: PackedColorArray = []
-	var indices: PackedInt32Array = []
-	var add := func(outline: PackedVector2Array, color: Color) -> void:
-		var base := vertices.size()
-		for index in Geometry2D.triangulate_polygon(outline):
-			indices.append(base + index)
-		vertices.append_array(outline)
-		for i in outline.size():
-			colors.append(color)
+	var flat := FlatMap.new()
 	for area in city.areas:
 		if not AREA_COLORS.has(area.kind):
-			add.call(area.outline, DISTRICT_COLOR)
+			flat.add_shape(area.outline, DISTRICT_COLOR)
 	for area in city.areas:
 		if AREA_COLORS.has(area.kind):
-			add.call(area.outline, AREA_COLORS[area.kind])
+			flat.add_shape(area.outline, AREA_COLORS[area.kind])
 	for building in city.buildings:
 		var known: bool = building.height > 0.0 or building.levels > 0
-		add.call(building.outline, Color("d9a679") if known else Color("a89c8c"))
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
-
-
-## One label for each street name, on its longest piece; longest streets first.
-func _build_labels() -> Array[Dictionary]:
-	var streets := {}
-	for road in city.roads:
-		if not road.name:
-			continue
-		var length := 0.0
-		for i in road.line.size() - 1:
-			length += road.line[i].distance_to(road.line[i + 1])
-		var street: Dictionary = streets.get_or_add(road.name, {"text": road.name, "total": 0.0, "piece": 0.0})
-		street.total += length
-		if length > street.piece:
-			street.piece = length
-			street.point = road.line[road.line.size() / 2]
-	var labels: Array[Dictionary] = []
-	labels.assign(streets.values())
-	labels.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.total > b.total)
-	return labels
+		flat.add_shape(building.outline, Color("d9a679") if known else Color("a89c8c"))
+	return flat.mesh()
 
 
 func _draw_names() -> void:

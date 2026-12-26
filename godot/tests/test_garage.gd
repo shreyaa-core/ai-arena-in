@@ -44,7 +44,7 @@ func test_never_gets_out_into_a_wall() -> void:
 	await tree.physics_frame
 	await tree.physics_frame
 	me.get_in(car)
-	garage._let_out(me)
+	garage.let_out(me)
 	check(me.global_position.x < -1.0, "gets out on the other side: %s" % me.global_position)
 	_box(Vector3(-1.6, 2, 0), Vector3(0.4, 4, 12))
 	_box(Vector3(0, 2, -3.3), Vector3(6, 4, 0.4))
@@ -53,7 +53,7 @@ func test_never_gets_out_into_a_wall() -> void:
 	await tree.physics_frame
 	await tree.physics_frame
 	me.get_in(car)
-	garage._let_out(me)
+	garage.let_out(me)
 	check(absf(me.global_position.x) < 0.5 and me.global_position.y > 1.3, "or climbs onto the roof: %s" % me.global_position)
 	_close()
 
@@ -146,7 +146,8 @@ func _press_interact(who: Fighter) -> void:
 func _step(who: Fighter, input: PlayerInput, times: int) -> void:
 	for i in times:
 		who.step(input, DELTA)
-		car.step(DELTA)
+		if who.car != car: # A driver steps the car
+			car.step(DELTA)
 
 
 func _open() -> void:

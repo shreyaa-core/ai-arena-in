@@ -114,11 +114,11 @@ func _on_fired(shooter: Fighter, strikes: Array[Gunfire.Strike]) -> void:
 		if length > 1.0:
 			var aim := Basis.looking_at(way / length, Vector3.UP if absf(way.y) < length * 0.99 else Vector3.RIGHT)
 			_trails.show(Transform3D(aim * Basis.from_scale(Vector3(1, 1, length)), muzzle + way / 2.0), TRAIL_SECONDS)
-		if strike.hitbox:
+		if strike.kind == Gunfire.Hit.PERSON:
 			_blood.show(Transform3D(facing * Basis.from_scale(Vector3.ONE * 0.22), strike.point), DUST_SECONDS)
-		elif strike.body is Car: # Moves on, so no mark stays in the air
+		elif strike.kind == Gunfire.Hit.CAR: # Moves on, so no mark stays in the air
 			_flashes.show(Transform3D(facing * Basis.from_scale(Vector3.ONE * 0.18), strike.point + strike.normal * 0.04), FLASH_SECONDS)
-		elif strike.solid:
+		elif strike.kind == Gunfire.Hit.WALL:
 			_dust.show(Transform3D(facing * Basis.from_scale(Vector3.ONE * 0.25), strike.point + strike.normal * 0.06), DUST_SECONDS)
 			var wall := Basis.looking_at(-strike.normal, Vector3.UP if absf(strike.normal.y) < 0.99 else Vector3.RIGHT)
 			_marks.show(Transform3D(wall * Basis.from_scale(Vector3.ONE * 0.09), strike.point + strike.normal * 0.008), 1.0)

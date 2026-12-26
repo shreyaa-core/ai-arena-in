@@ -40,6 +40,10 @@ var crouching := false
 var eye_height := TALL - EYES_BELOW_TOP
 ## Height of the ground straight below, for the shadow.
 var ground_height := 0.0
+## Standing on something after the last step.
+var grounded := false
+## Where the player looks, up is positive.
+var view_pitch := 0.0
 
 var _start := Transform3D.IDENTITY
 var _since_ground := INF
@@ -83,13 +87,24 @@ func _read_keys() -> PlayerInput:
 
 
 func step(input: PlayerInput, delta: float) -> void:
+	_advance(input, delta)
+	ground_height = _find_ground()
+	character.show_motion(get_real_velocity(), grounded, crouching, delta, facing_view())
+	character.show_aim(facing_view(), view_pitch, delta)
+
+
+## The part of a step that decides where the player is. It shows nothing, so the network
+## code can do it again when the match server disagrees.
+func _advance(input: PlayerInput, delta: float) -> void:
+	view_pitch = input.pitch
 	_stand_or_crouch(input.crouch)
 	var wish := Vector3(input.move.x, 0, input.move.y).limit_length().rotated(Vector3.UP, input.yaw)
 	var flat := Vector3(velocity.x, 0, velocity.z)
-	flat = flat.move_toward(wish * _top_speed(input), (GROUND_GRIP if is_on_floor() else AIR_GRIP) * delta)
+	flat = flat.move_toward(wish * _top_speed(input), (GROUND_GRIP if grounded else AIR_GRIP) * delta)
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
 	_jump_if_asked(input.jump, delta)
 	move_and_slide()
+	grounded = is_on_floor()
 
 	eye_height = lerpf(eye_height, height() - EYES_BELOW_TOP, 1.0 - exp(-10.0 * delta))
 	_facing_view = FACE_SECONDS if armed and (input.aim or input.fire) else maxf(_facing_view - delta, 0.0)
@@ -99,9 +114,27 @@ func step(input: PlayerInput, delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(-wish.x, -wish.z), 1.0 - exp(-TURN_RATE * delta))
 	if global_position.y < LOST_BELOW:
 		place(_start)
-	ground_height = _find_ground()
-	character.show_motion(get_real_velocity(), is_on_floor(), crouching, delta, facing_view())
-	character.show_aim(facing_view(), input.pitch, delta)
+
+
+## Everything the next step depends on, as numbers for the network.
+func motion() -> PackedFloat32Array:
+	return [global_position.x, global_position.y, global_position.z, velocity.x, velocity.y, velocity.z,
+		rotation.y, eye_height, minf(_since_ground, 9.0), minf(_since_jump_key, 9.0), _facing_view,
+		float(crouching), float(_jump_was_held), float(grounded)]
+
+
+func set_motion(from: PackedFloat32Array) -> void:
+	global_position = Vector3(from[0], from[1], from[2])
+	velocity = Vector3(from[3], from[4], from[5])
+	rotation.y = from[6]
+	eye_height = from[7]
+	_since_ground = from[8]
+	_since_jump_key = from[9]
+	_facing_view = from[10]
+	crouching = from[11] > 0.5
+	_jump_was_held = from[12] > 0.5
+	grounded = from[13] > 0.5
+	_fit_shape()
 
 
 ## Puts the player somewhere at once, standing still.
@@ -136,7 +169,7 @@ func _top_speed(input: PlayerInput) -> float:
 
 
 func _jump_if_asked(held: bool, delta: float) -> void:
-	_since_ground = 0.0 if is_on_floor() else _since_ground + delta
+	_since_ground = 0.0 if grounded else _since_ground + delta
 	_since_jump_key = 0.0 if held and not _jump_was_held else _since_jump_key + delta
 	_jump_was_held = held
 	if _since_jump_key <= EARLY_JUMP and _since_ground <= LATE_JUMP and not crouching:
@@ -149,6 +182,10 @@ func _stand_or_crouch(wanted: bool) -> void:
 	if crouching and not wanted and not _has_headroom():
 		return
 	crouching = wanted
+	_fit_shape()
+
+
+func _fit_shape() -> void:
 	_capsule.height = LOW if crouching else TALL
 	_shape.position.y = _capsule.height / 2.0
 
@@ -166,7 +203,7 @@ func _has_headroom() -> bool:
 
 
 func _find_ground() -> float:
-	if is_on_floor():
+	if grounded:
 		return global_position.y
 	var from := global_position + Vector3.UP * 0.3
 	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 40.0, collision_mask, [get_rid()])

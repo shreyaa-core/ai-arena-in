@@ -2,7 +2,7 @@
 
 The 10-player battle game set in Esplanade and Park Street, Kolkata. It lives beside the React + Vite website in this repository and shares no code with it.
 
-**Status:** Phases 1 (project setup), 2 (map import), 3 (3D roads and buildings), 4 (textures, trees, lamps, sky), 5 (player and camera), 6 (weapons and combat) and 7 (vehicles) are done. You can explore the whole district on foot or by car as one of five characters, and fight practice opponents with five guns. There are no other players yet.
+**Status:** Phases 1 (project setup), 2 (map import), 3 (3D roads and buildings), 4 (textures, trees, lamps, sky), 5 (player and camera), 6 (weapons and combat), 7 (vehicles), 8 (multiplayer networking) and 9 (rounds, loot and matchmaking) are done. You can explore the whole district on foot or by car as one of five characters, and fight practice opponents with five guns. Over the network, ten fighters play rounds: find guns in the streets, stay in the shrinking safe zone, and be the last one standing. The website is connected in Phase 10.
 
 ## Run it
 
@@ -20,6 +20,8 @@ Needs [Godot 4.8](https://godotengine.org/download) (standard version, not .NET)
 | Run only some tests | `godot --headless --path godot --script res://tests/run_tests.gd -- test_settings test_project` |
 | Measure this computer | `godot --path godot res://dev/walk_check.tscn -- --bench` (`city_check` measures the city alone, `combat_check` with `-- --bench --opponents=9` a fight of ten) |
 | Make the sounds again (needs Python), then run the "First run" command | `python godot/art_source/sounds/make_sounds.py godot/assets/sounds` |
+| Run a match for others, without a window | `godot --headless --path godot res://net/server.tscn` (options below, under Network) |
+| Run a matchmaker, which starts matches as people come | `godot --headless --path godot res://net/matchmaker.tscn` (options below, under Matchmaking) |
 | Browser build | `godot --headless --path godot --export-release Web` |
 | Windows build | `godot --headless --path godot --export-release Windows` |
 
@@ -39,8 +41,8 @@ One folder per part of the game. Each holds its own scenes, scripts and material
 | `player/` | Movement, camera, animation | Phase 5 |
 | `combat/` | Weapons, damage, health, respawn | Phase 6 |
 | `vehicles/` | Cars and their physics | Phase 7 |
-| `match/` | Safe zone, loot, spawn points, match rules | Phases 6 and 9 |
-| `net/` | Server, client, prediction | Phase 8 |
+| `match/` | Rounds, safe zone, loot, spawn points, practice opponents | Phases 6 and 9 |
+| `net/` | Match server, connection, prediction, matchmaker | Phases 8 and 9 |
 | `assets/` | Finished models, textures and sounds | Phase 4 onwards |
 | `art_source/` | Sources of the models: Blender files and conversion scripts, also for sounds. Godot ignores this folder | Phase 4 onwards |
 
@@ -121,7 +123,7 @@ This replaces the Colyseus plan in `docs/GAME_ARCHITECTURE.md` for this game onl
 | `match/fighter.gd` | A player with guns and health |
 | `match/skirmish.gd`, `match/spawn_points.gd` | Eliminations, coming back, and where |
 | `match/shot_effects.gd`, `ui/hud.gd` | What you see and hear. They change nothing in the game |
-| `dev/practice_opponent.gd` | Plays a fighter by script, to have someone to fight before Phase 8 |
+| `match/practice_opponent.gd` | Plays a fighter by script, to have someone to fight when few people are there |
 
 **Damage.** Everyone has 100 health and a shield of 50, which takes 60% of each hit until it is used up. The head counts 1.5 to 2.5 times, depending on the gun, and legs 0.75. Damage falls to half at the end of a gun's range. Shots arrive at once.
 
@@ -160,12 +162,72 @@ This replaces the Colyseus plan in `docs/GAME_ARCHITECTURE.md` for this game onl
 
 **Not in yet:** passengers (they need teams, Phase 9), shooting from a car, and practice opponents who drive.
 
+## Rounds and loot
+
+| File in `match/` | Job |
+|---|---|
+| `round.gd` | Waiting, playing, results, and again. Places and the winner |
+| `zone.gd` | The circles of one round and how much it hurts outside |
+| `loot.gd` | What lies in the streets, who picks it up, and what the eliminated leave behind |
+| `walking_map.gd` | Where one can walk, so that practice opponents find their way |
+| `practice_opponent.gd` | Plays a fighter: looks for loot, stays in the zone, shoots |
+| `loot_view.gd`, `zone_view.gd` | Show loot and the edge of the zone |
+| `watcher.gd` | Watching others after one is out |
+
+**A round.** The first person starts a wait of 20 seconds, cut to 5 when ten are there. Until then nobody can be hurt. Practice opponents fill the empty places. Everyone starts with a pistol, no shield, and at least 100 m from the others where there is room. Nobody comes back until the round ends, which is when one fighter is left or no person is. After 12 seconds of results it starts again. Whoever joins in the middle watches until then.
+
+**The safe zone** shrinks five times in five minutes, from 250 m to nothing. The whole plan is made at the start, and where the edge is depends only on the time, so it is sent once. Times, sizes and damage are the constants at the top of `zone.gd`.
+
+**Loot:** 115 things on the pavements: 40 guns, 35 boxes of ammunition, 25 health kits, 15 shields (`MIX` in `loot.gd`). Walking over something picks it up. A health kit helps at once below 75 health and goes into the bag otherwise (5 at most, G uses one: 40 health and 35 shield).
+
+**Without rounds:** `dev/combat_check.tscn` and a server with `--endless` are a fight without an end, with all guns.
+
+## Network
+
+| File in `net/` | Job |
+|---|---|
+| `wire.gd` | The messages, as bytes. Raise `VERSION` with every change to them |
+| `match_server.gd` | Runs one match and decides everything in it |
+| `server.gd`, `server.tscn` | The match server as a program, in the real city |
+| `match_client.gd` | Your side: obeys at once, corrects itself, shows the others |
+| `matchmaker.gd`, `matchmaker_program.gd`, `matchmaker.tscn` | Send people to matches and start new ones |
+| `match_reporter.gd` | Tells the matchmaker how many people a match has |
+| `ticket.gd` | A signed seat in one match |
+| `rewind.gd` | Checks shots against where the target stood on the shooter's screen |
+| `online_match.tscn` | A match as you see it |
+
+**Start a match:** "Play with others", then "Start a match on this computer". It runs as a program of its own and ends one minute after the last person leaves. By hand: `godot --headless --path godot res://net/server.tscn`, or `AIArena.exe --headless -- --server`. Options after `--`: `--port=4190`, `--address=*` (all network cards; `127.0.0.1` for this computer only), `--opponents=0` (practice opponents to fill up with), `--quit-when-empty`, `--endless`.
+
+**Join a match:** type its address or that of a matchmaker, such as `192.168.1.20`. Port 4190 is added if there is none. A page opened over https may only join `wss://` addresses, which need a certificate on the server (Phase 10).
+
+**What travels.** The game sends its `PlayerInput` 60 times a second, two per message, never positions or hits. The server answers 20 times a second with what happened, plus events such as shots at once. That is about 8 KB per second for each person.
+
+**Your own fighter obeys at once.** The game carries out each order itself and remembers the result. When the server's answer differs, it takes that answer and repeats the orders since then with `replay()`. This is why everything a step depends on must be in `motion()` or `Arsenal.state()`, and why steps must not use chance or the clock.
+
+**Others are shown 7 ticks in the past,** about 0.12 seconds, moving between positions that have already arrived. Shots are checked against that past, for up to 0.6 seconds.
+
+**Cheating.** The server ignores messages it does not understand, limits every wish, and gives nobody more steps than time has passed. A changed game can still aim by itself or see through walls, because it is told where everyone is.
+
+**Try a slow connection:** `godot --path godot res://net/online_match.tscn -- --join=127.0.0.1 --lag=200`.
+
+**Not in yet:** sign-in, encrypted connections and a hosted server (Phase 10).
+
+## Matchmaking
+
+`godot --headless --path godot res://net/matchmaker.tscn`, or `AIArena.exe --headless -- --matchmaker`. Options after `--`: `--port=4190`, `--address=*`, `--matches=4` (at most), `--opponents=9`, `--public=wss://example.org/{port}` when matches are reached at another address.
+
+People join it like a match. It sends them to the fullest match where people are waiting. If there is none, it starts one, a program of its own on the next port (4191 and up), so these ports must be reachable too. When no more may be started, people watch a running round until the next one, and when every seat is taken they wait in line. A match ends one minute after its last person leaves.
+
+**Tickets.** The matchmaker keeps a seat for 20 seconds and signs a ticket for it, which works once, for one match, within a minute. Its matches let nobody in without one. The secret behind the signature is made up at each start and handed to the matches as an environment variable; it is never written down or sent.
+
 ## Performance limits
 
 Measured on an Intel i3-1125G4 with UHD Graphics. With one player, the city runs at 362 FPS or more on Low, 194 on Medium and 123 on High, from four places on the street. A fight of ten with 10 cars parked around it runs at 184, 155 and 109. The graphics test holds 4,624 plain blocks, about as many as the 4,677 mapped buildings. Real buildings with textures, players and vehicles will cost much more.
 
 - Target: 60 FPS at Low in the browser on that computer.
+- A match server with ten people needs a quarter to half of one processor core and 200 MB of memory there. A matchmaker needs hardly any, and 105 MB.
 - The first 3D picture in Chrome froze for 4 to 13 seconds while shaders compiled, before any game content. Every new kind of material adds to this. Share a few materials, and prepare them behind a loading screen.
+- A round of ten, with loot, zone and map, holds 57 to 60 FPS in Chrome on Low.
 - The browser download is about 28 MB compressed: 10 MB engine, 18 MB city, characters and textures.
 - Opening the city in Chrome takes about 8 seconds the first time, 7 of them frozen while it loads and compiles. Characters are lit per corner because the usual material added 3 seconds.
 - Textures are compressed for computers only. Phones would need `for_mobile` in `export_presets.cfg` and a larger download.

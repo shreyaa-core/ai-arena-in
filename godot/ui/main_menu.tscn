@@ -42,7 +42,7 @@ text = "ESPLANADE – PARK STREET, KOLKATA"
 horizontal_alignment = 1
 
 [node name="Gap" type="Control" parent="Center/Box"]
-custom_minimum_size = Vector2(0, 16)
+custom_minimum_size = Vector2(0, 4)
 layout_mode = 2
 
 [node name="QualityRow" type="HBoxContainer" parent="Center/Box"]
@@ -85,6 +85,11 @@ custom_minimum_size = Vector2(170, 0)
 layout_mode = 2
 size_flags_vertical = 4
 step = 0.1
+
+[node name="Online" type="Button" parent="Center/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Play with others"
 
 [node name="Fight" type="Button" parent="Center/Box"]
 unique_name_in_owner = true

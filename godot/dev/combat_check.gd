@@ -4,7 +4,7 @@ extends Node3D
 ## `-- --opponents=<count>`, `-- --cars=<count>`, `-- --quality=<0 to 2>`, and `-- --bench` to measure.
 
 const RADIUS := 130.0
-const KEYS_ON_FOOT := "Click: start   Left mouse: fire   Right mouse: aim   R: reload   E: get into a car\n1 to 5 or Q: change gun   Shift: sprint   C: crouch   Space: jump   Esc: menu"
+const KEYS_ON_FOOT := "Click: start   Left mouse: fire   Right mouse: aim   R: reload   E: get into a car\n1 to 5 or Q: change gun   G: health kit   M: map   Shift: sprint   C: crouch   Space: jump   Esc: menu"
 const KEYS_IN_CAR := "W, S: drive, brake and reverse   A, D: steer\nSpace: handbrake   Mouse: look around   E: get out   Esc: menu"
 
 @export var city: CityMap
@@ -45,7 +45,7 @@ func _ready() -> void:
 	$ShotEffects.warm_up(rig.camera)
 	$CarEffects.listen_to(me)
 	$CarEffects.warm_up(rig.camera)
-	$Hud.show_fight(me, skirmish, garage)
+	$Hud.show_fight(me, skirmish, garage, city)
 	await get_tree().physics_frame # Until then nothing is solid
 	garage.set_up(city, Vector2(me.position.x, me.position.z), RADIUS, car_count)
 	$CarEffects.watch(garage)

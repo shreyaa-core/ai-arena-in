@@ -4,6 +4,7 @@ extends Control
 @onready var _quality: OptionButton = %Quality
 @onready var _character: OptionButton = %Character
 @onready var _look_speed: HSlider = %LookSpeed
+@onready var _online: Button = %Online
 @onready var _fight: Button = %Fight
 @onready var _drive: Button = %Drive
 @onready var _walk: Button = %Walk
@@ -14,6 +15,12 @@ extends Control
 
 
 func _ready() -> void:
+	if "--server" in OS.get_cmdline_user_args(): # The finished game can also run a match
+		get_tree().change_scene_to_file.call_deferred("res://net/server.tscn")
+		return
+	if "--matchmaker" in OS.get_cmdline_user_args(): # or send people to matches
+		get_tree().change_scene_to_file.call_deferred("res://net/matchmaker.tscn")
+		return
 	for id: Settings.Quality in Settings.PRESETS:
 		_quality.add_item(Settings.PRESETS[id].label, id)
 	_quality.select(_quality.get_item_index(Settings.quality))
@@ -31,6 +38,7 @@ func _ready() -> void:
 	_look_speed.max_value = Settings.FASTEST_LOOK
 	_look_speed.set_value_no_signal(Settings.look_speed)
 	_look_speed.value_changed.connect(Settings.set_look_speed)
+	_online.pressed.connect(get_tree().change_scene_to_file.bind("res://ui/online_menu.tscn"))
 	_fight.pressed.connect(_open_3d.bind(_fight, "res://dev/combat_check.tscn"))
 	_drive.pressed.connect(_open_3d.bind(_drive, "res://dev/drive_check.tscn"))
 	_walk.pressed.connect(_open_3d.bind(_walk, "res://dev/walk_check.tscn"))
@@ -39,7 +47,7 @@ func _ready() -> void:
 	_render_check.pressed.connect(_open_3d.bind(_render_check, "res://dev/render_check.tscn"))
 	_quit.pressed.connect(get_tree().quit)
 	_quit.visible = not OS.has_feature("web") # A browser tab cannot close itself
-	_fight.grab_focus()
+	_online.grab_focus()
 
 
 func _open_3d(button: Button, scene: String) -> void:

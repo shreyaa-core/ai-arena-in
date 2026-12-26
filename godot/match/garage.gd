@@ -26,6 +26,8 @@ const KINDS: Array[CarModel] = [
 ]
 
 var cars: Array[Car] = []
+## False on a computer that only shows what the match server decides.
+var decides := true
 var _fighters: Array[Fighter] = []
 var _gone := {} # Wreck -> seconds until it is replaced
 var _run_over := {} # Fighter -> seconds until it can happen again
@@ -44,6 +46,10 @@ func add_car(kind: CarModel, where: Transform3D) -> Car:
 	car.transform = where
 	add_child(car)
 	cars.append(car)
+	car.decides = decides
+	if not decides:
+		car.set_physics_process(false) # Shown, not driven
+		return car
 	car.ran_into.connect(_on_ran_into.bind(car))
 	car.hurt.connect(_on_hurt.bind(car))
 	car.crashed.connect(_on_crashed.bind(car))
@@ -53,10 +59,24 @@ func add_car(kind: CarModel, where: Transform3D) -> Car:
 
 func join(fighter: Fighter) -> void:
 	_fighters.append(fighter)
+	if not decides:
+		return
 	fighter.interacted.connect(_on_interacted.bind(fighter))
 	fighter.health.died.connect(func() -> void:
 		if fighter.car:
-			_let_out(fighter))
+			let_out(fighter))
+
+
+## Forgets a fighter who left the match.
+func leave(fighter: Fighter) -> void:
+	if fighter.car:
+		fighter.car.driver = null
+		fighter.car = null
+	_fighters.erase(fighter)
+	_run_over.erase(fighter)
+	for car in cars:
+		if car.last_hurt_by == fighter:
+			car.last_hurt_by = null
 
 
 ## The car `fighter` could get into from here, or null.
@@ -78,6 +98,14 @@ func can_get_out(fighter: Fighter) -> bool:
 	return fighter.car != null and fighter.car.velocity.length() < SLOW_ENOUGH
 
 
+## Every car whole again and back where it was parked. Nobody may sit in one.
+func renew() -> void:
+	_gone.clear()
+	_run_over.clear()
+	for car in cars:
+		car.restore()
+
+
 func _physics_process(delta: float) -> void:
 	for fighter: Fighter in _run_over.keys():
 		_run_over[fighter] -= delta
@@ -96,14 +124,14 @@ func _physics_process(delta: float) -> void:
 func _on_interacted(fighter: Fighter) -> void:
 	if fighter.car:
 		if can_get_out(fighter):
-			_let_out(fighter)
+			let_out(fighter)
 		return
 	var car := car_near(fighter)
 	if car:
 		fighter.get_in(car)
 
 
-func _let_out(fighter: Fighter) -> void:
+func let_out(fighter: Fighter) -> void:
 	var car := fighter.car
 	fighter.get_out(_place_beside(car))
 
@@ -173,7 +201,7 @@ func _on_wrecked(car: Car) -> void:
 			continue # Behind a wall
 		fighter.lose(BLAST * (1.0 - distance / BLAST_RADIUS), by, middle)
 		if fighter.car == car: # Survived it
-			_let_out(fighter)
+			let_out(fighter)
 	for other in cars:
 		var way := other.global_position - car.global_position
 		if other != car and way.length() < BLAST_RADIUS:

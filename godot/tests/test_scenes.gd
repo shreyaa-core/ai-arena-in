@@ -134,14 +134,49 @@ func test_driving_through_the_real_city() -> void:
 			me.health.restore()
 			for i in 60:
 				var was := car.global_position
-				me.step(input, 1.0 / 60.0)
-				car.step(1.0 / 60.0)
+				me.step(input, 1.0 / 60.0) # Steps the car too
 				driven += was.distance_to(car.global_position)
 				if was.distance_to(car.global_position) > 1.2:
 					check(false, "jumped %.1f m at %s" % [was.distance_to(car.global_position), was])
 			check(car.global_position.y > -0.3 and car.global_position.y < 6.5, "%s left the ground at %s" % [car.model.label, car.global_position])
 			check(not _in_a_building(scene.city, car.global_position), "%s is inside a building at %s" % [car.model.label, car.global_position])
 		check(driven > 90.0, "%s got only %.0f m in 30 seconds" % [car.model.label, driven])
-		garage._let_out(me)
+		garage.let_out(me)
 		check(me.global_position.y > -0.3, "got out below the ground at %s" % me.global_position)
 	scene.free()
+
+
+func test_joining_a_match_in_the_real_city() -> void:
+	var view := SubViewport.new() # The server gets a world of its own
+	view.own_world_3d = true
+	tree.root.add_child(view)
+	var server := MatchServer.new()
+	server.city = load("res://map/kolkata.res")
+	server.opponent_count = 3
+	view.add_child(load("res://map/kolkata_city.scn").instantiate())
+	view.add_child(server)
+	equal(await server.open(4870, "127.0.0.1"), OK, "opens")
+	var settings := tree.root.get_node("Settings")
+	var before: String = settings.match_address
+	settings.match_address = "127.0.0.1:4870" # Not saved
+	var scene: Node3D = load("res://net/online_match.tscn").instantiate()
+	tree.root.add_child(scene)
+	check(scene.get_node("Notice").text.begins_with("Joining"), "says what it is doing")
+	for i in 240:
+		if scene.client.is_in:
+			break
+		await tree.physics_frame
+	for i in 90:
+		await tree.physics_frame
+	check(scene.client.is_in, "is in")
+	equal([scene.client.fighters.size(), scene.get_node("Garage").cars.size()], [4, 10], "fighters and cars")
+	var there: Fighter = server.fighters[scene.client.id]
+	check(there.global_position.distance_to(scene.me.global_position) < 0.05, "the same place on both sides")
+	check(scene.get_node("Overlay").text.contains("4 in the match"), "the screen says how many there are")
+	server.close()
+	for i in 30:
+		await tree.physics_frame
+	check(scene.get_node("Notice").text.contains("lost"), "says when the connection is lost")
+	settings.match_address = before
+	scene.free()
+	view.free()

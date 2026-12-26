@@ -27,19 +27,19 @@ func _init(city: CityMap, middle: Vector2, radius: float) -> void:
 
 
 ## A free place as far as sensible from `others`, facing a random way.
-func pick(space: PhysicsDirectSpaceState3D, others: Array[Vector3]) -> Transform3D:
+func pick(space: PhysicsDirectSpaceState3D, others: Array[Vector3], enough := FAR_ENOUGH) -> Transform3D:
 	var best := Vector3.ZERO
 	var best_distance := -1.0
 	for i in TRIES:
 		var point := points[_chance.randi() % points.size()]
 		var place := Vector3(point.x, CityBuilder.ROAD_HEIGHT + 0.05, point.y)
-		var nearest := FAR_ENOUGH
+		var nearest := enough
 		for other in others:
 			nearest = minf(nearest, other.distance_to(place))
 		if nearest > best_distance and is_free(space, place):
 			best = place
 			best_distance = nearest
-			if nearest >= FAR_ENOUGH:
+			if nearest >= enough:
 				break
 	assert(best_distance >= 0.0, "No free place to appear")
 	return Transform3D(Basis(Vector3.UP, _chance.randf() * TAU), best)

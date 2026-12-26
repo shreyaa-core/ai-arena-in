@@ -10,10 +10,14 @@ const RED := Color(0.94, 0.27, 0.27)
 
 const HIT := preload("res://assets/sounds/hit.wav")
 const ELIMINATED := preload("res://assets/sounds/eliminated.wav")
+const STARTED := preload("res://assets/sounds/round_start.wav")
+const WON := preload("res://assets/sounds/round_won.wav")
 
 var _me: Fighter
 var _skirmish: Skirmish
 var _garage: Garage
+var _rounds: Round
+var _watcher: Watcher
 var _hit := 0.0
 var _hit_color := Color.WHITE
 var _hurt := 0.0
@@ -29,10 +33,17 @@ var _feed: Array[Dictionary] = [] # { text, left }
 @onready var _feed_text: Label = %Feed
 @onready var _message: Label = %Message
 @onready var _hint: Label = %Hint
+@onready var _round: Label = %Round
+@onready var _kits: Label = %Kits
+@onready var _guns: Label = %Guns
+@onready var _results: Label = %Results
+@onready var _map: StreetMap = $Map
 @onready var _click: AudioStreamPlayer = $Click
 
 
-func show_fight(me: Fighter, skirmish: Skirmish, garage: Garage) -> void:
+## `rounds`, `loot` and `watcher` only where there are rounds.
+func show_fight(me: Fighter, skirmish: Skirmish, garage: Garage, city: CityMap,
+		rounds: Round = null, loot: Loot = null, watcher: Watcher = null) -> void:
 	_me = me
 	_skirmish = skirmish
 	_garage = garage
@@ -40,6 +51,15 @@ func show_fight(me: Fighter, skirmish: Skirmish, garage: Garage) -> void:
 	me.struck.connect(_on_struck)
 	me.health.hurt.connect(_on_hurt)
 	skirmish.eliminated.connect(_on_eliminated)
+	_rounds = rounds
+	_watcher = watcher
+	_map.set_up(city, rounds, Vector2(me.global_position.x, me.global_position.z))
+	_map.who = me
+	if rounds:
+		rounds.changed.connect(_on_round_changed)
+		loot.taken.connect(func(item: Loot.Item, by: Fighter) -> void:
+			if by == _me:
+				_tell("+ %s" % item.label()))
 
 
 func _process(delta: float) -> void:
@@ -54,10 +74,17 @@ func _process(delta: float) -> void:
 		_show_gun(_me.arsenal)
 	_hint.text = _hint_now()
 	_score.text = "Eliminations: %d" % _skirmish.eliminations[_me]
+	var fights := _me.health.alive()
+	for part: Control in [_health, _shield, _health_number, _gun, _ammunition, _kits, _guns]:
+		part.visible = fights
 	_message.text = ""
-	if not _me.health.alive():
+	_round.text = ""
+	_results.visible = false
+	if _rounds and _rounds.is_on:
+		_show_round(_rounds)
+	elif not fights:
 		_message.text = "You were eliminated\nBack in %d" % ceili(_skirmish.seconds_left(_me))
-	elif _me.health.safe_left > 0.0:
+	if fights and _me.health.safe_left > 0.0:
 		_message.text = "Protected until you shoot"
 	for line in _feed:
 		line.left -= delta
@@ -68,13 +95,77 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("map") and _me:
+		_map.set_large(not _map.is_large)
+
+
+func _show_round(rounds: Round) -> void:
+	_map.who = _watcher.whom if _watcher and is_instance_valid(_watcher.whom) else _me
+	_round.modulate = Color.WHITE
+	match rounds.phase:
+		Round.Phase.WAITING:
+			var people := _skirmish.fighters.size()
+			_round.text = "Warm-up: nobody can be hurt\n"
+			_round.text += "The round starts in %d   ·   %s" % [ceili(rounds.seconds_left()), "1 person" if people == 1 else "%d people" % people]
+		Round.Phase.PLAYING:
+			_show_zone(rounds)
+			if not _me.health.alive():
+				var place := rounds.place_of(_me)
+				_message.text = "You finished %s\n" % ordinal(place) if place else "This round has already begun\n"
+				if _watcher and is_instance_valid(_watcher.whom):
+					_message.text += "Watching %s   ·   Click: next" % _watcher.whom.title
+		Round.Phase.OVER:
+			_round.text = "Next round in %d" % ceili(rounds.seconds_left())
+			_results.text = results_text(rounds, _me)
+			_results.visible = _results.text != ""
+
+
+func _show_zone(rounds: Round) -> void:
+	var seconds := rounds.seconds()
+	var left := ceili(rounds.zone.seconds_to_change(seconds))
+	_round.text = "%d left   ·   " % rounds.alive().size()
+	if left > 0:
+		_round.text += "%s %d:%02d" % ["Zone is shrinking:" if rounds.zone.is_shrinking(seconds) else "Zone shrinks in", left / 60, left % 60]
+	else:
+		_round.text += "No safe place is left"
+	var outside := rounds.zone.circle(seconds).outside_by(Vector2(_me.global_position.x, _me.global_position.z))
+	if outside > 0.0 and _me.health.alive():
+		_round.text += "\nOutside the safe zone! %d m back" % ceili(outside)
+		_round.modulate = RED
+
+
+static func ordinal(number: int) -> String:
+	var ending := "th"
+	if number % 100 < 11 or number % 100 > 13:
+		ending = {1: "st", 2: "nd", 3: "rd"}.get(number % 10, "th")
+	return "%d%s" % [number, ending]
+
+
+static func results_text(rounds: Round, me: Fighter) -> String:
+	if rounds.results.is_empty():
+		return ""
+	var lines: PackedStringArray = ["You win!" if rounds.results[0].fighter == me else "%s wins" % rounds.results[0].title, ""]
+	for result in rounds.results:
+		var who: String = "You" if result.fighter == me else result.title
+		lines.append("%d.  %s   ·   %d eliminated" % [result.place, who, result.eliminations])
+	return "\n".join(lines)
+
+
 func _show_gun(arsenal: Arsenal) -> void:
+	_kits.text = "Health kits: %d%s" % [arsenal.medkits, "   (G)" if arsenal.medkits else ""]
+	var carried: PackedStringArray = []
+	for slot in arsenal.guns.size():
+		if arsenal.owns(slot) and slot != arsenal.current:
+			carried.append("%d  %s" % [slot + 1, arsenal.guns[slot].label])
+	_guns.text = "     ".join(carried)
 	_gun.text = "%d  %s" % [arsenal.current + 1, arsenal.gun().label]
 	_ammunition.text = "Reloading…" if arsenal.reload_left > 0.0 else "%d / %d" % [arsenal.loaded[arsenal.current], arsenal.spare[arsenal.current]]
 	_ammunition.modulate = RED if arsenal.loaded[arsenal.current] * 4 < arsenal.gun().magazine else Color.WHITE
 
 
 func _show_car(car: Car) -> void:
+	_guns.text = ""
 	_gun.text = "%s  %d%%" % [car.model.label, ceili(car.strength_share() * 100.0)]
 	_ammunition.text = "%d km/h" % roundi(absf(car.speed()) * 3.6)
 	_ammunition.modulate = RED if car.strength_share() < CarEffects.SMOKES_BELOW else Color.WHITE
@@ -161,9 +252,20 @@ func _on_eliminated(victim: Fighter, by: Fighter) -> void:
 		_play(ELIMINATED)
 	var whom := "you" if victim == _me else victim.title
 	var text := "%s eliminated %s" % [by.title, whom] if by else "%s is out" % victim.title
-	_feed.append({"text": text, "left": FEED_SECONDS})
+	_tell(text)
 
 
 func _play(sound: AudioStream) -> void:
 	_click.stream = sound
 	_click.play()
+
+
+func _on_round_changed() -> void:
+	if _rounds.phase == Round.Phase.PLAYING:
+		_play(STARTED)
+	elif _rounds.phase == Round.Phase.OVER and _rounds.place_of(_me) == 1:
+		_play(WON)
+
+
+func _tell(text: String) -> void:
+	_feed.append({"text": text, "left": FEED_SECONDS})
