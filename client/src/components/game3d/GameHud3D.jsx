@@ -245,7 +245,7 @@ export function GameHud3D({
       {/* Top Row: Objective, Compass + Timer, Mini-Map Radar */}
       <div className="flex flex-wrap items-start justify-between gap-1.5 sm:flex-nowrap sm:gap-4">
         {/* Top Left: Objective, Treasure Status & Match State */}
-        <div className="tactical-panel hud-lean-left max-w-[185px] border-l-2 border-l-[#FF9933] px-2 py-1.5 text-[10px] sm:max-w-xs sm:px-3.5 sm:py-2.5 sm:text-xs [@media(max-height:480px)]:max-w-[200px] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1.5">
+        <div className="tactical-panel max-w-[185px] border-l-2 border-l-[#FF9933] px-2 py-1.5 text-[10px] sm:max-w-xs sm:px-3.5 sm:py-2.5 sm:text-xs [@media(max-height:480px)]:max-w-[200px] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[10px] uppercase tracking-wider text-[#FF9933] sm:gap-2 sm:text-[11px]">
             <span className="flex items-center gap-1"><Target className="h-3 w-3 sm:h-3.5 sm:w-3.5" /> Bharat Ops</span>
             <span className={hud.treasure?.unlocked ? "text-[#4ADE80]" : "text-[#FBBF24]"}>
@@ -505,7 +505,7 @@ export function GameHud3D({
 
       {/* Bottom Row: Health & Shield (Left) | Weapon & Ammo (Right) */}
       <div className="flex items-end justify-between gap-2 sm:gap-4">
-        <div className="tactical-panel hud-lean-left w-36 space-y-1.5 p-2 sm:w-60 sm:space-y-2 sm:p-3 [@media(max-height:480px)]:w-36 [@media(max-height:480px)]:space-y-1 [@media(max-height:480px)]:p-1.5">
+        <div className="tactical-panel w-36 space-y-1.5 p-2 sm:w-60 sm:space-y-2 sm:p-3 [@media(max-height:480px)]:w-36 [@media(max-height:480px)]:space-y-1 [@media(max-height:480px)]:p-1.5">
           <div>
             <div className="mb-0.5 flex justify-between font-mono text-[10px] text-[#93C5FD] sm:mb-1 sm:text-[11px]">
               <span className="flex items-center gap-1"><Shield className="h-3 w-3" /> SHIELD</span>
@@ -526,7 +526,7 @@ export function GameHud3D({
           </div>
         </div>
 
-        <div className="tactical-panel ui-3d hud-lean-right w-52 p-2 text-right sm:w-auto sm:min-w-64 sm:p-3 [@media(max-height:480px)]:w-56 [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:p-1.5">
+        <div className="tactical-panel ui-3d w-52 p-2 text-right sm:w-auto sm:min-w-64 sm:p-3 [@media(max-height:480px)]:w-56 [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:p-1.5">
           <div className="flex items-center justify-end gap-1.5 sm:gap-2">
             <span className="border border-[#D99B26]/50 px-1 py-0.5 font-mono text-[8px] uppercase text-[#FBBF24] sm:px-1.5 sm:text-[9px]">
               {weapon.kind || "rifle"}

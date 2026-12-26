@@ -159,13 +159,12 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.24),
     0 9px 0 var(--edge),
     0 34px 70px rgba(0, 0, 0, 0.7);
-  animation: modalRise 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: modalFade 0.18s ease-out;
 }
 
-@keyframes modalRise {
+@keyframes modalFade {
   from {
     opacity: 0;
-    transform: perspective(1200px) rotateX(-10deg) translateY(26px) scale(0.96);
   }
 }
 
@@ -182,16 +181,6 @@
     background-color 0.15s,
     border-color 0.15s,
     color 0.15s;
-}
-
-.btn-3d:hover,
-.ui-3d button:not(.flat-btn):hover {
-  transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.32),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.26),
-    0 4px 0 var(--edge),
-    0 9px 14px rgba(0, 0, 0, 0.42);
 }
 
 .btn-3d:active,
@@ -214,6 +203,11 @@
     0 9px 16px rgba(0, 0, 0, 0.42);
 }
 
+/* Mode cards hold their place when clicked; only action buttons press in */
+.ui-3d button.mode-card:not(.flat-btn):active {
+  transform: none;
+}
+
 .card-3d.is-lit,
 .ui-3d button.is-lit:not(.flat-btn) {
   --edge: #8a5a06;
@@ -226,8 +220,7 @@
     inset 0 -1px 0 rgba(255, 255, 255, 0.12);
 }
 
-.ui-3d .well-3d button:not(.flat-btn),
-.ui-3d .well-3d button:not(.flat-btn):hover {
+.ui-3d .well-3d button:not(.flat-btn) {
   transform: none;
   box-shadow: none;
 }
@@ -264,40 +257,9 @@
   filter: drop-shadow(0 5px 0 #8a5a06) drop-shadow(0 8px 12px rgba(242, 169, 0, 0.35));
 }
 
-.skew-extrude:hover {
-  transform: translateY(-1px);
-}
-
 .skew-extrude:active {
   transform: translateY(4px);
   filter: drop-shadow(0 1px 0 #05080d);
-}
-
-@media (min-width: 1024px) {
-  .lean-3d {
-    transform: perspective(1100px) rotateY(calc(var(--lean-base) + var(--lean-x, 0) * 7deg)) rotateX(calc(var(--lean-y, 0) * -5deg));
-    transition: transform 0.18s ease-out;
-  }
-
-  .lean-3d-left {
-    --lean-base: 9deg;
-    transform-origin: left center;
-  }
-
-  .lean-3d-right {
-    --lean-base: -9deg;
-    transform-origin: right center;
-  }
-
-  .hud-lean-left {
-    transform: perspective(900px) rotateY(10deg);
-    transform-origin: left center;
-  }
-
-  .hud-lean-right {
-    transform: perspective(1100px) rotateY(-9deg);
-    transform-origin: right center;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useMemo, useRef, useState } from "react";
 import {
   Bell,
   Briefcase,
@@ -102,24 +102,6 @@ export function LobbyScreen() {
   } = useGame();
 
   const lobbyActionsRef = useRef(null);
-  const overlayRef = useRef(null);
-
-  // Panels lean toward the pointer like a physical console
-  useEffect(() => {
-    if (settings.reducedMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
-    const overlay = overlayRef.current;
-    const onPointerMove = (e) => {
-      overlay?.style.setProperty("--lean-x", (e.clientX / window.innerWidth - 0.5).toFixed(3));
-      overlay?.style.setProperty("--lean-y", (e.clientY / window.innerHeight - 0.5).toFixed(3));
-    };
-    window.addEventListener("pointermove", onPointerMove, { passive: true });
-    return () => {
-      window.removeEventListener("pointermove", onPointerMove);
-      overlay?.style.removeProperty("--lean-x");
-      overlay?.style.removeProperty("--lean-y");
-    };
-  }, [settings.reducedMotion]);
-
   const [touchRun, setTouchRun] = useState(false);
   const [touchCrouch, setTouchCrouch] = useState(false);
   const [showAlerts, setShowAlerts] = useState(false);
@@ -243,7 +225,7 @@ export function LobbyScreen() {
       )}
 
       {/* Main Lobby Overlay Matching Reference Architecture */}
-      <div ref={overlayRef} className="pointer-events-none relative z-10 flex min-h-dvh flex-col justify-between lg:h-full">
+      <div className="pointer-events-none relative z-10 flex min-h-dvh flex-col justify-between lg:h-full">
         {/* TOP NAVIGATION BAR */}
         <header className="pointer-events-auto relative z-30 flex items-center justify-between gap-2 bg-gradient-to-b from-[#0A0E16]/94 via-[#0D121B]/80 to-transparent px-3 py-2 sm:px-5">
           {/* Left Logo */}
@@ -486,7 +468,7 @@ export function LobbyScreen() {
           }`}
         >
           {/* LEFT COLUMN */}
-          <div className="ui-3d lean-3d lean-3d-left pointer-events-auto flex w-full flex-col gap-2.5 lg:w-[330px]">
+          <div className="ui-3d pointer-events-auto flex w-full flex-col gap-2.5 lg:w-[330px]">
             {/* Season / Level Strip */}
             <div className="lobby-glass flex items-center gap-3 px-3 py-1.5 text-[11px]">
               <div className="flex items-center gap-2 border-r border-white/15 pr-3">
@@ -586,7 +568,7 @@ export function LobbyScreen() {
                           playClick();
                           setSelectedMode(m.id);
                         }}
-                        className={`group relative flex h-[76px] flex-col justify-between overflow-hidden rounded-xs border bg-gradient-to-br p-2.5 text-left transition-all ${m.grad} ${
+                        className={`mode-card group relative flex h-[76px] flex-col justify-between overflow-hidden rounded-xs border bg-gradient-to-br p-2.5 text-left transition-all ${m.grad} ${
                           active
                             ? "is-lit border-[#F2A900]"
                             : "border-white/15 hover:border-[#F2A900]/65"
@@ -628,7 +610,7 @@ export function LobbyScreen() {
           </div>
 
           {/* RIGHT COLUMN (Loadout anchored at bottom-right; player details live in top navbar hamburger menu) */}
-          <div className="ui-3d lean-3d lean-3d-right pointer-events-auto flex w-full flex-col gap-2 lg:w-[280px]">
+          <div className="ui-3d pointer-events-auto flex w-full flex-col gap-2 lg:w-[280px]">
             {/* Loadout Card */}
             <div className="lobby-glass p-2.5">
               <div className="mb-2 flex items-center justify-between border-b border-white/10 pb-1">
