@@ -9,6 +9,17 @@ static func query() -> String:
 	return str(JavaScriptBridge.eval("location.search", true)) if OS.has_feature("web") else ""
 
 
+## The pass after "#", which browsers keep out of what they send to servers. The match
+## checks it, so here only its form matters.
+static func player_pass() -> String:
+	return read_pass(str(JavaScriptBridge.eval("location.hash", true))) if OS.has_feature("web") else ""
+
+
+static func read_pass(text: String) -> String:
+	var found := text.trim_prefix("#pass=")
+	return found if found != text and found.length() <= PlayerPass.LONGEST else ""
+
+
 ## { name, character, match }, only those that are there and make sense.
 static func read(text: String) -> Dictionary:
 	var wishes := {}

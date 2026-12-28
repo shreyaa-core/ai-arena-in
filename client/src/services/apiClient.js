@@ -4,7 +4,30 @@ function readCookie(name) {
   return match ? decodeURIComponent(match[1]) : "";
 }
 
-export async function apiRequest(path, { method = "GET", body, token } = {}) {
+let renewing = null;
+
+/** A login lasts 15 minutes and is renewed with a cookie that lasts longer. */
+function renewLogin() {
+  renewing ??= apiRequest("/api/auth/refresh", { method: "POST" })
+    .then(() => true, () => false)
+    .finally(() => {
+      renewing = null;
+    });
+  return renewing;
+}
+
+export async function apiRequest(path, options = {}) {
+  try {
+    return await send(path, options);
+  } catch (err) {
+    const canRenew = err.status === 401 && !options.token && readCookie("ai_arena_csrf");
+    const signsIn = /^\/api\/auth\/(login|register|refresh|logout)$/.test(path);
+    if (!canRenew || signsIn || !(await renewLogin())) throw err;
+    return send(path, options);
+  }
+}
+
+async function send(path, { method = "GET", body, token } = {}) {
   const headers = { "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
   if (method !== "GET") {
@@ -49,6 +72,7 @@ export const api = {
   equipmentCatalog: () => apiRequest("/api/game/equipment"),
   saveLoadout: (payload) => apiRequest("/api/game/loadout", { method: "POST", body: payload }),
   completeMatch: (payload) => apiRequest("/api/game/matches/complete", { method: "POST", body: payload }),
+  cityPass: () => apiRequest("/api/city/pass", { method: "POST" }),
   buyItem: (payload) => apiRequest("/api/game/shop/buy", { method: "POST", body: payload }),
   claimDaily: () => apiRequest("/api/game/daily-bonus", { method: "POST" }),
   leaderboard: () => apiRequest("/api/game/leaderboard"),

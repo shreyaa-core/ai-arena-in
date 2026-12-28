@@ -6,6 +6,7 @@ import {
   recordMissionAttempt,
   unlockSkillNode,
 } from "../services/progression/progressionService.js";
+import { matchRewards } from "../services/rewards/matchRewards.js";
 import { claimDailyReward, purchaseShopItem } from "../services/rewards/rewardService.js";
 import { assessmentSubmitSchema, attemptSchema, shopPurchaseSchema } from "../validators/schemas.js";
 
@@ -165,9 +166,7 @@ export async function completeMatch(req, res, next) {
       return res.status(400).json({ error: "Invalid match summary payload" });
     }
     const m = parsed.data;
-    const xpAwarded = Math.min(350, m.kills * 18 + m.tasksUnlocked * 15 + (m.won ? 80 : 25));
-    const creditsAwarded = Math.min(200, m.kills * 10 + m.tasksUnlocked * 10 + (m.won ? 45 : 10));
-    const gameplayScore = Math.min(100, m.kills * 12 + m.tasksUnlocked * 8 + (m.won ? 30 : 10));
+    const { xpAwarded, creditsAwarded, gameplayScore } = matchRewards(m);
 
     const matchRecord = await withTransaction(async (client) => {
       const { rows } = await client.query(

@@ -31,6 +31,7 @@ func _ready() -> void:
 	if wishes.has("name") or wishes.has("match"):
 		Settings.set_match(wishes.get("name", Settings.player_name), wishes.get("match", Settings.match_address))
 	if wishes.has("match"):
+		Settings.set_pass(Website.player_pass(), wishes["match"])
 		_open_3d.call_deferred(_online, "res://net/online_match.tscn")
 	for id: Settings.Quality in Settings.PRESETS:
 		_quality.add_item(Settings.PRESETS[id].label, id)

@@ -3,7 +3,7 @@ extends RefCounted
 ## The messages between the game and the match server, as bytes. Both sides use this
 ## file, so a change here needs a higher VERSION; older games are then turned away.
 
-const VERSION := 2
+const VERSION := 3
 const PORT := 4190
 const TICKS := 60 # Physics steps per second, on both sides
 const TICKS_PER_SNAPSHOT := 3
@@ -137,12 +137,13 @@ static func program(more: PackedStringArray) -> PackedStringArray:
 
 
 ## `ticket` comes from a matchmaker; a match without one lets everybody in.
-static func hello(title: String, person: String, ticket := "") -> PackedByteArray:
+static func hello(title: String, person: String, ticket := "", player_pass := "") -> PackedByteArray:
 	var out := begin(ToServer.HELLO)
 	out.put_u16(VERSION)
 	out.put_utf8_string(title.strip_edges().left(NAME_LENGTH))
 	out.put_utf8_string(person)
 	out.put_utf8_string(ticket)
+	out.put_utf8_string(player_pass)
 	return out.data_array
 
 

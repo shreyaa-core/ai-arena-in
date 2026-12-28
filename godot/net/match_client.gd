@@ -57,6 +57,7 @@ var _line: WebSocketMultiplayerPeer
 var _address := ""
 var _title := ""
 var _ticket := ""
+var _pass := ""
 var _trying := 0.0
 var _next_try := 0.0
 var _over := false
@@ -80,9 +81,11 @@ var _outgoing: Array[Array] = []
 
 ## `where` is like "192.168.1.20", "192.168.1.20:4190" or "wss://example.org/match". A match
 ## or a matchmaker may answer there; a matchmaker sends this on to a match.
-func join(where: String, title: String) -> void:
+## `player_pass` from the website proves who this is; without one, one is a guest.
+func join(where: String, title: String, player_pass := "") -> void:
 	_address = full_address(where)
 	_title = title
+	_pass = player_pass
 	me.decides = false
 	skirmish.decides = false
 	garage.decides = false
@@ -139,7 +142,7 @@ func _connect() -> void:
 	_line.peer_connected.connect(func(_peer: int) -> void:
 		if not OS.has_feature("web"): # Browsers do this by themselves
 			_line.get_peer(1).set_no_delay(true)
-		_send(Wire.hello(_title, me.character.person, _ticket)))
+		_send(Wire.hello(_title, me.character.person, _ticket, _pass)))
 	if _line.create_client(_address) != OK:
 		_end("%s is not an address" % _address)
 

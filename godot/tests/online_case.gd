@@ -57,7 +57,7 @@ func _open(port: int, with_car := false, opponents := 0, rounds := false) -> voi
 
 
 ## `said` collects what a matchmaker says meanwhile.
-func _join(title: String, delay := 0.0, version := 0, said: Variant = null) -> Game:
+func _join(title: String, delay := 0.0, version := 0, said: Variant = null, player_pass := "") -> Game:
 	var game := Game.new()
 	var world := _new_world()
 	game.me = load("res://match/fighter.tscn").instantiate()
@@ -95,7 +95,7 @@ func _join(title: String, delay := 0.0, version := 0, said: Variant = null) -> G
 			game.client._send(out.data_array))
 		game.client.set_physics_process(true)
 	else:
-		game.client.join("%s:%d" % [HERE, _port], title)
+		game.client.join("%s:%d" % [HERE, _port], title, player_pass)
 	for i in 300:
 		if game.client.is_in or game.why_ended or (said and i > 60):
 			break

@@ -4,7 +4,8 @@ extends MatchServer
 ##   AIArena.exe --headless -- --server
 ## After `--`: `--port=<number>`, `--address=<network card, or * for all>`,
 ## `--opponents=<practice opponents>`, `--quit-when-empty`, `--endless` for a fight
-## without rounds. A matchmaker adds `--report-to=<its port>`.
+## without rounds. With the environment variable CITY_GAME_SECRET it knows people by their
+## account and sends results to CITY_GAME_WEBSITE. A matchmaker adds `--report-to=<its port>`.
 
 const EMPTY_SECONDS := 60.0
 
@@ -40,6 +41,14 @@ func _ready() -> void:
 		printerr("Cannot open port %d: %s. Is a match already running?" % [port, error_string(error)])
 		get_tree().quit(1)
 		return
+	pass_secret = OS.get_environment(PlayerPass.SECRET_NAME)
+	if pass_secret and plays_rounds:
+		post = ResultPost.new()
+		post.secret = pass_secret
+		if OS.has_environment(ResultPost.WEBSITE_NAME):
+			post.website = OS.get_environment(ResultPost.WEBSITE_NAME)
+		post.told.connect(told.emit)
+		add_child(post)
 	told.emit("Match open on port %d" % port)
 	if matchmaker:
 		secret = OS.get_environment(Ticket.SECRET_NAME)
@@ -57,7 +66,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_empty_for = 0.0 if person_count() else _empty_for + delta
-	if _quits_when_empty and _empty_for > EMPTY_SECONDS:
+	if _quits_when_empty and _empty_for > EMPTY_SECONDS and not (post and post.is_busy()):
 		told.emit("Nobody is here any more")
 		close()
 		get_tree().quit()

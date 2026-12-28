@@ -39,6 +39,9 @@ var player_name := ""
 ## Where the last match was, as typed.
 var match_address := ""
 
+var _pass := "" # Never saved
+var _pass_address := ""
+
 var _path := DEFAULT_PATH
 
 
@@ -86,6 +89,17 @@ func set_character(value: String) -> void:
 func set_look_speed(value: float) -> void:
 	look_speed = clampf(value, SLOWEST_LOOK, FASTEST_LOOK)
 	_save()
+
+
+## The proof of who this is goes only to the match the website named, not to any address
+## someone types.
+func set_pass(player_pass: String, address: String) -> void:
+	_pass = player_pass
+	_pass_address = address
+
+
+func pass_for(address: String) -> String:
+	return _pass if address == _pass_address else ""
 
 
 func set_match(title: String, address: String) -> void:

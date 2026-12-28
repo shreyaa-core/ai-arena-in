@@ -25,6 +25,7 @@ var began := 0.0 ## When this phase began
 var until := 0.0 ## When it ends, or 0 when that is not known
 var zone: Zone
 ## { fighter: Fighter or null, title: String, place: int, eliminations: int }, best first.
+## Where the match is decided also { account: String, seconds: float in the round }.
 ## During a round only those who are out.
 var results: Array[Dictionary] = []
 
@@ -215,4 +216,5 @@ func _on_eliminated(victim: Fighter, _by: Fighter) -> void:
 
 
 func _note(fighter: Fighter, place: int) -> void:
-	results.push_front({"fighter": fighter, "title": fighter.title, "place": place, "eliminations": skirmish.eliminations[fighter]})
+	results.push_front({"fighter": fighter, "title": fighter.title, "place": place, "eliminations": skirmish.eliminations[fighter],
+		"account": fighter.account, "seconds": now - began})

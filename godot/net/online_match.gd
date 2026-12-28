@@ -53,7 +53,7 @@ func _ready() -> void:
 		elif argument.begins_with("--lag="):
 			client.extra_delay = argument.trim_prefix("--lag=").to_float() / 1000.0
 	_notice.text = "Joining the match at %s…" % MatchClient.full_address(address)
-	client.join(address, Settings.player_name)
+	client.join(address, Settings.player_name, Settings.pass_for(address))
 
 
 func _exit_tree() -> void:

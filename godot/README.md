@@ -214,9 +214,15 @@ This replaces the Colyseus plan in `docs/GAME_ARCHITECTURE.md` for this game onl
 
 ## On the website
 
-The lobby button "Kolkata Battle" opens the browser build at `/city-game/`, which `client/vite.config.js` serves from `build/web` and copies into the finished site. The page hands over name, character and matchmaker in the address (`client/src/utils/cityGame.js`); `ui/website.gd` checks them. Export the browser build first, and run a matchmaker: on http pages it is expected on port 4190 of the same computer.
+The lobby button "Kolkata Battle" opens the browser build at `/city-game/`, which `client/vite.config.js` serves from `build/web` and copies into the finished site. The page hands over name, character and matchmaker in the address (`client/src/utils/cityGame.js`); `ui/website.gd` checks them. Export both builds first, then run `npm run matchmaker` in the main folder: on http pages it is expected on port 4190 of the same computer. It reads `.env` and only lets this computer in; add `-- --address=*` for others.
 
-A hosted site needs `VITE_MATCHMAKER_URL` (a `wss://` address) and, if the build is kept elsewhere, `VITE_CITY_GAME_URL`. The build is not in git. Still to do: a hosted server with a certificate, and sign-in checked by the match.
+A hosted site needs `VITE_MATCHMAKER_URL` (a `wss://` address) and, if the build is kept elsewhere, `VITE_CITY_GAME_URL`. The build is not in git. Still to do: a hosted server with a certificate.
+
+**Sign-in.** A signed-in player gets a pass from the website (`POST /api/city/pass`), valid for 12 hours, which the page hands to the game after `#` in the address. The match checks its signature (`net/player_pass.gd`) and uses the name in it. Anyone without a pass plays as "Name (guest)". One account plays once in a match.
+
+**Results.** After each round the match server, never the player's browser, sends the results to `POST /api/city/results` (`net/result_post.gd`), signed. The website gives XP and coins by the same rules as its other matches and counts each round once. If the website is down, the match tries again for about two minutes, then the results are lost.
+
+Both need the same long random `CITY_GAME_SECRET` for the website's server and the matchmaker; `CITY_GAME_WEBSITE` is where the server answers. Without a secret everyone is a guest and nothing is saved. Whoever knows the secret can write any result, so keep it out of git.
 
 ## Matchmaking
 

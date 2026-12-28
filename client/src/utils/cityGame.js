@@ -14,10 +14,12 @@ export function matchmakerUrl(location, configured = import.meta.env?.VITE_MATCH
 const CHARACTERS = { "male-operator": "vikram", "female-sentinel": "ananya" };
 
 /** Address that opens the game as this player, straight in a match if there is a matchmaker. */
-export function cityGameSrc({ base = CITY_GAME_URL, name, character, match }) {
+export function cityGameSrc({ base = CITY_GAME_URL, name, character, match, pass }) {
   const wishes = new URLSearchParams();
   if (name) wishes.set("name", name);
   if (character) wishes.set("character", CHARACTERS[character] || character);
   if (match) wishes.set("match", match);
-  return `${base.replace(/\/?$/, "/")}index.html?${wishes}`;
+  // After "#", as browsers do not send that part to any server
+  const proof = match && pass ? `#pass=${pass}` : "";
+  return `${base.replace(/\/?$/, "/")}index.html?${wishes}${proof}`;
 }

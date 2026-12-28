@@ -25,6 +25,7 @@ export const env = {
   geminiApiKey: process.env.GEMINI_API_KEY || "",
   geminiModel: process.env.GEMINI_MODEL || "gemini-2.0-flash",
   aiDailyQuotaPerUser: Number(process.env.AI_DAILY_QUOTA_PER_USER || 60),
+  cityGameSecret: process.env.CITY_GAME_SECRET || "",
   multiplayerEnabled: process.env.MULTIPLAYER_ENABLED !== "false",
 };
 

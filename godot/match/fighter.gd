@@ -32,6 +32,8 @@ const MASK := 7
 ## The camera of whoever plays this fighter on this computer, if anyone.
 var rig: CameraRig
 var title := ""
+## Who this is on the website, or empty for guests and practice opponents. Only the match server knows.
+var account := ""
 var arsenal := Arsenal.new(GUNS)
 ## The car this fighter drives, or null.
 var car: Car

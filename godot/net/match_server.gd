@@ -41,6 +41,10 @@ class Person:
 @export var plays_rounds := false
 ## Lets in only those with a ticket signed with this, if set.
 var secret := ""
+## Knows people with a pass signed with this; the others are marked as guests.
+var pass_secret := ""
+## Where the results of rounds go, if anywhere.
+var post: ResultPost
 
 var tick := 0
 var skirmish := Skirmish.new()
@@ -196,13 +200,21 @@ func _welcome(person: Person, from: StreamPeerBuffer) -> void:
 		return
 	var title := _clean(Wire.read_text(from))
 	var who := Wire.read_text(from)
-	if secret and not Ticket.is_good(Wire.read_text(from, 128), secret, _port, _used_tickets):
+	var ticket := Wire.read_text(from, 128)
+	var known := PlayerPass.read(Wire.read_text(from, PlayerPass.LONGEST), pass_secret)
+	if secret and not Ticket.is_good(ticket, secret, _port, _used_tickets):
 		_refuse(person, "This match needs a ticket from its matchmaker")
 		return
+	if known:
+		title = _clean(known.name)
+		_hang_up_on(known.id) # Whoever lost the connection and comes back
+	elif pass_secret:
+		title += " (guest)"
 	if fighters.size() >= Wire.MAX_FIGHTERS:
 		_remove_opponent()
 	person.id = _free_id()
 	person.fighter = _add_fighter(person.id, title, who)
+	person.fighter.account = known.get("id", "")
 	if plays_rounds:
 		rounds.admit(person.fighter)
 	person.quiet = 0
@@ -226,6 +238,15 @@ func _welcome(person: Person, from: StreamPeerBuffer) -> void:
 		_send(person, _state_of_round())
 		_send(person, _everything_lying_about())
 	told.emit("%s joined, %d in the match" % [title, person_count()])
+
+
+## One account plays once in a match.
+func _hang_up_on(account: String) -> void:
+	for person: Person in people.values():
+		if person.fighter and person.fighter.account == account:
+			var peer := person.peer
+			_on_disconnected(peer)
+			_line.disconnect_peer(peer)
 
 
 func _refuse(person: Person, why: String) -> void:
@@ -418,6 +439,8 @@ func _on_round_changed() -> void:
 			told.emit("A round starts: %d people, %d practice opponents" % [person_count(), _minds.size()])
 		Round.Phase.OVER:
 			told.emit("%s wins after %d s" % [rounds.results[0].title if rounds.results else "Nobody", rounds.began - _round_began])
+			if post:
+				post.send(rounds.results, rounds.began - _round_began)
 	_round_began = rounds.began
 
 

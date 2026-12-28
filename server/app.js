@@ -8,6 +8,7 @@ import { errorHandler, securityMiddleware } from "./middleware/security.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
+import cityRoutes from "./routes/cityRoutes.js";
 import challengeRoutes from "./routes/challengeRoutes.js";
 import gameRoutes from "./routes/gameRoutes.js";
 import passportRoutes from "./routes/passportRoutes.js";
@@ -18,7 +19,15 @@ export function createApp() {
 
   app.set("trust proxy", 1);
   app.use(securityMiddleware());
-  app.use(express.json({ limit: "2mb" }));
+  app.use(
+    express.json({
+      limit: "2mb",
+      verify: (req, _res, body) => {
+        // Match results are signed as they were sent
+        if (req.originalUrl.startsWith("/api/city/")) req.rawBody = body;
+      },
+    }),
+  );
   app.use(cookieParser());
   app.use("/api", apiLimiter, csrfProtection);
 
@@ -38,6 +47,7 @@ export function createApp() {
   app.use("/api/auth", authRoutes);
   app.use("/api/game", gameRoutes);
   app.use("/api/challenges", challengeRoutes);
+  app.use("/api/city", cityRoutes);
   app.use("/api/ai", aiRoutes);
   app.use("/api/passport", passportRoutes);
   app.use("/api/admin", adminRoutes);
