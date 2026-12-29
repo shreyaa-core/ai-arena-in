@@ -5,6 +5,11 @@ import * as THREE from "three";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { HAIR_STYLES, HOSTILE_MODEL_URL, archetypeById, weaponById } from "../data/armory.js";
 import { ShooterAssetProp, weaponGlbForKind, weaponGripForKind } from "./ShooterLibAssets.jsx";
+import {
+  applyCharSpaceBoneRotation,
+  solveFootPlacementIK,
+  solveTwoBoneIK,
+} from "./ik/characterIK.js";
 
 const OUTFIT_PARTS = {
   original: ["Outfit_original", "Skin_original"],
@@ -68,22 +73,10 @@ const ARKIT_EXPRESSIONS = {
 const _axisX = new THREE.Vector3(1, 0, 0);
 const _axisY = new THREE.Vector3(0, 1, 0);
 const _axisZ = new THREE.Vector3(0, 0, 1);
-const _vWorldAxis = new THREE.Vector3();
 const _qGroupWorld = new THREE.Quaternion();
-const _qGroupWorldInv = new THREE.Quaternion();
-const _qParentWorld = new THREE.Quaternion();
-const _qBoneWorld = new THREE.Quaternion();
-const _qDelta = new THREE.Quaternion();
-const _qWorldDelta = new THREE.Quaternion();
 const _ikS = new THREE.Vector3();
 const _ikE = new THREE.Vector3();
 const _ikH = new THREE.Vector3();
-const _ikDir = new THREE.Vector3();
-const _ikPole = new THREE.Vector3();
-const _ikPerp = new THREE.Vector3();
-const _ikTargetE = new THREE.Vector3();
-const _ikCurDir = new THREE.Vector3();
-const _ikDesDir = new THREE.Vector3();
 const _ikTargetR = new THREE.Vector3();
 const _ikTargetL = new THREE.Vector3();
 const _ikPoleR = new THREE.Vector3();
@@ -92,115 +85,13 @@ const _ikSr = new THREE.Vector3();
 const _ikSl = new THREE.Vector3();
 const _ikBarrelTarget = new THREE.Vector3();
 const _mLook = new THREE.Matrix4();
-const _qIdentity = new THREE.Quaternion();
+const _qDelta = new THREE.Quaternion();
 const _qTmp = new THREE.Quaternion();
 const _vPackPos = new THREE.Vector3();
 const _tintColor = new THREE.Color();
 
 function meshLabel(o) {
   return o.name && !/^mesh_\d|_\d+$/.test(o.name) ? o.name : o.parent?.name ?? o.name;
-}
-
-/**
- * Applies a rotation delta specified in the character group's canonical coordinate frame
- * (+Z forward, +Y up, +X left) onto any nested skeletal bone regardless of rest axes.
- */
-function applyCharSpaceBoneRotation(bone, groupObj, localAxis, angleRad) {
-  if (!bone || !bone.parent || !groupObj || Math.abs(angleRad) < 0.001) return;
-  groupObj.getWorldQuaternion(_qGroupWorld);
-  _vWorldAxis.copy(localAxis).normalize().applyQuaternion(_qGroupWorld);
-  _qDelta.setFromAxisAngle(_vWorldAxis, angleRad);
-  bone.parent.getWorldQuaternion(_qParentWorld);
-  bone.getWorldQuaternion(_qBoneWorld);
-  _qBoneWorld.premultiply(_qDelta);
-  bone.quaternion.copy(_qParentWorld.invert().multiply(_qBoneWorld));
-  bone.updateMatrix();
-  bone.updateWorldMatrix(false, false);
-}
-
-/**
- * Aims a bone so its child-offset segment points along `desiredCharDir` in `groupObj` local space.
- */
-function alignBoneTowardCharDir(bone, childBone, groupObj, desiredCharDir, weight = 1) {
-  if (!bone || !childBone || !bone.parent || !groupObj || weight <= 0.01) return;
-  bone.getWorldPosition(_ikS);
-  childBone.getWorldPosition(_ikE);
-  groupObj.worldToLocal(_ikS);
-  groupObj.worldToLocal(_ikE);
-
-  _ikCurDir.subVectors(_ikE, _ikS);
-  if (_ikCurDir.lengthSq() < 1e-6) return;
-  _ikCurDir.normalize();
-
-  _ikDesDir.copy(desiredCharDir);
-  if (_ikDesDir.lengthSq() < 1e-6) return;
-  _ikDesDir.normalize();
-
-  _qDelta.setFromUnitVectors(_ikCurDir, _ikDesDir);
-  if (weight < 0.999) {
-    _qDelta.slerp(_qIdentity, 1 - weight);
-  }
-
-  groupObj.getWorldQuaternion(_qGroupWorld);
-  _qGroupWorldInv.copy(_qGroupWorld).invert();
-  _qWorldDelta.copy(_qGroupWorld).multiply(_qDelta).multiply(_qGroupWorldInv);
-
-  bone.parent.getWorldQuaternion(_qParentWorld);
-  bone.getWorldQuaternion(_qBoneWorld);
-  _qBoneWorld.premultiply(_qWorldDelta);
-  bone.quaternion.copy(_qParentWorld.invert().multiply(_qBoneWorld));
-  bone.updateMatrix();
-  bone.updateWorldMatrix(false, false);
-  childBone.updateMatrix();
-  childBone.updateWorldMatrix(false, false);
-}
-
-/**
- * Analytical 2-Bone Arm IK in character local space (+Z forward, +Y up, +X left).
- * Guarantees natural elbow tuck along `poleCharDir` and hand placement at `targetCharPos`.
- */
-function solveTwoBoneArmIK(upperBone, foreBone, handBone, groupObj, targetCharPos, poleCharDir, weight = 1) {
-  if (!upperBone || !foreBone || !handBone || !groupObj || weight <= 0.01) return;
-
-  upperBone.getWorldPosition(_ikS);
-  foreBone.getWorldPosition(_ikE);
-  handBone.getWorldPosition(_ikH);
-  groupObj.worldToLocal(_ikS);
-  groupObj.worldToLocal(_ikE);
-  groupObj.worldToLocal(_ikH);
-
-  const l1 = Math.max(0.12, _ikE.distanceTo(_ikS));
-  const l2 = Math.max(0.12, _ikH.distanceTo(_ikE));
-
-  _ikDir.subVectors(targetCharPos, _ikS);
-  const rawDist = _ikDir.length();
-  const maxReach = (l1 + l2) * 0.97;
-  const dist = THREE.MathUtils.clamp(rawDist, 0.08, maxReach);
-  if (rawDist < 1e-5) _ikDir.set(0, 0, 1);
-  else _ikDir.divideScalar(rawDist);
-
-  const cosAlpha = THREE.MathUtils.clamp((l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist), -1, 1);
-  const sinAlpha = Math.sqrt(Math.max(0, 1 - cosAlpha * cosAlpha));
-
-  _ikPole.copy(poleCharDir).normalize();
-  _ikPerp.copy(_ikPole).addScaledVector(_ikDir, -_ikPole.dot(_ikDir));
-  if (_ikPerp.lengthSq() < 1e-5) {
-    _ikPerp.set(0, -1, 0).addScaledVector(_ikDir, _ikDir.y);
-  }
-  _ikPerp.normalize();
-
-  _ikTargetE
-    .copy(_ikS)
-    .addScaledVector(_ikDir, l1 * cosAlpha)
-    .addScaledVector(_ikPerp, l1 * sinAlpha);
-
-  _ikDesDir.subVectors(_ikTargetE, _ikS);
-  alignBoneTowardCharDir(upperBone, foreBone, groupObj, _ikDesDir, weight);
-
-  foreBone.getWorldPosition(_ikE);
-  groupObj.worldToLocal(_ikE);
-  _ikDesDir.subVectors(targetCharPos, _ikE);
-  alignBoneTowardCharDir(foreBone, handBone, groupObj, _ikDesDir, weight);
 }
 
 /**
@@ -283,6 +174,7 @@ const CharacterModelInner = memo(function CharacterModelInner({
   isHostile = false,
   isAiming = false,
   isShooting = false,
+  sampleGroundY = null,
   scale = 1,
 }) {
   const groupRef = useRef(null);
@@ -918,13 +810,32 @@ const CharacterModelInner = memo(function CharacterModelInner({
         _ikPoleL.set(0.42, -0.82, -0.38);
 
         const ikStrength = Math.max(0, 1 - pw.hit);
-        solveTwoBoneArmIK(rightArmBone, rightForeArmBone, rightHandBone, groupRef.current, _ikTargetR, _ikPoleR, ikStrength);
-        solveTwoBoneArmIK(leftArmBone, leftForeArmBone, leftHandBone, groupRef.current, _ikTargetL, _ikPoleL, ikStrength);
+        solveTwoBoneIK(rightArmBone, rightForeArmBone, rightHandBone, groupRef.current, _ikTargetR, _ikPoleR, ikStrength);
+        solveTwoBoneIK(leftArmBone, leftForeArmBone, leftHandBone, groupRef.current, _ikTargetL, _ikPoleL, ikStrength);
 
         const curlAmt = isLongGun ? 0.62 : 0.42;
         _qDelta.setFromAxisAngle(_axisX, curlAmt);
         for (const { bone: fb, restQuat } of fingerCurlBones) {
           fb.quaternion.copy(restQuat).multiply(_qDelta);
+        }
+      }
+
+      // Ground-placement 2-bone leg IK for uneven terrain & slopes
+      if (typeof sampleGroundY === "function" && animState !== "jump" && animState !== "sit") {
+        const footWeight = Math.max(0.35, 1.0 - pw.sprint * 0.55);
+        const pelvisDrop = solveFootPlacementIK({
+          groupObj: groupRef.current,
+          leftUpLegBone,
+          leftLegBone,
+          leftFootBone,
+          rightUpLegBone,
+          rightLegBone,
+          rightFootBone,
+          sampleGroundY,
+          weight: footWeight,
+        });
+        if (rootVisualRef.current && pelvisDrop < 0) {
+          rootVisualRef.current.position.y += pelvisDrop;
         }
       }
     }

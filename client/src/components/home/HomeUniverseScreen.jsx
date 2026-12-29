@@ -33,10 +33,11 @@ import { useGame } from "../../context/GameContext.jsx";
 import { CharacterModel } from "../../game3d/CharacterModel.jsx";
 import { BuildBlockMesh, HouseModel3D } from "../../game3d/HouseModel3D.jsx";
 import {
+  getAsphaltTexture,
   getConcretePanelTexture,
   getGrassMeadowTexture,
+  getStoneMasonryTexture,
   getTerrainBumpTexture,
-  getWaterTexture,
 } from "../../game3d/textures3d.js";
 import { RealisticSky, resolveTimeOfDay } from "../../game3d/RealisticSky.jsx";
 import { buildGrassClumpGeometry } from "../../game3d/GrassClump.js";
@@ -44,6 +45,22 @@ import { ShooterAssetProp } from "../../game3d/ShooterLibAssets.jsx";
 import { LushTrees } from "../../game3d/LushTrees.jsx";
 import { RippleWater, StudioReflections } from "../../game3d/Signage3D.jsx";
 import { Item3D, Item3DStage } from "../game3d/Item3D.jsx";
+import {
+  buildPerlinTerrainGeometry,
+  sampleHomeTerrainHeight,
+  sampleTerrainNormal,
+} from "../../game3d/procedural/noise.js";
+import { createSeededRng, poissonDiskScatter } from "../../game3d/procedural/poissonScatter.js";
+import {
+  buildSplineRoadGeometry,
+  distanceToSplineRoad,
+} from "../../game3d/procedural/splineRoad.js";
+import {
+  buildTerrainSplatTexture,
+  createSplatTerrainMaterial,
+} from "../../game3d/shaders/splatTerrainMaterial.js";
+import { applyWindShader, stepWindTime } from "../../game3d/shaders/windShader.js";
+import { ChunkStreamer } from "../../game3d/streaming/chunkStreamer.js";
 
 const _camFwd = new THREE.Vector3();
 const _camRight = new THREE.Vector3();
@@ -57,12 +74,13 @@ function lerpAngle(current, target, alpha) {
 /**
  * Player avatar that walks, runs, jumps, and crouches freely inside the Home Universe.
  */
-function HomePlayerAvatar({ loadout, orbitRef, keysRef }) {
+function HomePlayerAvatar({ loadout, orbitRef, keysRef, focusRef }) {
   const { camera } = useThree();
   const groupRef = useRef(null);
   const outfit = outfitById(loadout.outfitId);
   const stateRef = useRef({
     x: 0,
+    y: sampleHomeTerrainHeight(0, 6.8),
     z: 6.8,
     rotY: Math.PI,
     vx: 0,
@@ -134,15 +152,22 @@ function HomePlayerAvatar({ loadout, orbitRef, keysRef }) {
       syncAnim(isJumping ? "jump" : isCrouching ? "crouch" : "idle");
     }
 
-    s.x = THREE.MathUtils.clamp(s.x + s.vx * dt, -19, 19);
-    s.z = THREE.MathUtils.clamp(s.z + s.vz * dt, -19, 19);
+    s.x = THREE.MathUtils.clamp(s.x + s.vx * dt, -26, 26);
+    s.z = THREE.MathUtils.clamp(s.z + s.vz * dt, -26, 26);
+    const groundY = sampleHomeTerrainHeight(s.x, s.z);
+    s.y = THREE.MathUtils.lerp(s.y, groundY + jumpY, 1 - Math.exp(-16 * dt));
+
+    if (focusRef?.current) {
+      focusRef.current.x = s.x;
+      focusRef.current.z = s.z;
+    }
 
     if (groupRef.current) {
-      groupRef.current.position.set(s.x, jumpY, s.z);
+      groupRef.current.position.set(s.x, s.y, s.z);
       groupRef.current.rotation.y = s.rotY;
     }
     if (orbitRef.current) {
-      orbitRef.current.target.lerp(_camFwd.set(s.x, 1.05 + jumpY * 0.3, s.z), 1 - Math.exp(-6.5 * dt));
+      orbitRef.current.target.lerp(_camFwd.set(s.x, s.y + 1.05, s.z), 1 - Math.exp(-6.5 * dt));
       orbitRef.current.update();
     }
   });
@@ -161,6 +186,7 @@ function HomePlayerAvatar({ loadout, orbitRef, keysRef }) {
         accentHex={outfit.accentHex}
         weaponId={null}
         scopeId={null}
+        sampleGroundY={sampleHomeTerrainHeight}
       />
     </group>
   );
@@ -210,46 +236,16 @@ function PlotCurb({ bumpTex }) {
   );
 }
 
-// Keep upward normals on both faces; three flips them on back faces, which turns half the blades black
-const GRASS_NORMALS = THREE.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing ? 1.0 : - 1.0", "1.0");
-function lightBothFaces(shader) {
-  shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", GRASS_NORMALS);
-}
-
-/** Instanced 3D grass over the walkable meadow, kept clear of plot, path and pond. */
-function MeadowGrass() {
+/** Single streamed instanced grass chunk with GPU wind sway. */
+function GrassChunkMesh({ geo, mat, tufts }) {
   const meshRef = useRef(null);
-  const geo = useMemo(() => {
-    const g = buildGrassClumpGeometry();
-    // Upward normals light the blades like the lawn beneath them
-    const n = g.attributes.normal;
-    for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
-    return g;
-  }, []);
-  const tufts = useMemo(() => {
-    const rand = (n) => {
-      const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
-      return s - Math.floor(s);
-    };
-    const palette = ["#567A30", "#668C3A", "#749A45", "#4C6E2B", "#7FA64E"].map((c) => new THREE.Color(c));
-    const out = [];
-    for (let i = 0; i < 11000; i++) {
-      const x = (rand(i * 3 + 1) - 0.5) * 48;
-      const z = (rand(i * 3 + 2) - 0.5) * 48;
-      if (Math.abs(x) < PLOT_EDGE + 0.2 && Math.abs(z) < PLOT_EDGE + 0.2) continue;
-      if (Math.abs(x) < 0.95 && z > 0 && z < 12.5) continue;
-      if (Math.hypot(x - POND.x, z - POND.z) < POND.r) continue;
-      out.push({ x, z, s: 0.6 + rand(i * 7) * 0.7, h: 0.45 + rand(i * 5) * 0.75, r: rand(i * 11) * Math.PI * 2, c: palette[i % palette.length] });
-    }
-    return out;
-  }, []);
 
   useEffect(() => {
     const mesh = meshRef.current;
-    if (!mesh) return;
+    if (!mesh || !tufts.length) return;
     const dummy = new THREE.Object3D();
     tufts.forEach((t, i) => {
-      dummy.position.set(t.x, -0.02, t.z);
+      dummy.position.set(t.x, t.y, t.z);
       dummy.rotation.set(0, t.r, 0);
       dummy.scale.set(t.s, t.h, t.s);
       dummy.updateMatrix();
@@ -261,69 +257,222 @@ function MeadowGrass() {
     mesh.computeBoundingSphere();
   }, [tufts]);
 
+  return <instancedMesh ref={meshRef} args={[geo, mat, tufts.length]} receiveShadow />;
+}
+
+/**
+ * Poisson-disc scattered 3D meadow grass partitioned into 18 m spatial chunks
+ * streamed dynamically around the player with GPU wind sway.
+ */
+function MeadowGrass({ roadSamples, focusRef }) {
+  const geo = useMemo(() => {
+    const g = buildGrassClumpGeometry();
+    const n = g.attributes.normal;
+    for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
+    return g;
+  }, []);
+
+  const mat = useMemo(() => {
+    const m = new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide });
+    return applyWindShader(m, {
+      mode: "grass",
+      amplitude: 0.055,
+      frequency: 1.7,
+      heightScale: 0.2,
+      doubleSidedNormals: true,
+    });
+  }, []);
+
+  const { chunkList, streamer } = useMemo(() => {
+    const rand = createSeededRng(4117);
+    const palette = ["#567A30", "#668C3A", "#749A45", "#4C6E2B", "#7FA64E"].map((c) => new THREE.Color(c));
+    const pts = poissonDiskScatter({
+      width: 60,
+      height: 60,
+      originX: -30,
+      originZ: -30,
+      minDist: 0.56,
+      maxPoints: 3600,
+      seed: 4117,
+      exclude: (x, z) => {
+        if (Math.abs(x) < PLOT_EDGE + 0.35 && Math.abs(z) < PLOT_EDGE + 0.35) return true;
+        if (Math.abs(x) < 1.05 && z > 0 && z < 13.0) return true;
+        if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 0.25) return true;
+        if (roadSamples && distanceToSplineRoad(roadSamples, x, z) < 2.25) return true;
+        return false;
+      },
+    });
+
+    const CHUNK = 18;
+    const byKey = new Map();
+    pts.forEach((pt, i) => {
+      const cx = Math.floor(pt.x / CHUNK);
+      const cz = Math.floor(pt.z / CHUNK);
+      const key = `${cx}:${cz}`;
+      if (!byKey.has(key)) byKey.set(key, { key, tufts: [] });
+      byKey.get(key).tufts.push({
+        x: pt.x,
+        y: sampleHomeTerrainHeight(pt.x, pt.z),
+        z: pt.z,
+        s: 0.65 + rand() * 0.7,
+        h: 0.5 + rand() * 0.75,
+        r: rand() * Math.PI * 2,
+        c: palette[i % palette.length],
+      });
+    });
+
+    const list = [...byKey.values()];
+    const chunkStreamer = new ChunkStreamer({
+      chunks: list,
+      chunkSize: CHUNK,
+      loadRadius: 34,
+      unloadRadius: 46,
+      maxLoadsPerFrame: 4,
+    });
+    return { chunkList: list, streamer: chunkStreamer };
+  }, [roadSamples]);
+
+  const [activeChunks, setActiveChunks] = useState(() => {
+    const pos = focusRef?.current || { x: 0, z: 6.8 };
+    return streamer.prime(pos.x, pos.z).activeChunks;
+  });
+
+  useEffect(() => {
+    const pos = focusRef?.current || { x: 0, z: 6.8 };
+    setActiveChunks(streamer.prime(pos.x, pos.z).activeChunks);
+  }, [chunkList, streamer, focusRef]);
+
+  useFrame(({ clock }) => {
+    stepWindTime(clock.elapsedTime);
+    const pos = focusRef?.current;
+    if (!pos) return;
+    const res = streamer.update(pos.x, pos.z);
+    if (res.changed) setActiveChunks(res.activeChunks);
+  });
+
   return (
-    <instancedMesh ref={meshRef} args={[geo, undefined, tufts.length]} receiveShadow>
-      <meshStandardMaterial roughness={0.9} side={THREE.DoubleSide} onBeforeCompile={lightBothFaces} />
-    </instancedMesh>
+    <group>
+      {activeChunks.map((c) => (
+        <GrassChunkMesh key={c.key} geo={geo} mat={mat} tufts={c.tufts} />
+      ))}
+    </group>
   );
 }
 
-const MEADOW_PROPS = [
-  ["q-nature150-bush-1", -9.5, 3.2, 1.5], ["q-nature150-bush-1", 7.2, 11.5, 1.2], ["q-nature150-bush-1", -7.4, -8.6, 1.7],
-  ["q-nature150-rock-moss-1", -10.8, 9.4, 1.6], ["q-nature150-rock-moss-2", 9.2, -7.4, 1.9], ["q-nature150-rock-1", -15.6, -3.2, 2.1],
-];
-
 /**
- * Peaceful sunlit valley surrounding the player's build plot.
+ * Peaceful sunlit valley with Perlin terrain, 4-layer splat mapping, spline road,
+ * Poisson-scattered trees/props, GPU water shader pond, and atmospheric sky.
  */
-function HomeWorldTerrain({ timeOfDay = "day" }) {
+function HomeWorldTerrain({ timeOfDay = "day", graphicsPreset = "high", focusRef }) {
   const sky = resolveTimeOfDay(timeOfDay);
-  const pondTexRef = useRef(null);
   const meadowTex = useMemo(() => getGrassMeadowTexture(28, 28), []);
-  const hillTex = useMemo(() => getGrassMeadowTexture(6, 4), []);
   const bumpTex = useMemo(() => getTerrainBumpTexture(28, 28), []);
   const paverTex = useMemo(() => getConcretePanelTexture(1, 1), []);
-  const waterTex = useMemo(() => {
-    const t = getWaterTexture(3, 3);
-    pondTexRef.current = t;
-    return t;
-  }, []);
+  const asphaltTex = useMemo(() => getAsphaltTexture(2, 16), []);
+  const stoneTex = useMemo(() => getStoneMasonryTexture(4, 2), []);
 
-  useFrame((_, delta) => {
-    if (pondTexRef.current) {
-      pondTexRef.current.offset.x += Math.min(delta, 0.05) * 0.035;
-      pondTexRef.current.offset.y += Math.min(delta, 0.05) * 0.015;
-    }
-  });
-
-  const trees = useMemo(
-    () => [
-      [-14, -10, 1.15], [-18, 4, 1.3], [-12, 16, 1.1], [15, -12, 1.25],
-      [19, 6, 1.35], [14, 17, 1.05], [-6, -18, 1.2], [7, -19, 1.15],
-      [-22, -16, 1.5], [22, -17, 1.45], [0, -24, 1.4], [-24, 14, 1.35],
-    ].map(([x, z, scale], i) => ({
-      x,
-      z,
-      rotY: i * 1.3,
-      height: scale * 4.9,
-      species: ["oak", "gulmohar", "pine", "birch"][i % 4],
-    })),
+  const roadData = useMemo(
+    () => buildSplineRoadGeometry({ heightFn: sampleHomeTerrainHeight }),
     [],
   );
 
-  const hills = useMemo(
-    () => [
-      [-48, -50, 18, 9], [0, -58, 24, 11], [48, -48, 18, 9],
-      [-56, 4, 17, 8], [58, 6, 17, 8], [0, 58, 22, 9],
-    ],
+  const terrainGeo = useMemo(
+    () =>
+      buildPerlinTerrainGeometry({
+        size: 150,
+        segments: 112,
+        heightFn: sampleHomeTerrainHeight,
+      }),
     [],
   );
+
+  const terrainMat = useMemo(() => {
+    const splatMap = buildTerrainSplatTexture({
+      resolution: 128,
+      worldSize: 150,
+      heightFn: sampleHomeTerrainHeight,
+      normalFn: sampleTerrainNormal,
+      roadDistFn: (x, z) => distanceToSplineRoad(roadData.samples, x, z),
+      pondCenter: { x: POND.x, z: POND.z },
+    });
+    return createSplatTerrainMaterial({
+      splatMap,
+      grassMap: meadowTex,
+      dirtMap: bumpTex,
+      rockMap: stoneTex,
+      sandMap: paverTex,
+      bumpMap: bumpTex,
+      detailRepeat: 26.0,
+    });
+  }, [meadowTex, bumpTex, stoneTex, paverTex, roadData.samples]);
+
+  const trees = useMemo(() => {
+    const rand = createSeededRng(9931);
+    const speciesList = ["oak", "gulmohar", "pine", "birch"];
+    const pts = poissonDiskScatter({
+      width: 68,
+      height: 68,
+      originX: -34,
+      originZ: -34,
+      minDist: 7.4,
+      maxPoints: 26,
+      seed: 9931,
+      exclude: (x, z) => {
+        if (Math.hypot(x, z) < 12.5) return true;
+        if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 3.0) return true;
+        if (distanceToSplineRoad(roadData.samples, x, z) < 4.2) return true;
+        if (Math.abs(x) < 3.2 && z > 0 && z < 16) return true;
+        return false;
+      },
+    });
+    return pts.map((pt, i) => ({
+      x: pt.x,
+      y: sampleHomeTerrainHeight(pt.x, pt.z),
+      z: pt.z,
+      rotY: rand() * Math.PI * 2,
+      height: (1.05 + rand() * 0.45) * 4.9,
+      species: speciesList[i % speciesList.length],
+    }));
+  }, [roadData.samples]);
+
+  const meadowProps = useMemo(() => {
+    const rand = createSeededRng(5521);
+    const models = ["q-nature150-bush-1", "q-nature150-rock-moss-1", "q-nature150-rock-moss-2", "q-nature150-rock-1"];
+    const pts = poissonDiskScatter({
+      width: 44,
+      height: 44,
+      originX: -22,
+      originZ: -22,
+      minDist: 5.5,
+      maxPoints: 12,
+      seed: 5521,
+      exclude: (x, z) => {
+        if (Math.abs(x) < PLOT_EDGE + 1.4 && Math.abs(z) < PLOT_EDGE + 1.4) return true;
+        if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 1.4) return true;
+        if (distanceToSplineRoad(roadData.samples, x, z) < 3.4) return true;
+        if (Math.abs(x) < 2.2 && z > 0 && z < 14) return true;
+        return false;
+      },
+    });
+    return pts.map((pt, i) => {
+      const model = models[i % models.length];
+      return {
+        key: `${model}:${i}`,
+        name: model,
+        x: pt.x,
+        y: sampleHomeTerrainHeight(pt.x, pt.z) - 0.02,
+        z: pt.z,
+        rotY: rand() * Math.PI * 2,
+        size: 1.2 + rand() * 0.85,
+      };
+    });
+  }, [roadData.samples]);
 
   return (
     <>
       <color attach="background" args={[sky.bg]} />
       <fog attach="fog" args={[sky.fogColor, sky.fogNear, sky.fogFar]} />
-      <RealisticSky preset={sky.id} />
+      <RealisticSky preset={sky.id} quality={graphicsPreset} />
       <StudioReflections intensity={sky.id === "night" ? 0.28 : 0.42} />
 
       <ambientLight intensity={sky.ambient} color={sky.ambientColor} />
@@ -331,22 +480,36 @@ function HomeWorldTerrain({ timeOfDay = "day" }) {
       <directionalLight position={sky.keyPos} intensity={sky.keyIntensity} castShadow shadow-mapSize={[1024, 1024]} color={sky.keyColor} />
       <directionalLight position={[-18, 14, -14]} intensity={sky.fillIntensity} color={sky.fillColor} />
 
-      {/* Main Grass Valley */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
-        <planeGeometry args={[140, 140]} />
-        <meshStandardMaterial
-          color={meadowTex ? "#FFFFFF" : "#4A7A34"}
-          map={meadowTex}
-          bumpMap={bumpTex}
-          bumpScale={0.14}
-          roughness={0.94}
-        />
-      </mesh>
+      {/* Perlin Noise Displaced Valley Terrain with 4-Layer RGBA Splat Mapping */}
+      <mesh geometry={terrainGeo} material={terrainMat} receiveShadow />
+
+      {/* Scenic Catmull-Rom Spline Road with Stone Curbs & Centerline */}
+      <group>
+        <mesh geometry={roadData.road} receiveShadow>
+          <meshStandardMaterial color={asphaltTex ? "#FFFFFF" : "#2D333D"} map={asphaltTex} roughness={0.86} metalness={0.08} />
+        </mesh>
+        <mesh geometry={roadData.leftCurb} receiveShadow castShadow>
+          <meshStandardMaterial color={stoneTex ? "#FFFFFF" : "#64748B"} map={stoneTex} roughness={0.9} />
+        </mesh>
+        <mesh geometry={roadData.rightCurb} receiveShadow castShadow>
+          <meshStandardMaterial color={stoneTex ? "#FFFFFF" : "#64748B"} map={stoneTex} roughness={0.9} />
+        </mesh>
+        <mesh geometry={roadData.dashes} receiveShadow>
+          <meshStandardMaterial color="#E2E8F0" roughness={0.75} />
+        </mesh>
+      </group>
 
       <PlotCurb bumpTex={bumpTex} />
-      <MeadowGrass />
-      {MEADOW_PROPS.map(([name, x, z, size]) => (
-        <ShooterAssetProp key={`${name}:${x}`} name={name} position={[x, -0.02, z]} rotation={[0, x * 1.7, 0]} fitSize={size} tintHex={name.includes("bush") ? "#5E8F3E" : "#9AA1AB"} />
+      <MeadowGrass roadSamples={roadData.samples} focusRef={focusRef} />
+      {meadowProps.map((prop) => (
+        <ShooterAssetProp
+          key={prop.key}
+          name={prop.name}
+          position={[prop.x, prop.y, prop.z]}
+          rotation={[0, prop.rotY, 0]}
+          fitSize={prop.size}
+          tintHex={prop.name.includes("bush") ? "#5E8F3E" : "#9AA1AB"}
+        />
       ))}
 
       {/* Stone Stepping Pathway leading to the front of the house */}
@@ -357,18 +520,20 @@ function HomeWorldTerrain({ timeOfDay = "day" }) {
         </mesh>
       ))}
 
-      {/* Peaceful Shimmering Pond with Textured Pebbled Shoreline & Smooth Stones */}
+      {/* Peaceful Pond with GPU Fresnel + Wave Water Shader & Pebbled Shoreline */}
       <group position={[10.5, 0.015, 4.5]}>
-        <RippleWater radius={3.8} amplitude={0.04} position={[0, 0.06, 0]}>
-          <meshStandardMaterial
-            color="#38BDF8"
-            map={waterTex}
-            emissive="#0369A1"
-            emissiveIntensity={sky.id === "night" ? 0.25 : 0.14}
-            roughness={0.08}
-            metalness={0.55}
-          />
-        </RippleWater>
+        <RippleWater
+          radius={3.85}
+          amplitude={0.032}
+          waveScale={1.25}
+          position={[0, 0.06, 0]}
+          sunDir={sky.sunPos}
+          sunColor={sky.sunColor}
+          skyColor={sky.bg}
+          fogColor={sky.fogColor}
+          fogNear={sky.fogNear}
+          fogFar={sky.fogFar}
+        />
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} scale={[1, 1, 0.55]} castShadow receiveShadow>
           <torusGeometry args={[3.95, 0.36, 14, 64]} />
           <meshStandardMaterial color="#75695A" bumpMap={bumpTex} bumpScale={0.08} roughness={0.94} />
@@ -382,20 +547,6 @@ function HomeWorldTerrain({ timeOfDay = "day" }) {
       </group>
 
       <LushTrees items={trees} />
-
-      {/* Smooth Rolling Valley Hills (high-segment rounded mounds instead of pointy cones) */}
-      {hills.map(([hx, hz, rad, h], i) => (
-        <mesh key={i} position={[hx, -0.6, hz]} scale={[rad * 1.35, h * 0.85, rad * 1.15]} receiveShadow>
-          <sphereGeometry args={[1, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5]} />
-          <meshStandardMaterial
-            color={i % 2 === 0 ? "#8AA87C" : "#739468"}
-            map={hillTex}
-            bumpMap={bumpTex}
-            bumpScale={0.12}
-            roughness={0.96}
-          />
-        </mesh>
-      ))}
     </>
   );
 }
@@ -457,6 +608,7 @@ export function HomeUniverseScreen() {
 
   const keysRef = useRef({});
   const orbitRef = useRef(null);
+  const focusRef = useRef({ x: 0, z: 6.8 });
 
   const [buildMode, setBuildMode] = useState(false);
   const [vaultOpen, setVaultOpen] = useState(false);
@@ -551,7 +703,7 @@ export function HomeUniverseScreen() {
       >
         <PerspectiveCamera makeDefault position={[8.5, 6.2, 14.5]} fov={46} />
         <Suspense fallback={null}>
-          <HomeWorldTerrain timeOfDay={timeOfDay} />
+          <HomeWorldTerrain timeOfDay={timeOfDay} graphicsPreset={settings.graphicsPreset} focusRef={focusRef} />
           <HouseModel3D
             houseState={houseState}
             onBlockClick={buildMode ? handleBlockClick : undefined}
@@ -577,7 +729,7 @@ export function HomeUniverseScreen() {
               )}
             </>
           )}
-          <HomePlayerAvatar loadout={loadout} orbitRef={orbitRef} keysRef={keysRef} />
+          <HomePlayerAvatar loadout={loadout} orbitRef={orbitRef} keysRef={keysRef} focusRef={focusRef} />
         </Suspense>
         <OrbitControls
           ref={orbitRef}

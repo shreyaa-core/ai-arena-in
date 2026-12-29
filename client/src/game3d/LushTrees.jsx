@@ -2,6 +2,7 @@ import { memo, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { applyWindShader, stepWindTime } from "./shaders/windShader.js";
 
 /**
  * Leafy trees grown in code: a bent trunk with real branches, and a crown of a
@@ -331,7 +332,6 @@ export function getTreeShape(species, variant = 0) {
 
 /* ---------- materials ---------- */
 
-const windTime = { value: 0 };
 const materialCache = {};
 
 function woodMaterial() {
@@ -349,23 +349,13 @@ function leafMaterial(kind) {
     alphaTest: map ? 0.36 : 0,
     side: THREE.DoubleSide,
   });
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uWind = windTime;
-    shader.vertexShader = `uniform float uWind;\n${shader.vertexShader}`.replace(
-      "#include <begin_vertex>",
-      `#include <begin_vertex>
-      #ifdef USE_INSTANCING
-        float gust = uWind * 1.15 + instanceMatrix[3].x * 0.4 + instanceMatrix[3].z * 0.3;
-        transformed.x += (sin(gust + position.y * 4.0) * 0.006 + sin(gust * 2.7 + position.z * 30.0) * 0.0018) * position.y;
-        transformed.z += cos(gust * 0.8 + position.x * 6.0) * 0.004 * position.y;
-      #endif`,
-    );
-    // Leaves are lit by the shape of the crown, so both sides of a spray keep the same normal
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <normal_fragment_begin>",
-      THREE.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing ? 1.0 : - 1.0", "1.0"),
-    );
-  };
+  applyWindShader(mat, {
+    mode: "foliage",
+    amplitude: 0.0085,
+    frequency: 1.25,
+    heightScale: 1.0,
+    doubleSidedNormals: true,
+  });
   materialCache[kind] = mat;
   return mat;
 }
@@ -422,7 +412,7 @@ export const LushTrees = memo(function LushTrees({ items, castShadow = true, var
   }, [items, variants]);
 
   useFrame(({ clock }) => {
-    windTime.value = clock.elapsedTime;
+    stepWindTime(clock.elapsedTime);
   });
 
   return batches.map((b) => (

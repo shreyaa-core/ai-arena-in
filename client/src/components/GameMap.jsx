@@ -11,9 +11,11 @@ import {
 import { LushTrees, TREE_SPECIES } from "../game3d/LushTrees.jsx";
 import { ModKitProp } from "../game3d/ModKitAssets.jsx";
 import { ParkBench3D } from "../game3d/PickupsAndSeats3D.jsx";
+import { ChunkStreamer } from "../game3d/streaming/chunkStreamer.js";
 
 const NEAR_TREES = 90;
 const TREE_STEP = 24;
+const _camLookDir = new THREE.Vector3();
 
 function painted(geometry, color, x = 0, y = 0, z = 0, rot = null) {
   const g = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -84,7 +86,7 @@ const Ground = memo(function Ground({ ground }) {
   );
 });
 
-const Buildings = memo(function Buildings({ chunks }) {
+const Buildings = memo(function Buildings({ chunks, focusRef }) {
   const materials = useMemo(
     () => ({
       facade: new THREE.MeshLambertMaterial({ map: facadeTexture(), vertexColors: true }),
@@ -94,9 +96,42 @@ const Buildings = memo(function Buildings({ chunks }) {
     }),
     [],
   );
+
+  const streamer = useMemo(
+    () =>
+      new ChunkStreamer({
+        chunks,
+        chunkSize: 280,
+        loadRadius: 720,
+        unloadRadius: 920,
+        maxLoadsPerFrame: 3,
+      }),
+    [chunks],
+  );
+
+  const [activeChunks, setActiveChunks] = useState(() => {
+    const pos = focusRef?.current || { x: 0, z: 0 };
+    return streamer.prime(pos.x, pos.z).activeChunks;
+  });
+
+  useLayoutEffect(() => {
+    const pos = focusRef?.current || { x: 0, z: 0 };
+    setActiveChunks(streamer.prime(pos.x, pos.z).activeChunks);
+  }, [streamer, focusRef]);
+
+  useFrame(({ camera }) => {
+    const pos = focusRef?.current;
+    if (!pos) return;
+    const dir = camera.getWorldDirection(_camLookDir);
+    const res = streamer.update(pos.x, pos.z, { forwardX: dir.x, forwardZ: dir.z });
+    if (res.changed) {
+      setActiveChunks(res.activeChunks);
+    }
+  });
+
   return (
     <group dispose={null}>
-      {chunks.flatMap((c) =>
+      {activeChunks.flatMap((c) =>
         Object.keys(materials)
           .filter((part) => c[part])
           .map((part) => (
@@ -377,7 +412,7 @@ export const GameMap = memo(function GameMap({ city, focusRef, unlockedTaskIds, 
         <CuboidCollider args={[3000, 1, 3000]} position={[0, -1, 0]} friction={0} />
       </RigidBody>
       <Ground ground={ground} />
-      <Buildings chunks={chunks} />
+      <Buildings chunks={chunks} focusRef={focusRef} />
       <Furniture city={city} />
       <Trees trees={city.trees} focusRef={focusRef} castShadow={graphicsPreset !== "low"} />
       <Stations unlockedTaskIds={unlockedTaskIds} />

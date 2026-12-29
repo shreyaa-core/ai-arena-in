@@ -14,6 +14,8 @@ import { buildGrassClumpGeometry } from "./GrassClump.js";
 import { ArenaSign3D, HangingBanner3D, StudioReflections } from "./Signage3D.jsx";
 import { RealisticSky, resolveTimeOfDay } from "./RealisticSky.jsx";
 import { AtmosphericMotes } from "./CombatVFX.jsx";
+import { poissonDiskScatter, createSeededRng } from "./procedural/poissonScatter.js";
+import { applyWindShader, stepWindTime } from "./shaders/windShader.js";
 import {
   getAsphaltTexture,
   getBrickTexture,
@@ -392,20 +394,24 @@ function LobbyPatrolOperator({
  */
 function LobbyGrassField() {
   const meshRef = useRef(null);
-  const count = 2200;
 
   const bladeGeo = useMemo(() => buildGrassClumpGeometry(), []);
 
-  const bladeMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: "#FFFFFF",
-        roughness: 0.9,
-        metalness: 0.0,
-        side: THREE.DoubleSide,
-      }),
-    [],
-  );
+  const bladeMat = useMemo(() => {
+    const mat = new THREE.MeshStandardMaterial({
+      color: "#FFFFFF",
+      roughness: 0.9,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    });
+    return applyWindShader(mat, {
+      mode: "grass",
+      amplitude: 0.048,
+      frequency: 1.55,
+      heightScale: 0.2,
+      doubleSidedNormals: true,
+    });
+  }, []);
 
   const tufts = useMemo(() => {
     const palette = [
@@ -415,49 +421,33 @@ function LobbyGrassField() {
       new THREE.Color("#325621"),
       new THREE.Color("#638E3A"),
     ];
-    const seeded = (n) => {
-      const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
-      return s - Math.floor(s);
-    };
+    const rand = createSeededRng(88421);
+    const scattered = poissonDiskScatter({
+      width: 56,
+      height: 82,
+      originX: -28,
+      originZ: -48,
+      minDist: 0.72,
+      maxPoints: 2200,
+      seed: 88421,
+      // Exclude paved brick alley corridor & concrete landing strip
+      exclude: (x, z) => Math.abs(x) < 7.05 && z >= -36 && z <= 18.08,
+    });
 
-    const items = [];
-    for (let i = 0; i < count; i++) {
-      let x = 0;
-      let z = 0;
-      let scaleY = 1.0;
-
-      if (i < 1100) {
-        // Dense lush meadow carpet immediately behind the rear concrete curb
-        const spread = seeded(i * 3 + 2);
-        x = (seeded(i * 3 + 1) - 0.5) * 32;
-        z = 18.08 + spread * spread * 14;
-        scaleY = 0.65 + seeded(i * 3 + 3) * 0.85;
-      } else if (i < 1650) {
-        // Flanking grass strips outside the left & right brick walls
-        const side = i % 2 === 0 ? -1 : 1;
-        x = side * (7.1 + seeded(i * 3 + 4) * 14);
-        z = -34 + seeded(i * 3 + 5) * 56;
-        scaleY = 0.65 + seeded(i * 3 + 6) * 0.85;
-      } else if (i < 1950) {
-        // Curb-hugging dense low tufts right along the rear concrete seam
-        x = (seeded(i * 3 + 7) - 0.5) * 15.2;
-        z = 18.12 + seeded(i * 3 + 8) * 1.6;
-        scaleY = 0.5 + seeded(i * 3 + 9) * 0.7;
-      } else {
-        // Rear lawn edge behind the distant outpost compound
-        x = (seeded(i * 3 + 10) - 0.5) * 46;
-        z = -38 - seeded(i * 3 + 11) * 12;
-        scaleY = 0.7 + seeded(i * 3 + 12) * 0.9;
-      }
-
-      const scaleXZ = 0.85 + seeded(i * 7 + 2) * 1.35;
-      const rotY = seeded(i * 5 + 3) * Math.PI * 2;
-      const tiltX = (seeded(i * 5 + 4) - 0.5) * 0.18;
-      const tiltZ = (seeded(i * 5 + 5) - 0.5) * 0.18;
-      const color = palette[Math.floor(seeded(i * 11 + 1) * palette.length)];
-      items.push({ x, z, scaleXZ, scaleY, rotY, tiltX, tiltZ, color });
-    }
-    return items;
+    return scattered.map((pt, i) => {
+      const nearCurb = pt.z >= 18.08 && pt.z <= 20.0 && Math.abs(pt.x) < 8.0;
+      const scaleY = nearCurb ? 0.5 + rand() * 0.65 : 0.65 + rand() * 0.85;
+      return {
+        x: pt.x,
+        z: pt.z,
+        scaleXZ: 0.85 + rand() * 1.25,
+        scaleY,
+        rotY: rand() * Math.PI * 2,
+        tiltX: (rand() - 0.5) * 0.16,
+        tiltZ: (rand() - 0.5) * 0.16,
+        color: palette[i % palette.length],
+      };
+    });
   }, []);
 
   useEffect(() => {
@@ -475,7 +465,12 @@ function LobbyGrassField() {
     }
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
   }, [tufts]);
+
+  useFrame(({ clock }) => {
+    stepWindTime(clock.elapsedTime);
+  });
 
   useEffect(() => {
     return () => {
@@ -484,7 +479,7 @@ function LobbyGrassField() {
     };
   }, [bladeGeo, bladeMat]);
 
-  return <instancedMesh ref={meshRef} args={[bladeGeo, bladeMat, count]} receiveShadow />;
+  return <instancedMesh ref={meshRef} args={[bladeGeo, bladeMat, tufts.length]} receiveShadow />;
 }
 
 function AlleyLandingStage({ loadout, houseState, timeOfDay = "evening", graphicsPreset = "high", activeMenu = null, keysRef, triggerRef, sprintToggleRef, lobbyTouchRef, orbitRef, onSeatPrompt }) {
@@ -502,7 +497,7 @@ function AlleyLandingStage({ loadout, houseState, timeOfDay = "evening", graphic
       {/* Time-of-Day Dynamic Sky, Lighting & Atmospheric Dust Motes */}
       <color attach="background" args={[sky.bg]} />
       <fog attach="fog" args={[sky.fogColor, sky.fogNear, sky.fogFar]} />
-      <RealisticSky preset={sky.id} />
+      <RealisticSky preset={sky.id} quality={graphicsPreset} />
       <StudioReflections intensity={sky.id === "night" ? 0.3 : 0.45} />
       <AtmosphericMotes
         count={75}

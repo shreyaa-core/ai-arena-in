@@ -1828,7 +1828,7 @@ function ArenaSimulation({
             <color attach="background" args={[sky.bg]} />
             <fog attach="fog" args={[sky.fogColor, sky.fogNear * 2.2, sky.fogFar * 4.2]} />
             <group ref={skyRef} scale={2}>
-              <RealisticSky preset={sky.id} />
+              <RealisticSky preset={sky.id} quality={settings.graphicsPreset} />
             </group>
           </>
         );

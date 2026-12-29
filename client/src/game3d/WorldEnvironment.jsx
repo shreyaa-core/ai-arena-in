@@ -398,9 +398,7 @@ export const WorldEnvironment = memo(function WorldEnvironment({ unlockedTaskIds
       ))}
 
       {/* Reflective Creek Water + Stone Masonry Banks + Futuristic Brick & Steel Gantry Bridge */}
-      <RippleWater size={[164, 7.2]} segments={[150, 7]} amplitude={0.045} position={[0, 0.075, 34]}>
-        <meshStandardMaterial color="#FFFFFF" map={waterTex} roughness={0.09} metalness={0.78} envMapIntensity={1.45} />
-      </RippleWater>
+      <RippleWater size={[164, 7.2]} segments={[150, 12]} amplitude={0.045} position={[0, 0.075, 34]} />
       {[30.2, 37.8].map((bz, bi) => (
         <group key={`bank-${bi}`}>
           <mesh position={[-46, 0.18, bz]} receiveShadow castShadow>

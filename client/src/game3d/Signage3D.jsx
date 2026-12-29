@@ -3,6 +3,8 @@ import { useFrame } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
 import { getBannerTexture } from "./textures3d.js";
+import { createWaterShaderMaterial } from "./shaders/waterShader.js";
+import { applyWindShader, stepWindTime } from "./shaders/windShader.js";
 
 // Block letterforms on a 1-unit cap height: outline, optional counter, advance width.
 const GLYPHS = {
@@ -141,6 +143,21 @@ export const ArenaSign3D = memo(function ArenaSign3D({ width = 10.2, height = 5.
  */
 export const HangingBanner3D = memo(function HangingBanner3D({ width = 1.5, height = 2.8, ...groupProps }) {
   const map = useMemo(() => getBannerTexture(), []);
+  const clothMat = useMemo(() => {
+    const mat = new THREE.MeshStandardMaterial({
+      map,
+      color: map ? "#FFFFFF" : "#B91C1C",
+      side: THREE.DoubleSide,
+      roughness: 0.78,
+    });
+    return applyWindShader(mat, {
+      mode: "cloth",
+      amplitude: 0.032,
+      frequency: 2.0,
+      heightScale: height,
+      doubleSidedNormals: false,
+    });
+  }, [map, height]);
   const cloth = useMemo(() => {
     const geo = new THREE.PlaneGeometry(width, height, 22, 16);
     const pos = geo.attributes.position;
@@ -155,11 +172,13 @@ export const HangingBanner3D = memo(function HangingBanner3D({ width = 1.5, heig
     return geo;
   }, [width, height]);
 
+  useFrame(({ clock }) => {
+    stepWindTime(clock.elapsedTime);
+  });
+
   return (
     <group {...groupProps}>
-      <mesh geometry={cloth} position={[0, 0, 0.14]} castShadow receiveShadow>
-        <meshStandardMaterial map={map} color={map ? "#FFFFFF" : "#B91C1C"} side={THREE.DoubleSide} roughness={0.78} />
-      </mesh>
+      <mesh geometry={cloth} material={clothMat} position={[0, 0, 0.14]} castShadow receiveShadow />
       {[[height / 2 + 0.02, 0.045], [-height / 2, 0.03]].map(([y, r]) => (
         <mesh key={r} position={[0, y, 0.14]} rotation={[0, 0, Math.PI / 2]} castShadow>
           <cylinderGeometry args={[r, r, width + 0.24, 12]} />
@@ -177,45 +196,65 @@ export const HangingBanner3D = memo(function HangingBanner3D({ width = 1.5, heig
 });
 
 /**
- * Water surface with moving geometric swell (analytic normals, so highlights roll
- * across the waves). Pass `radius` for a round pond or `size` for a channel.
+ * GPU-shader water surface with multi-wave Gerstner displacement, Schlick Fresnel
+ * sky reflection, depth-based color absorption, caustics, and shoreline foam.
  */
 export const RippleWater = memo(function RippleWater({
   radius = null,
   size = [10, 10],
-  segments = [24, 24],
-  amplitude = 0.025,
+  segments = [36, 36],
+  amplitude = 0.035,
+  waveScale = 0.95,
+  sunDir = [36, 26, -42],
+  sunColor = "#FFF4C8",
+  skyColor = "#6CB4F5",
+  shallowColor = "#2DD4BF",
+  deepColor = "#0C4A6E",
+  fogColor = "#CFE5FA",
+  fogNear = 32,
+  fogFar = 105,
+  opacity = 0.9,
   position = [0, 0, 0],
-  children,
+  children = null,
 }) {
   const geo = useMemo(
-    () => (radius ? new THREE.RingGeometry(0.001, radius, 48, 14) : new THREE.PlaneGeometry(size[0], size[1], segments[0], segments[1])),
+    () => (radius ? new THREE.RingGeometry(0.001, radius, 56, 20) : new THREE.PlaneGeometry(size[0], size[1], segments[0], segments[1])),
     [radius, size[0], size[1], segments[0], segments[1]],
   );
-  const timeRef = useRef(0);
+
+  const shaderMat = useMemo(
+    () =>
+      createWaterShaderMaterial({
+        radius,
+        size,
+        amplitude,
+        waveScale,
+        sunDir,
+        sunColor,
+        skyColor,
+        shallowColor,
+        deepColor,
+        fogColor,
+        fogNear,
+        fogFar,
+        opacity,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [radius, size[0], size[1], amplitude, waveScale, sunColor, skyColor, shallowColor, deepColor, fogColor, fogNear, fogFar, opacity],
+  );
 
   useFrame((_, delta) => {
-    timeRef.current += Math.min(delta, 0.05);
-    const t = timeRef.current;
-    const pos = geo.attributes.position;
-    const nor = geo.attributes.normal;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      const a = x * 1.7 + y * 0.6 + t * 1.3;
-      const b = y * 2.3 - x * 0.5 + t * 0.9;
-      pos.setZ(i, amplitude * (Math.sin(a) + Math.sin(b)) * 0.5);
-      const dx = amplitude * (Math.cos(a) * 1.7 - Math.cos(b) * 0.5);
-      const dy = amplitude * (Math.cos(a) * 0.6 + Math.cos(b) * 2.3);
-      const inv = 1 / Math.hypot(dx, dy, 1);
-      nor.setXYZ(i, -dx * inv, -dy * inv, inv);
-    }
-    pos.needsUpdate = true;
-    nor.needsUpdate = true;
+    shaderMat.uniforms.uTime.value += Math.min(delta, 0.05);
   });
 
   return (
-    <mesh geometry={geo} position={position} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+    <mesh
+      geometry={geo}
+      material={children ? undefined : shaderMat}
+      position={position}
+      rotation={[-Math.PI / 2, 0, 0]}
+      receiveShadow
+    >
       {children}
     </mesh>
   );
