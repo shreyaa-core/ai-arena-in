@@ -8,12 +8,18 @@ const TREE_EVERY := 13.0
 const PARK_GRID := 15.0
 const TREE_GAP := 7.0
 const FLYOVER_GAP := 9.0
+const PROP_EVERY := 17.0
+const PROPS: Array[PropMaker.Kind] = [
+	PropMaker.Kind.BENCH, PropMaker.Kind.PLANTER, PropMaker.Kind.TEA_STALL, PropMaker.Kind.BENCH, PropMaker.Kind.PLANTER, PropMaker.Kind.POST_BOX, PropMaker.Kind.PLANTER,
+]
 const OPEN_KINDS: PackedStringArray = ["pitch", "stadium"] # Nothing grows on a playing field
 
 ## { at: Vector2, facing: Vector2 }, facing the road
 var lamps: Array[Dictionary] = []
 ## { at: Vector2, species: TreeMaker.Species, height: float, turn: float }
 var trees: Array[Dictionary] = []
+## { at: Vector2, facing: Vector2, kind: PropMaker.Kind }
+var props: Array[Dictionary] = []
 
 var _space: OpenSpace
 var _city: CityMap
@@ -41,6 +47,8 @@ func plant(parks: Array[PackedVector2Array], keep_clear: Array[Vector3]) -> void
 	for park in parks:
 		_fill_park(park)
 	_fill_yards()
+	for road in streets: # Last, so that lamps and trees keep their places
+		_along(road, PROP_EVERY, 1.5, _add_prop)
 
 
 ## Calls `add.call(point, towards_road)` along both kerbs, `behind` metres back from them.
@@ -65,6 +73,11 @@ func _along(road: Dictionary, every: float, behind: float, add: Callable) -> voi
 func _add_lamp(at: Vector2, towards: Vector2, count: int) -> void:
 	if count % 2 == 0 and _space.has_room(at, 0.5, 0.35) and _claim(at, 12.0) and _is_free_of_flyover(at):
 		lamps.append({"at": at, "facing": towards})
+
+
+func _add_prop(at: Vector2, towards: Vector2, _count: int) -> void:
+	if _space.has_room(at, 1.7, 0.75) and _is_free_of_flyover(at) and _claim(at, 5.5):
+		props.append({"at": at, "facing": towards, "kind": PROPS[props.size() % PROPS.size()]})
 
 
 func _add_street_tree(at: Vector2, _towards: Vector2, _count: int) -> void:

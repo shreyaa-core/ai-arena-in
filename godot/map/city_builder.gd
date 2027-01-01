@@ -19,7 +19,11 @@ const LAWN_KINDS: PackedStringArray = ["park", "garden", "grass", "forest", "rec
 ## Shaheed Minar, at 88.3492 E, 22.5629 N. The map file has the lawn but not the tower.
 const MINAR := Vector2(-148.0, -365.5)
 const MINAR_ROOM := 16.0
+const OUTSIDE := Vector2.INF
 const CITY_MATERIAL := preload("res://map/materials/city.tres")
+const LAMP_POOL := preload("res://map/materials/lamp_pool.tres")
+const LAMP_REACH := 11.0 # Metres across the light on the ground
+const BULB := Vector3(2.2, 7.1, 0) # In the lamp's own directions
 
 ## Square metres of ground that could not be filled. Should stay near zero.
 var unfilled := 0.0
@@ -32,6 +36,7 @@ var _lawns: Array[PackedVector2Array] = []
 ## Counts for the build report.
 var tree_count := 0
 var lamp_count := 0
+var prop_count := 0
 
 
 func build(city: CityMap) -> Node3D:
@@ -67,17 +72,31 @@ func build(city: CityMap) -> Node3D:
 	_add_lines()
 	if city.bounds.has_point(MINAR):
 		_add_minar()
+	var tank := OUTSIDE
+	if city.bounds.encloses(TankMaker.OUTLINE):
+		tank = TankMaker.OUTLINE.get_center()
+		TankMaker.add_stone(_block_at(tank).ground, _block_at(tank).offset)
 	var planter := StreetPlanter.new(city, space)
-	planter.plant(_lawns, [Vector3(MINAR.x, MINAR.y, MINAR_ROOM)])
+	var clear: Array[Vector3] = [Vector3(MINAR.x, MINAR.y, MINAR_ROOM)]
+	if tank != OUTSIDE: # Circles that cover the oblong tank
+		for step: float in [-0.35, 0.0, 0.35]:
+			clear.append(Vector3(tank.x, tank.y + TankMaker.OUTLINE.size.y * step, TankMaker.OUTLINE.size.x * 0.6))
+	planter.plant(_lawns, clear)
 	_add_posts(planter)
 	tree_count = planter.trees.size()
 	lamp_count = planter.lamps.size()
+	prop_count = planter.props.size()
 
 	var root := Node3D.new()
 	root.name = "City"
 	root.set_meta("source_md5", city.source_md5)
 	for key: Vector2i in _blocks:
 		_add_nodes(root, key, _blocks[key])
+	if tank != OUTSIDE:
+		for node: Node3D in [TankMaker.water(), TankMaker.fountain()]:
+			node.position += Vector3(tank.x, 0, tank.y)
+			root.add_child(node)
+			node.owner = root
 	return root
 
 
@@ -112,7 +131,7 @@ func _block(key: Vector2i) -> Dictionary:
 			"area": Rect2(Vector2(key) * BLOCK, Vector2.ONE * BLOCK),
 			"offset": (Vector2(key) + Vector2(0.5, 0.5)) * BLOCK,
 			"building": MeshPart.new(), "ground": MeshPart.new(), "lines": MeshPart.new(),
-			"posts": MeshPart.new(), "lamps": [], "trees": {},
+			"posts": MeshPart.new(), "lamps": [], "trees": {}, "props": {},
 		}
 	return _blocks[key]
 
@@ -123,6 +142,9 @@ func _block_at(point: Vector2) -> Dictionary:
 
 func _add_ground(block: Dictionary, plan: StreetPlan) -> void:
 	var shapes := plan.divide(block.area, _lawns)
+	if block.area.encloses(TankMaker.OUTLINE) and _city.bounds.encloses(TankMaker.OUTLINE):
+		shapes.grass = plan.cut_out(shapes.grass, TankMaker.shape())
+		unfilled -= TankMaker.OUTLINE.get_area() # Filled by the tank itself
 	var move := Transform2D(0.0, -block.offset)
 	var filled := 0.0
 	for kind: Array in [
@@ -216,6 +238,11 @@ func _add_posts(planter: StreetPlanter) -> void:
 		var at := Vector3(lamp.at.x - block.offset.x, 0, lamp.at.y - block.offset.y)
 		block.posts.box(at, Vector3(0.2, 7.0, 0.2), Vector2.DOWN, Color.WHITE)
 		block.lamps.append(Transform3D(Basis(Vector3.UP, atan2(-lamp.facing.y, lamp.facing.x)), at))
+	for prop in planter.props:
+		var block := _block_at(prop.at)
+		var at := Vector3(prop.at.x - block.offset.x, 0, prop.at.y - block.offset.y)
+		block.posts.box(at, PropMaker.SOLID[prop.kind], prop.facing.orthogonal(), Color.WHITE)
+		block.props.get_or_add(prop.kind, []).append(Transform3D(Basis(Vector3.UP, atan2(-prop.facing.y, prop.facing.x)), at))
 	for tree in planter.trees:
 		var block := _block_at(tree.at)
 		var at := Vector3(tree.at.x - block.offset.x, 0, tree.at.y - block.offset.y)
@@ -232,10 +259,17 @@ static func _lamp_mesh() -> ArrayMesh:
 	part.lathe(Vector3.ZERO, [Vector2(0.17, 0), Vector2(0.15, 0.7), Vector2(0.075, 0.8), Vector2(0.055, 7.0), Vector2(0, 7.05)], 6, iron)
 	part.limb([Vector3(0, 6.8, 0), Vector3(0.9, 7.25, 0), Vector3(2.0, 7.3, 0)], 0.045, 0.035, 5, iron)
 	part.box(Vector3(2.2, 7.2, 0), Vector3(0.75, 0.13, 0.28), Vector2.DOWN, iron)
-	part.box(Vector3(2.2, 7.17, 0), Vector3(0.6, 0.04, 0.2), Vector2.DOWN, Color("fff6da"))
+	part.box(Vector3(2.2, 7.17, 0), Vector3(0.6, 0.04, 0.2), Vector2.DOWN, Surface.tint(Color("ffc98a"), Surface.LIGHT))
 	var mesh := ArrayMesh.new()
 	part.add_to(mesh, CITY_MATERIAL)
 	return mesh
+
+
+static func _pool_mesh() -> PlaneMesh:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * LAMP_REACH
+	plane.material = LAMP_POOL
+	return plane
 
 
 func _add_nodes(root: Node3D, key: Vector2i, block: Dictionary) -> void:
@@ -251,7 +285,14 @@ func _add_nodes(root: Node3D, key: Vector2i, block: Dictionary) -> void:
 	if lines:
 		lines.visibility_range_end = LINES_VISIBLE + BLOCK / 2.0
 	if block.lamps:
-		_add_copies(holder, "Lamps", _lamp, block.lamps, 0.0, LAMPS_VISIBLE + BLOCK / 2.0)
+		_add_copies(holder, "Lamps", _lamp, block.lamps, 0.0, LAMPS_VISIBLE + BLOCK / 2.0).add_to_group("street_lamps", true)
+		var pools: Array = block.lamps.map(func(lamp: Transform3D) -> Transform3D:
+			return Transform3D(Basis(), lamp * Vector3(BULB.x, 0.05, 0)))
+		var lit := _add_copies(holder, "LampPools", _pool_mesh(), pools, 0.0, LAMPS_VISIBLE + BLOCK)
+		lit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lit.add_to_group("evening_only", true)
+	for kind: PropMaker.Kind in block.props:
+		_add_copies(holder, "Props_" + PropMaker.Kind.keys()[kind].to_lower(), PropMaker.mesh(kind), block.props[kind], 0.0, PropMaker.VISIBLE + BLOCK / 2.0)
 	for group: Array in block.trees:
 		var label := "Trees_%d%d_%s" % [group[0].x, group[0].y, TreeMaker.Species.keys()[group[1]].to_lower()]
 		_add_copies(holder, label, TreeMaker.mesh(group[1], true), block.trees[group], 0.0, TREES_NEAR)

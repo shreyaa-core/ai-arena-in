@@ -5,6 +5,10 @@ render_mode cull_disabled, specular_disabled, vertex_lighting;
 
 uniform sampler2D picture : source_color, filter_linear_mipmap, repeat_disable;
 
+void vertex() {
+	VERTEX *= 1.0; // Keeps the engine from casting shadows with a stand-in that takes browsers 3 seconds to prepare
+}
+
 void fragment() {
 	vec4 color = texture(picture, UV);
 	if (color.a < 0.4) { // Between strands of hair

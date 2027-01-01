@@ -56,6 +56,7 @@ var _flashes: Pool
 var _dust: Pool
 var _blood: Pool
 var _marks: Pool
+var _bursts := Bursts.new()
 var _voices: Array[AudioStreamPlayer3D] = []
 var _next_voice := 0
 
@@ -70,6 +71,7 @@ func _ready() -> void:
 	_dust = Pool.new(self, square, Color(0.72, 0.68, 0.6, 0.6), 1.0, 24)
 	_blood = Pool.new(self, square, Color(0.55, 0.06, 0.05, 0.75), 1.0, 12)
 	_marks = Pool.new(self, square, Color(0.06, 0.06, 0.06, 0.85), 1.0, 60)
+	add_child(_bursts)
 	for i in 14:
 		var voice := AudioStreamPlayer3D.new()
 		voice.unit_size = 14.0
@@ -84,6 +86,7 @@ func warm_up(camera: Camera3D) -> void:
 	var before := Transform3D(Basis.from_scale(NEVER), camera.global_position - camera.global_basis.z)
 	for pool: Pool in [_trails, _flashes, _dust, _blood, _marks]:
 		pool.show(before, 0.3)
+	_bursts.warm_up(camera)
 
 
 func watch(fighter: Fighter) -> void:
@@ -118,10 +121,12 @@ func _on_fired(shooter: Fighter, strikes: Array[Gunfire.Strike]) -> void:
 			_blood.show(Transform3D(facing * Basis.from_scale(Vector3.ONE * 0.22), strike.point), DUST_SECONDS)
 		elif strike.kind == Gunfire.Hit.CAR: # Moves on, so no mark stays in the air
 			_flashes.show(Transform3D(facing * Basis.from_scale(Vector3.ONE * 0.18), strike.point + strike.normal * 0.04), FLASH_SECONDS)
+			_bursts.throw(Bursts.Kind.SPARKS, strike.point + strike.normal * 0.03, strike.normal)
 		elif strike.kind == Gunfire.Hit.WALL:
 			_dust.show(Transform3D(facing * Basis.from_scale(Vector3.ONE * 0.25), strike.point + strike.normal * 0.06), DUST_SECONDS)
 			var wall := Basis.looking_at(-strike.normal, Vector3.UP if absf(strike.normal.y) < 0.99 else Vector3.RIGHT)
 			_marks.show(Transform3D(wall * Basis.from_scale(Vector3.ONE * 0.09), strike.point + strike.normal * 0.008), 1.0)
+			_bursts.throw(Bursts.Kind.CHIPS, strike.point + strike.normal * 0.03, strike.normal)
 
 
 func _play(sound: AudioStream, where: Vector3, decibels: float) -> void:

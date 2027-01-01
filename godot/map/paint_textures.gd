@@ -7,6 +7,10 @@ extends SceneTree
 
 const FOLDER := "res://assets/textures"
 const SIZE := 1024
+const RELIEF_SIZE := 512
+## How rough and how bumpy each surface is, in the order of Surface.
+const ROUGH: Array[float] = [0.9, 0.86, 0.84, 0.5, 0.78, 0.92, 0.74, 0.7, 0.95, 0.96, 0.4, 0.1]
+const BUMPS: Array[float] = [1.2, 3.0, 3.0, 1.2, 2.5, 1.5, 2.6, 3.0, 2.4, 3.4, 0.0, 0.0]
 const LEAF_SIZE := 512
 const SHOPS: PackedStringArray = [
 	"SWEETS", "SAREES", "BOOKS", "CHA", "TAILORS", "ELECTRICALS", "SHOES", "MEDICINES", "ROLLS", "JEWELLERS", "OPTICIANS", "MUSIC",
@@ -19,6 +23,9 @@ const SHUTTERS: Array[Color] = [Color("2f6b4f"), Color("3b7f63"), Color("2b5c6e"
 var _rng := RandomNumberGenerator.new()
 var _on: Node2D # What is being drawn on
 var _kept: Array[Texture2D] = [] # Textures must outlive the drawing
+## While true, everything is drawn a second time to find out what is glass (red) and
+## what glows after dark (green). All else covers it in black.
+var _finding_glass := false
 
 
 func _initialize() -> void:
@@ -27,8 +34,9 @@ func _initialize() -> void:
 
 func _run() -> void:
 	# In the order of Surface
-	var walls: Array[Callable] = [_concrete, _old_wall, _plain_wall, _glass_wall, _shops, _roof, _road, _pavement, _earth, _grass]
+	var walls: Array[Callable] = [_concrete, _old_wall, _plain_wall, _glass_wall, _shops, _roof, _road, _pavement, _earth, _grass, _light]
 	await _sheet("surfaces.png", walls, SIZE, 4, 3, false)
+	await _relief_sheet(walls)
 	# In the order of TreeMaker
 	await _sheet("leaves.png", [_bark, _leaves, _strand, _palm], LEAF_SIZE, 2, 2, true)
 	_clouds().save_png(FOLDER.path_join("clouds.png"))
@@ -45,6 +53,58 @@ func _sheet(file: String, painters: Array[Callable], size: int, columns: int, ro
 	var error := sheet.save_png(FOLDER.path_join(file))
 	if error != OK:
 		printerr("Could not save %s: %s" % [file, error_string(error)])
+
+
+## Slope, roughness and glow of every surface, for the shaders in map/materials. The
+## slope comes from the picture itself: joints, cracks and windows are dark and lie deeper.
+func _relief_sheet(painters: Array[Callable]) -> void:
+	var sheet := Image.create_empty(RELIEF_SIZE * 4, RELIEF_SIZE * 3, false, Image.FORMAT_RGBA8)
+	for i in painters.size() + 1:
+		var height: Image
+		var mask: Image
+		if i < painters.size():
+			height = await _paint(painters[i], SIZE, false)
+			_finding_glass = true
+			mask = await _paint(painters[i], SIZE, false)
+			_finding_glass = false
+			mask.resize(RELIEF_SIZE, RELIEF_SIZE, Image.INTERPOLATE_BILINEAR)
+		else:
+			height = _ripples()
+			mask = Image.create_empty(RELIEF_SIZE, RELIEF_SIZE, false, Image.FORMAT_RGBA8)
+		height.resize(RELIEF_SIZE, RELIEF_SIZE, Image.INTERPOLATE_BILINEAR)
+		var values := height.get_data()
+		if i in [Surface.ROOF, Surface.ROAD, Surface.PAVEMENT, Surface.EARTH, Surface.GRASS]:
+			mask.fill(Color.BLACK) # No glass here, only strokes drawn without _box()
+		var marks := mask.get_data()
+		var bytes: PackedByteArray = []
+		bytes.resize(RELIEF_SIZE * RELIEF_SIZE * 4)
+		var bump := 6.0 if i == Surface.RIPPLES else BUMPS[i]
+		for y in RELIEF_SIZE:
+			for x in RELIEF_SIZE:
+				var at := (y * RELIEF_SIZE + x) * 4
+				var right := (y * RELIEF_SIZE + (x + 1) % RELIEF_SIZE) * 4
+				var below := ((y + 1) % RELIEF_SIZE * RELIEF_SIZE + x) * 4
+				var level := values[at] + values[at + 1] + values[at + 2]
+				var glass := marks[at] / 255.0
+				var steep := bump / 765.0 * (1.0 - glass)
+				bytes[at] = roundi(clampf(0.5 + (level - values[right] - values[right + 1] - values[right + 2]) * steep, 0.0, 1.0) * 255.0)
+				bytes[at + 1] = roundi(clampf(0.5 + (level - values[below] - values[below + 1] - values[below + 2]) * steep, 0.0, 1.0) * 255.0)
+				# Darker spots are worn smooth or damp
+				bytes[at + 2] = roundi(clampf(lerpf(ROUGH[i] - 0.14 * (1.0 - level / 765.0), 0.07, glass), 0.04, 1.0) * 255.0)
+				bytes[at + 3] = marks[at + 1]
+		var part := Image.create_from_data(RELIEF_SIZE, RELIEF_SIZE, false, Image.FORMAT_RGBA8, bytes)
+		sheet.blit_rect(part, Rect2i(0, 0, RELIEF_SIZE, RELIEF_SIZE), Vector2i(i % 4, i / 4) * RELIEF_SIZE)
+	sheet.save_png(FOLDER.path_join("reliefs.png"))
+
+
+func _ripples() -> Image:
+	var noise := FastNoiseLite.new()
+	noise.seed = 12
+	noise.frequency = 0.012
+	noise.fractal_octaves = 3
+	var image := noise.get_seamless_image(SIZE, SIZE)
+	image.convert(Image.FORMAT_RGBA8)
+	return image
 
 
 ## Draws at twice the size and shrinks the result, for smooth edges.
@@ -83,10 +143,16 @@ func _fill_edges(picture: Image) -> void:
 # ---------- helpers ----------
 
 func _box(x: float, y: float, w: float, h: float, color: Color) -> void:
+	if _finding_glass:
+		if color.a < 0.5:
+			return
+		color = Color.BLACK
 	_on.draw_rect(Rect2(x, y, w, h), color)
 
 
 func _shade(x: float, y: float, w: float, h: float, top: Color, bottom: Color) -> void:
+	if _finding_glass:
+		return # Only shadows, streaks and glass, which is marked separately
 	_on.draw_polygon([Vector2(x, y), Vector2(x + w, y), Vector2(x + w, y + h), Vector2(x, y + h)], [top, top, bottom, bottom])
 
 
@@ -95,8 +161,15 @@ func _speckle(count: int, dark: Color, light: Color, size: float) -> void:
 		_box(_rng.randf() * SIZE, _rng.randf() * SIZE, _rng.randf_range(1.0, size), _rng.randf_range(1.0, size), dark if _rng.randf() < 0.5 else light)
 
 
+func _mark(x: float, y: float, w: float, h: float, glass: float, glows: float) -> void:
+	if _finding_glass:
+		_on.draw_rect(Rect2(x, y, w, h), Color(glass, glows, 0.0))
+
+
 ## Soft patches that repeat without a seam. `strength` is how far they darken.
 func _patches(frequency: float, strength: float, color := Color.BLACK, seed_value := 1) -> void:
+	if _finding_glass:
+		return
 	var noise := FastNoiseLite.new()
 	noise.seed = seed_value
 	noise.frequency = frequency
@@ -136,6 +209,7 @@ func _monsoon_streaks(count: int) -> void:
 
 func _pane(x: float, y: float, w: float, h: float, lit: bool) -> void:
 	_shade(x, y, w, h, Color("ffe3a0") if lit else Color("6d8496"), Color("e9ae55") if lit else Color("222e39"))
+	_mark(x, y, w, h, 1.0, 1.0)
 
 
 func _balcony(x: float, y: float) -> void:
@@ -212,6 +286,7 @@ func _glass_wall() -> void:
 			if _rng.randf() < 0.05:
 				top = Color("f6dfa6")
 			_shade(column * 64.0 + 2, row * 128.0 + 6, 60, 96, top, top.darkened(0.55))
+			_mark(column * 64.0 + 2, row * 128.0 + 6, 60, 96, 1.0, 0.8)
 		_box(0, row * 128.0 + 104, SIZE, 24, Color("aab3b9"))
 		_box(0, row * 128.0 + 104, SIZE, 3, Color(0, 0, 0, 0.3))
 
@@ -233,6 +308,7 @@ func _shops() -> void:
 			_box(x + 16, y + 8, 234, 50, sign.darkened(0.35))
 			_box(x + 20, y + 12, 226, 42, sign)
 			_on.draw_string(font, Vector2(x + 24, y + 45), SHOPS[n], HORIZONTAL_ALIGNMENT_CENTER, 218, 34, Color("fff7e0"))
+			_mark(x + 20, y + 12, 226, 42, 0.0, 0.75)
 			if n % 4 == 1: # Rolled-down shutter
 				_box(x + 24, y + 64, 218, 188, Color("7c8a94") if row % 2 else Color("5f7f6b"))
 				for line in 21:
@@ -245,6 +321,7 @@ func _shops() -> void:
 					var tall := _rng.randf_range(16, 31)
 					_box(x + 34 + i * 18.5, y + 114 + shelf * 40 - tall, 14, tall, Color.from_hsv(_rng.randf(), 0.6, _rng.randf_range(0.5, 0.85)))
 				_box(x + 28, y + 114 + shelf * 40, 210, 5, Color("5a4030"))
+			_mark(x + 28, y + 64, 210, 180, 0.0, 1.0)
 	for bay in 8: # Front doors of houses, between barred windows
 		var x := bay * 128.0
 		var y := 768.0
@@ -331,6 +408,12 @@ func _grass() -> void:
 		_on.draw_line(at, at + Vector2(_rng.randf_range(-5, 5), _rng.randf_range(-13, -5)), tone, 1.6)
 	for i in 160: # Fallen leaves and small flowers
 		_box(_rng.randf() * SIZE, _rng.randf() * SIZE, 3, 3, Color("d9c77a"))
+
+
+## Lamps and lanterns: plain white that glows.
+func _light() -> void:
+	_box(0, 0, SIZE, SIZE, Color.WHITE)
+	_mark(0, 0, SIZE, SIZE, 0.0, 1.0)
 
 
 # ---------- trees, in shades of white; TreeMaker tints them ----------

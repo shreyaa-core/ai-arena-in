@@ -22,7 +22,7 @@ Needs [Godot 4.8](https://godotengine.org/download) (standard version, not .NET)
 | Make the sounds again (needs Python), then run the "First run" command | `python godot/art_source/sounds/make_sounds.py godot/assets/sounds` |
 | Run a match for others, without a window | `godot --headless --path godot res://net/server.tscn` (options below, under Network) |
 | Run a matchmaker, which starts matches as people come | `godot --headless --path godot res://net/matchmaker.tscn` (options below, under Matchmaking) |
-| Browser build | `godot --headless --path godot --export-release Web` |
+| Browser build | `npm run export:web` in the main folder, with the engine's path in `GODOT` if `godot` is not a command. Needs Chrome |
 | Windows build | `godot --headless --path godot --export-release Windows` |
 
 Builds need the export templates (Editor > Manage Export Templates) and go to `build/`, which git ignores.
@@ -72,11 +72,13 @@ This replaces the Colyseus plan in `docs/GAME_ARCHITECTURE.md` for this game onl
 | `street_plan.gd` | Divides the ground into road, pavement and open ground without gaps or overlaps |
 | `building_maker.gd` | Walls, shops, awnings and roof, and the estimate where no height is mapped |
 | `tree_maker.gd` | The shapes of the four kinds of tree, near and far |
-| `street_planter.gd` | Where trees and street lamps stand |
+| `street_planter.gd` | Where trees, street lamps and street furniture stand |
+| `prop_maker.gd` | Benches, tea stalls, post boxes and planters |
+| `tank_maker.gd` | The water tank on the Maidan, with its water and fountain |
 | `open_space.gd` | Quick answers to "is there room here?" |
 | `surface.gd` | The list of pictures and how a colour picks one |
 | `paint_textures.gd` | Paints every picture into `assets/textures/` |
-| `daylight.tscn` | Sun, sky and haze, ready to place in a scene |
+| `daylight.tscn`, `daylight.gd` | Sun, sky, haze, bloom, colours, shining lamps and falling leaves, by day or in the evening |
 | `flyover_maker.gd` | Ramps, deck, side walls and pillars |
 | `mesh_part.gd` | Collects triangles for both the picture and the collision |
 
@@ -84,13 +86,21 @@ This replaces the Colyseus plan in `docs/GAME_ARCHITECTURE.md` for this game onl
 
 **Left out on purpose:** the 3 pedestrian subways. Where 5 lanes pass through an archway in a building, the building is solid for now.
 
-**Two materials draw everything.** All walls, roads and lawns share one texture array and one shader (`map/materials/city.tres`), and all trees share another (`tree.tres`). Fewer materials mean fewer draw calls and a shorter freeze when shaders compile. The alpha of a vertex colour is the picture number, see `map/surface.gd`. Use `Surface.tint()` instead of setting it by hand.
+**Two materials draw nearly everything.** All walls, roads and lawns share one texture array and one shader (`map/materials/city.tres`), and all trees share another (`tree.tres`). Fewer materials mean fewer draw calls and a shorter freeze when shaders compile. The alpha of a vertex colour is the picture number, see `map/surface.gd`. Use `Surface.tint()` instead of setting it by hand.
+
+**Light on surfaces.** The shader of the city works with roughness and slopes (PBR). `reliefs.png` has a layer for each picture in `surfaces.png`: red and green are the slope, blue the roughness and alpha what glows. Repaint both with `paint_textures.gd`. Cars use `vehicles/paint.gdshader`. Characters and cars are lit per corner and the water works out its own light, to keep loading short.
+
+**Day and evening.** `Settings.evening` is saved, and T or the menu changes it. It is each player's own choice and has no effect on the match. The shader global `evening` lights windows, signs and lamps. Of 1,569 lamps only the nearest really shine on things: 4 on Medium, 6 on High and none on Low. All have a painted patch of light (group `evening_only`).
+
+**Copies.** Trees, lamps, patches of light and street furniture are MultiMeshes: one shape per block, drawn many times in one call.
+
+**Particles** (`match/bursts.gd`, the fountain, the leaves) run on the graphics card and share two shaders, `map/materials/flight.gdshader` and `drop.gdshader`. Do not use `ParticleProcessMaterial`: browsers need 1.4 seconds to prepare each kind, and 17 with turbulence. Bursts are made once and used again.
 
 **All textures and trees are our own work,** made by the scripts above, so they need no licence entry.
 
-**What is real and what is made up.** Real: building outlines, roads, fenced parks, the flyover's route, and the place of Shaheed Minar (added by hand, as the map file lacks it). Made up: wall colours, windows, shops, roof tanks, each tree and each lamp. The open Maidan west of Chowringhee Road is filled in as grass, because the file has only its fenced parts.
+**What is real and what is made up.** Real: building outlines, roads, fenced parks, the flyover's route, and the place of Shaheed Minar (added by hand, as the map file lacks it). Made up: wall colours, windows, shops, roof tanks, each tree, each lamp, all street furniture, and the size and place of the water tank. The open Maidan west of Chowringhee Road is filled in as grass, because the file has only its fenced parts.
 
-**Solid or not.** Walls, roof tanks, tree trunks and lamp posts stop players and shots. Leaves and awnings do not.
+**Solid or not.** Walls, roof tanks, tree trunks, lamp posts and street furniture stop players and shots. Leaves and awnings do not.
 
 ## Player
 
@@ -218,6 +228,8 @@ The lobby button "Kolkata Battle" opens the browser build at `/city-game/`, whic
 
 A hosted site needs `VITE_MATCHMAKER_URL` (a `wss://` address) and, if the build is kept elsewhere, `VITE_CITY_GAME_URL`. The build is not in git. Still to do: a hosted server with a certificate.
 
+**Loading.** `web/shell.html` is the page around the game, with the loading screen. While the files download, `web/graphics.mjs` has the browser prepare all graphics programs at once in the background; the game would make them one by one with the page frozen. `scripts/export-web.mjs` plays the new build for 45 seconds and writes down which programs those are (`graphics.json`). After an export from the editor run `npm run export:web -- --record-only`, or the first start is slow again. The list is recorded in Low quality; other settings prepare a few more programs when chosen.
+
 **Sign-in.** A signed-in player gets a pass from the website (`POST /api/city/pass`), valid for 12 hours, which the page hands to the game after `#` in the address. The match checks its signature (`net/player_pass.gd`) and uses the name in it. Anyone without a pass plays as "Name (guest)". One account plays once in a match.
 
 **Results.** After each round the match server, never the player's browser, sends the results to `POST /api/city/results` (`net/result_post.gd`), signed. The website gives XP and coins by the same rules as its other matches and counts each round once. If the website is down, the match tries again for about two minutes, then the results are lost.
@@ -234,14 +246,14 @@ People join it like a match. It sends them to the fullest match where people are
 
 ## Performance limits
 
-Measured on an Intel i3-1125G4 with UHD Graphics. With one player, the city runs at 362 FPS or more on Low, 194 on Medium and 123 on High, from four places on the street. A fight of ten with 10 cars parked around it runs at 184, 155 and 109. The graphics test holds 4,624 plain blocks, about as many as the 4,677 mapped buildings. Real buildings with textures, players and vehicles will cost much more.
+Measured on an Intel i3-1125G4 with UHD Graphics. The empty city runs at about 260 FPS or more on Low, 147 on Medium and 91 on High, from eight places, in the evening. The graphics test holds 4,624 plain blocks, about as many as the 4,677 mapped buildings. Real buildings with textures, players and vehicles will cost much more.
 
 - Target: 60 FPS at Low in the browser on that computer.
 - A match server with ten people needs a quarter to half of one processor core and 200 MB of memory there. A matchmaker needs hardly any, and 105 MB.
 - The first 3D picture in Chrome froze for 4 to 13 seconds while shaders compiled, before any game content. Every new kind of material adds to this. Share a few materials, and prepare them behind a loading screen.
-- A round of ten, with loot, zone and map, holds 57 to 60 FPS in Chrome on Low.
-- The browser download is about 28 MB compressed: 10 MB engine, 18 MB city, characters and textures.
-- Opening the city in Chrome takes about 8 seconds the first time, 7 of them frozen while it loads and compiles. Characters are lit per corner because the usual material added 3 seconds.
+- A round of ten, with loot, zone and map, holds 57 to 60 FPS in Chrome on Low, and 49 to 59 on Medium. Low has no shadows, because they alone cost it 5 to 10 FPS there; a shorter reach or harder edges did not help.
+- The browser download is about 30 MB compressed: 10 MB engine, 20 MB city, characters and textures.
+- Opening the city in Chrome takes 10 to 11 seconds the first time with the files on the same computer, plus the download elsewhere. About 5 of them go into preparing graphics in the background; the longest freeze is 2 seconds. Characters are lit per corner because the usual material added 3 seconds.
 - Textures are compressed for computers only. Phones would need `for_mobile` in `export_presets.cfg` and a larger download.
 
 ## Rules for models

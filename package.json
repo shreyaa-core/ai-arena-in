@@ -7,6 +7,7 @@
     "dev:client": "npm --prefix client run dev",
     "dev:server": "npm --prefix server run dev",
     "dev": "node scripts/dev.js",
+    "export:web": "node scripts/export-web.mjs",
     "matchmaker": "node scripts/matchmaker.js",
     "build": "npm --prefix client run build",
     "preview": "npm --prefix client run preview",

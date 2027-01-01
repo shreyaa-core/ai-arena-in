@@ -4,6 +4,7 @@ extends RefCounted
 
 const GROUND := Color("20262e")
 const GREEN := Color("35603a")
+const WATER := Color("2f6f86")
 const BUILDING := Color("5d646e")
 const ROAD := Color("aab2bc")
 const MAIN_ROAD := Color("d9b64a")
@@ -51,6 +52,8 @@ static func for_players(city: CityMap, area: Rect2) -> ArrayMesh:
 	for lawn in CityBuilder.lawns_of(city):
 		if _touches(lawn, area):
 			flat.add_shape(lawn, GREEN)
+	if TankMaker.OUTLINE.intersects(area) and city.bounds.encloses(TankMaker.OUTLINE):
+		flat.add_shape(TankMaker.shape(), WATER)
 	for building in city.buildings:
 		if _touches(building.outline, area):
 			flat.add_shape(building.outline, BUILDING)

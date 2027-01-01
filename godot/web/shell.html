@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+<title>$GODOT_PROJECT_NAME</title>
+<style>
+html, body, #canvas { margin: 0; padding: 0; border: 0; }
+body { background: #0d1015; color: #fff; overflow: hidden; touch-action: none; font-family: system-ui, "Segoe UI", sans-serif; }
+#canvas { display: block; }
+#canvas:focus { outline: none; }
+#loading {
+	position: fixed; inset: 0; z-index: 1; background: #0d1015;
+	display: flex; flex-direction: column; align-items: center; justify-content: center;
+	transition: opacity 0.4s;
+}
+#loading.done { opacity: 0; pointer-events: none; }
+h1 { margin: 0; font-size: 3rem; font-weight: 700; letter-spacing: 0.04em; }
+h1 + p { margin: 0.4rem 0 2.5rem; color: #f5b301; font-size: 0.85rem; letter-spacing: 0.12em; }
+#track { width: min(24rem, 70vw); height: 6px; background: #222a33; overflow: hidden; position: relative; }
+/* Only `transform` is animated: that goes on even while the page is busy */
+#bar { height: 100%; background: #f5b301; transform: scaleX(0); transform-origin: left; transition: transform 0.4s; }
+#shine {
+	position: absolute; inset: 0; width: 30%;
+	background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+	animation: shine 1.4s linear infinite;
+}
+@keyframes shine { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+#says { min-height: 1.5em; margin: 1rem 1.5rem 0; color: #b8c0ca; font-size: 0.95rem; text-align: center; white-space: pre-line; }
+.failed #track { display: none; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas">Your browser does not support the canvas tag.</canvas>
+<div id="loading">
+	<h1>AI ARENA</h1>
+	<p>ESPLANADE – PARK STREET, KOLKATA</p>
+	<div id="track"><div id="bar"></div><div id="shine"></div></div>
+	<div id="says" role="status">Loading…</div>
+	<noscript>This game needs JavaScript.</noscript>
+</div>
+<script src="$GODOT_URL"></script>
+<script>
+const CONFIG = $GODOT_CONFIG;
+(function () {
+	const loading = document.getElementById("loading");
+	const bar = document.getElementById("bar");
+	const says = document.getElementById("says");
+	const done = { files: 0, graphics: 0 };
+
+	function show() {
+		bar.style.transform = `scaleX(${0.6 * done.files + 0.3 * done.graphics})`;
+		if (done.files < 1) says.textContent = `Downloading the city… ${Math.floor(done.files * 100)}%`;
+		else says.textContent = `Preparing graphics… ${Math.floor(done.graphics * 100)}%`;
+	}
+
+	function fail(error) {
+		console.error(error);
+		loading.classList.remove("done");
+		loading.classList.add("failed");
+		says.textContent = `The game could not start.\n${error?.message || error}`;
+	}
+
+	/** The game calls this when there is something to see (ui/website.gd). */
+	window.gameIsReady = function () {
+		bar.style.transform = "scaleX(1)";
+		loading.classList.add("done");
+		setTimeout(() => { loading.hidden = true; loading.style.display = "none"; }, 500);
+	};
+
+	const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+	if (missing.length) {
+		fail(new Error(`This browser lacks: ${missing.join(", ")}`));
+		return;
+	}
+
+	async function prepareGraphics() {
+		try {
+			const answer = await fetch("graphics.json");
+			if (!answer.ok) return;
+			const { prepare, unpack } = await import("./graphics.mjs");
+			const list = await answer.json();
+			await prepare(unpack(list), list.extensions, (part) => { done.graphics = part; show(); });
+		} catch (error) {
+			console.warn("Graphics are prepared later instead:", error);
+		}
+	}
+
+	const engine = new Engine({
+		...CONFIG,
+		onProgress(now, all) {
+			if (all > 0) { done.files = Math.min(now / all, 1); show(); }
+		},
+	});
+	const pack = CONFIG.mainPack || `${CONFIG.executable}.pck`;
+	Promise.all([engine.init(CONFIG.executable), engine.preloadFile(pack, pack), prepareGraphics()])
+		.then(async () => {
+			done.files = done.graphics = 1;
+			show();
+			says.textContent = "Building the city…";
+			// Two pictures, so that this is on screen before the page gets busy
+			await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+			return engine.start({ args: ["--main-pack", pack, ...(CONFIG.args || [])] });
+		})
+		.catch(fail);
+}());
+</script>
+</body>
+</html>

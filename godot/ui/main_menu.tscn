@@ -58,6 +58,19 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(170, 0)
 layout_mode = 2
 
+[node name="TimeRow" type="HBoxContainer" parent="Center/Box"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Center/Box/TimeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Time of day"
+
+[node name="TimeOfDay" type="OptionButton" parent="Center/Box/TimeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(170, 0)
+layout_mode = 2
+
 [node name="CharacterRow" type="HBoxContainer" parent="Center/Box"]
 layout_mode = 2
 

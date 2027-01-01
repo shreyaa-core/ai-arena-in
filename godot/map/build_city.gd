@@ -20,6 +20,6 @@ func _initialize() -> void:
 	else:
 		print("Saved %s (%d KB) in %.1f s" % [RESULT, FileAccess.get_size(RESULT) / 1024, (Time.get_ticks_msec() - started) / 1000.0])
 		print("%d blocks, %.1f square metres of ground left unfilled" % [city.get_child_count(), builder.unfilled])
-		print("%d trees, %d street lamps" % [builder.tree_count, builder.lamp_count])
+		print("%d trees, %d street lamps, %d pieces of street furniture" % [builder.tree_count, builder.lamp_count, builder.prop_count])
 	city.free()
 	quit(0 if error == OK else 1)

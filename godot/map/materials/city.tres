@@ -1,8 +1,10 @@
-[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+[gd_resource type="ShaderMaterial" load_steps=4 format=3]
 
 [ext_resource type="Shader" path="res://map/materials/city.gdshader" id="1"]
 [ext_resource type="CompressedTexture2DArray" path="res://assets/textures/surfaces.png" id="2"]
+[ext_resource type="CompressedTexture2DArray" path="res://assets/textures/reliefs.png" id="3"]
 
 [resource]
 shader = ExtResource("1")
 shader_parameter/pictures = ExtResource("2")
+shader_parameter/reliefs = ExtResource("3")

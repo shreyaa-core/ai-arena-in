@@ -4,7 +4,9 @@ extends RefCounted
 ## whole city is drawn with one material. A vertex colour tints the picture, and
 ## its alpha says which picture: plain opaque colours are concrete.
 
-enum { CONCRETE, OLD_WALL, PLAIN_WALL, GLASS_WALL, SHOPS, ROOF, ROAD, PAVEMENT, EARTH, GRASS }
+enum { CONCRETE, OLD_WALL, PLAIN_WALL, GLASS_WALL, SHOPS, ROOF, ROAD, PAVEMENT, EARTH, GRASS, LIGHT }
+## In the picture of reliefs there is one more: the ripples of the water.
+const RIPPLES := LIGHT + 1
 
 ## Metres covered by one repeat, for the surfaces laid out in metres. A whole number
 ## of repeats fits in CityBuilder.BLOCK, so no seam shows where blocks meet.

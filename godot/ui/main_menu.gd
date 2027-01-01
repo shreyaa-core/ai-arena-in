@@ -2,6 +2,7 @@ extends Control
 ## First screen of the game.
 
 @onready var _quality: OptionButton = %Quality
+@onready var _time_of_day: OptionButton = %TimeOfDay
 @onready var _character: OptionButton = %Character
 @onready var _look_speed: HSlider = %LookSpeed
 @onready var _online: Button = %Online
@@ -33,12 +34,18 @@ func _ready() -> void:
 	if wishes.has("match"):
 		Settings.set_pass(Website.player_pass(), wishes["match"])
 		_open_3d.call_deferred(_online, "res://net/online_match.tscn")
+	else:
+		RenderingServer.frame_post_draw.connect(Website.ready_to_show, CONNECT_ONE_SHOT)
 	for id: Settings.Quality in Settings.PRESETS:
 		_quality.add_item(Settings.PRESETS[id].label, id)
 	_quality.select(_quality.get_item_index(Settings.quality))
 	_quality.item_selected.connect(
 		func(index: int) -> void: Settings.set_quality(_quality.get_item_id(index) as Settings.Quality)
 	)
+	_time_of_day.add_item("Day")
+	_time_of_day.add_item("Evening")
+	_time_of_day.select(int(Settings.evening))
+	_time_of_day.item_selected.connect(func(index: int) -> void: Settings.set_evening(index == 1))
 	for person: String in Character.PEOPLE:
 		_character.add_item(Character.PEOPLE[person].label)
 		_character.set_item_metadata(-1, person)

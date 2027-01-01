@@ -4,7 +4,7 @@ extends Node3D
 ## `-- --opponents=<count>`, `-- --cars=<count>`, `-- --quality=<0 to 2>`, and `-- --bench` to measure.
 
 const RADIUS := 130.0
-const KEYS_ON_FOOT := "Click: start   Left mouse: fire   Right mouse: aim   R: reload   E: get into a car\n1 to 5 or Q: change gun   G: health kit   M: map   Shift: sprint   C: crouch   Space: jump   Esc: menu"
+const KEYS_ON_FOOT := "Click: start   Left mouse: fire   Right mouse: aim   R: reload   E: get into a car\n1 to 5 or Q: change gun   G: health kit   M: map   T: day or evening   Shift: sprint   C: crouch   Space: jump   Esc: menu"
 const KEYS_IN_CAR := "W, S: drive, brake and reverse   A, D: steer\nSpace: handbrake   Mouse: look around   E: get out   Esc: menu"
 
 @export var city: CityMap

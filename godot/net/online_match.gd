@@ -3,7 +3,7 @@ extends Node3D
 ## `-- --join=<address>` skips the menu, `-- --lag=<milliseconds>` pretends the
 ## connection is slow.
 
-const KEYS_ON_FOOT := "Left mouse: fire   Right mouse: aim\nR: reload   1 to 5 or Q: change gun\nG: health kit   E: get into a car   M: map\nShift: sprint   C: crouch   Space: jump\nEsc: leave"
+const KEYS_ON_FOOT := "Left mouse: fire   Right mouse: aim\nR: reload   1 to 5 or Q: change gun\nG: health kit   E: get into a car   M: map   T: day or evening\nShift: sprint   C: crouch   Space: jump\nEsc: leave"
 const KEYS_IN_CAR := "W, S: drive, brake and reverse   A, D: steer\nSpace: handbrake   Mouse: look around   E: get out   Esc: leave"
 
 @export var city: CityMap
@@ -54,6 +54,9 @@ func _ready() -> void:
 			client.extra_delay = argument.trim_prefix("--lag=").to_float() / 1000.0
 	_notice.text = "Joining the match at %s…" % MatchClient.full_address(address)
 	client.join(address, Settings.player_name, Settings.pass_for(address))
+	for i in 3: # The first pictures take longest
+		await RenderingServer.frame_post_draw
+	Website.ready_to_show()
 
 
 func _exit_tree() -> void:

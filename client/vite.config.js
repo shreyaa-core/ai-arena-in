@@ -5,7 +5,7 @@ import path from "node:path";
 import fs from "node:fs";
 
 const CITY_GAME = path.resolve(import.meta.dirname, "../godot/build/web");
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".png": "image/png" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".wasm": "application/wasm", ".png": "image/png" };
 
 /** Serves the exported Godot game at /city-game/, and copies it into the finished site. */
 function cityGame() {

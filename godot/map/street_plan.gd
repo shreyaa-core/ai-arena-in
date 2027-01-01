@@ -59,6 +59,11 @@ func divide(area: Rect2, lawns: Array[PackedVector2Array] = []) -> Dictionary:
 	}
 
 
+## `pieces` without `hole`.
+func cut_out(pieces: Array[PackedVector2Array], hole: PackedVector2Array) -> Array[PackedVector2Array]:
+	return _subtract_all(pieces, [hole])
+
+
 func _add_strips(list: Array[Dictionary], line: PackedVector2Array, width: float) -> void:
 	var shapes := Geometry2D.offset_polyline(line, width / 2.0, Geometry2D.JOIN_ROUND, Geometry2D.END_ROUND)
 	if shapes.any(Geometry2D.is_polygon_clockwise) and line.size() > 2:

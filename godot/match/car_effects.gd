@@ -18,7 +18,9 @@ var _engines := {} # Car -> AudioStreamPlayer3D, only while driven or burning
 var _tyres := {}
 var _voices: Array[AudioStreamPlayer3D] = []
 var _next_voice := 0
-var _smoke: ShotEffects.Pool
+var _smoke: ShotEffects.Pool # Of explosions
+var _smoking := {} # Car -> GPUParticles3D
+var _bursts := Bursts.new()
 var _dust: ShotEffects.Pool
 var _fire: ShotEffects.Pool
 var _next_puff := 0.0
@@ -30,6 +32,7 @@ func _ready() -> void:
 	_smoke = ShotEffects.Pool.new(self, square, Color(0.12, 0.11, 0.1, 0.55), 1.0, 40)
 	_dust = ShotEffects.Pool.new(self, square, Color(0.8, 0.78, 0.74, 0.35), 1.0, 30)
 	_fire = ShotEffects.Pool.new(self, square, Color(1.0, 0.45, 0.08, 0.85), 1.0, 30)
+	add_child(_bursts)
 	for i in 5:
 		_voices.append(_new_voice(22.0))
 
@@ -50,6 +53,7 @@ func warm_up(camera: Camera3D) -> void:
 	var before := Transform3D(Basis.from_scale(ShotEffects.NEVER), camera.global_position - camera.global_basis.z)
 	for pool: ShotEffects.Pool in [_smoke, _dust, _fire]:
 		pool.show(before, 0.3)
+	_bursts.warm_up(camera)
 
 
 func _process(delta: float) -> void:
@@ -72,6 +76,7 @@ func _process(delta: float) -> void:
 		_sound(car, near)
 		if puff and near:
 			_puff(car, camera.global_basis)
+		_let_smoke(car)
 
 
 func _sound(car: Car, near: bool) -> void:
@@ -94,11 +99,19 @@ func _sound(car: Car, near: bool) -> void:
 			players[car].global_position = car.global_position + Vector3.UP * 0.6
 
 
+func _let_smoke(car: Car) -> void:
+	var smokes := car.is_wreck or car.strength_share() < SMOKES_BELOW
+	if smokes and not _smoking.has(car):
+		_smoking[car] = Bursts.smoke()
+		add_child(_smoking[car])
+	if _smoking.has(car):
+		_smoking[car].emitting = smokes
+		_smoking[car].global_position = car.global_position + Basis(Vector3.UP, car.heading) * Vector3(0, 1.0, -car.extents().z * 0.65)
+
+
 func _puff(car: Car, facing: Basis) -> void:
 	var turned := Basis(Vector3.UP, car.heading)
 	var bonnet := car.global_position + turned * Vector3(randf_range(-0.4, 0.4), 1.0, -car.extents().z * 0.65)
-	if car.is_wreck or car.strength_share() < SMOKES_BELOW:
-		_smoke.show(Transform3D(facing * Basis.from_scale(Vector3.ONE * randf_range(0.5, 0.9)), bonnet), 1.4)
 	if car.fire_left > 0.0:
 		_fire.show(Transform3D(facing * Basis.from_scale(Vector3.ONE * randf_range(0.5, 0.9)), bonnet), 0.45)
 	if car.sliding > 1.5:
@@ -110,6 +123,7 @@ func _puff(car: Car, facing: Basis) -> void:
 func _on_exploded(car: Car) -> void:
 	var middle := car.global_position + Vector3.UP
 	_play(EXPLOSION, middle, 6.0)
+	_bursts.throw(Bursts.Kind.EMBERS, middle, Vector3.UP)
 	var camera := get_viewport().get_camera_3d()
 	var facing := camera.global_basis if camera else Basis()
 	for i in 14:

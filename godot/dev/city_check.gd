@@ -16,6 +16,7 @@ const VIEWS := {
 	"new_market": [Vector3(160, 1.8, 0), Vector3(260, 6, -20)],
 	"maidan": [Vector3(-60, 1.8, -250), Vector3(-148, 14, -365)],
 	"park_street": [Vector3(66, 1.8, 604), Vector3(160, 4.5, 700)],
+	"tank": [Vector3(-34, 2.2, 88), Vector3(-75, 0.5, 40)],
 	"roofs": [Vector3(-60, 70, 120), Vector3(140, 0, -120)],
 }
 
@@ -36,6 +37,8 @@ func _ready() -> void:
 			go_to(argument.trim_prefix("--view="))
 		elif argument.begins_with("--quality="): # For this run only, not saved
 			Settings.preview(argument.trim_prefix("--quality=").to_int() as Settings.Quality)
+		elif argument.begins_with("--evening="):
+			Settings.evening = argument.ends_with("1")
 		elif argument == "--bench":
 			var views := {}
 			for view: String in VIEWS:
@@ -53,7 +56,7 @@ func _process(delta: float) -> void:
 	var speed := SPEED * (FAST if Input.is_action_pressed("sprint") else 1.0)
 	_camera.position += (_camera.basis * Vector3(move.x, 0, move.y) + Vector3.UP * climb) * speed * delta
 	_camera.position.y = maxf(_camera.position.y, LOWEST)
-	_overlay.text = "%s\n%d FPS   %s   Draw calls: %d   Triangles: %d\nClick: look around   Move keys: fly   Jump / crouch: up / down   Sprint: faster\n[1] Low  [2] Medium  [3] High  [Esc] Menu" % [
+	_overlay.text = "%s\n%d FPS   %s   Draw calls: %d   Triangles: %d\nClick: look around   Move keys: fly   Jump / crouch: up / down   Sprint: faster\n[T] Day or evening   [1] Low  [2] Medium  [3] High  [Esc] Menu" % [
 		city.street_at(Vector2(_camera.position.x, _camera.position.z)),
 		Engine.get_frames_per_second(), Settings.preset().label,
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),

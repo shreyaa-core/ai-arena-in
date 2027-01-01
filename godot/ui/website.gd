@@ -9,6 +9,12 @@ static func query() -> String:
 	return str(JavaScriptBridge.eval("location.search", true)) if OS.has_feature("web") else ""
 
 
+## Takes the loading screen of the page (web/shell.html) away. Call when there is something to see.
+static func ready_to_show() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.gameIsReady?.()", true)
+
+
 ## The pass after "#", which browsers keep out of what they send to servers. The match
 ## checks it, so here only its form matters.
 static func player_pass() -> String:

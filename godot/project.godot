@@ -658,6 +658,13 @@ pause={
 common/physics_interpolation=true
 3d/physics_engine="Jolt Physics"
 
+[shader_globals]
+
+evening={
+"type": "float",
+"value": 0.0
+}
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
